@@ -1,8 +1,8 @@
 // Proof Logic by Jacques Bailhache (jacques.bailhache@gmail.com)
-// Compilation : cc -g -fno-stack-protector -fno-stack-clash-protection -o pl-v12 pl-v12.c schedule.c
+// Compilation : cc -g -fno-stack-protector -fno-stack-clash-protection -o pl-v13 pl-v13.c schedule.c
 //  For global table of proofs, add option "-DGLOBAL" (do not use with coroutines)
 //  To modifiy default maximum number of proof, add option "-DMAXPROOFS=n"
-//  Example : cc -g -fno-stack-protector -fno-stack-clash-protection -DGLOBAL -DMAXPROOFS=200000 -o pl-v12 pl-v12.c schedule.c
+//  Example : cc -g -fno-stack-protector -fno-stack-clash-protection -DGLOBAL -DMAXPROOFS=200000 -o pl-v13 pl-v13.c schedule.c
 
 #include <stdlib.h>
 #include <stdio.h>
