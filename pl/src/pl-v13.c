@@ -533,7 +533,6 @@ proof right(proof x);
 proof reduce (proof x);
 
 proof reduce1_orig (proof x) {
-	proof l, r;
 	if (x == NULL) return x;
 	if (x->op == SMB) return x;
 	if (x->op == ANY) return x;
@@ -560,7 +559,7 @@ proof reduce1_orig (proof x) {
 }
 
 proof reduce1step (proof x) {
-	proof l, r, y;
+	proof y;
 	if (x == NULL) return x;
 	if (x->op == SMB) return x;
 	if (x->op == ANY) return x;
@@ -874,7 +873,7 @@ int p, q;
 }
 
 void sides (proof x, proof *l, proof *r) {
-	proof y, z, a, b, l1, r1, l2, r2, zl, zr;
+	proof y, a, b, l1, r1, l2, r2, zl, zr;
 	int i, n;
 	int p, q;
 	if (x == NULL) {
@@ -1154,8 +1153,7 @@ proof read_proof_2 (struct reader *reader, int options);
 //  1 : returnv [*] if nothing to read, otherwise return NULL
 
 proof read_proof_1 (struct reader *reader) {
-	char c;
-	proof x, y, z, l, r, a[2];
+	proof x, y, z, a[2];
 	char name[32];
 	int i, j;
 	char buf[100];
@@ -1398,7 +1396,7 @@ proof read_proof_from_file_2 (FILE *f) {
 
 void print_proof_1(struct printer *printer, proof x, int parenthesized, int full) {
 	char buf[100];
-	int i, j;
+	int i;
 	int op;
 	int op_found;
 	if (x == NULL) {
@@ -1572,12 +1570,9 @@ struct proof1 proofs_buf[MAXPROOFS];
 
 void *maincr (void *p, struct coroutine *c1)
 {
-	char buf[100000];
 	proof x, y, l, r;
 	FILE *f;
 	struct reader reader;
-	long i;
-	long z;
 
 	if (use_coroutines) {
 		memcpy (calling, c1, sizeof(calling));
