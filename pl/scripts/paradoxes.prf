@@ -1,0 +1,14 @@
+
+& top [*].
+& bot [[*]].
+
+& K [[ '* ]].
+
+# p => (q => p)
+& aku ^p ^q (p (q p) = top).
+$(aku K [a]).
+
+# (~p => ~p)
+& teu ^p ((p bot) (p bot) = top).
+$(teu [K]).
+

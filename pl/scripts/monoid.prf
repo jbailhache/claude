@@ -1,0 +1,21 @@
+# Axioms of the monoid
+
+# Identity element
+& lid ^x (m e x = x).
+& rid ^x (m x e = x).
+
+# Associativity
+& assoc ^x ^y ^z (m (m x y) z = m x (m y z)).
+
+# Instantiate axioms
+$(lid t).
+$(rid t).
+$(assoc a b c).
+
+# Unicity of identity element
+& rid2 ^x (m x e2 = x).
+$(rid2 e) ; $(lid e2).
+
+# Chained proof
+$(lid (m e k)) ; $(lid k).
+
