@@ -1456,8 +1456,13 @@ void print_proof_1(struct printer *printer, proof x, int parenthesized, int full
 				}
 			}
 			if (!op_found) {
-				sprintf(buf,"%c", op);
-				putstring_to_printer(printer, buf);
+				// PRT is internal only : display it as "#PRT#" instead of '?'
+				if (op == PRT)
+					putstring_to_printer(printer, "#PRT#");
+				else {
+					sprintf(buf,"%c", op);
+					putstring_to_printer(printer, buf);
+				}
 				for (i=0; i<N_OPERATORS; i++) {
 					if (operators[i].code == op) {
 						if (operators[i].arity > 0) {
