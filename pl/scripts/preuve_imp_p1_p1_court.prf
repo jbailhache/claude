@@ -1,0 +1,14 @@
+# Clauses de D+T (MP sans gardes prop, voir note)
+& PIMP (^a ^b (prop a (prop b (prop (imp a b) = [*])))).
+& AK (^a ^b (prop a (prop b (thm (imp a (imp b a)) = [*])))).
+& AS (^a ^b ^c (prop a (prop b (prop c (thm (imp (imp a (imp b c)) (imp (imp a b) (imp a c))) = [*]))))).
+& MP (^a ^b (thm (imp a b) (thm a (thm b = [*])))).
+& P1 (prop p1 = [*]).
+# Preuve de imp p1 p1 avec inconnues _ : les formules sont deduites des gardes.
+# Le dernier pas de chaque lemme porte [*] explicitement (voir note).
+& PP ($(PIMP _ _) ; $(P1 _) ; $(P1 _) ; $(P1 _) ; $(P1 [*])).
+& L1 ($(AS _ _ _) ; $(P1 _) ; $(P1 _) ; $(PP _) ; $(PP _) ; $(P1 _) ; $(P1 [*])).
+& L2 ($(AK _ _) ; $(P1 _) ; $(P1 _) ; $(PP _) ; $(PP [*])).
+& L3 ($(MP _ _) ; $(L1 _) ; $(L1 _) ; $(L2 _) ; $(L2 [*])).
+& L4 ($(AK _ _) ; $(P1 _) ; $(P1 _) ; $(P1 _) ; $(P1 [*])).
+& T ($(MP _ _) ; $(L3 _) ; $(L3 _) ; $(L4 _) ; $(L4 [*])).

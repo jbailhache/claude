@@ -1,0 +1,73 @@
+
+The proof  : Y
+proves     : Y
+equals     : Y
+
+The proof  : SMB
+proves     : SMB
+equals     : SMB
+
+The proof  : VAR
+proves     : VAR
+equals     : VAR
+
+The proof  : NXV
+proves     : NXV
+equals     : NXV
+
+The proof  : FNC
+proves     : FNC
+equals     : FNC
+
+The proof  : APL
+proves     : APL
+equals     : APL
+
+The proof  : GTR
+proves     : GTR
+equals     : GTR
+
+The proof  : EQU
+proves     : EQU
+equals     : EQU
+
+The proof  : evalv
+proves     : Y [[[* [*] '* ['('''* ''* *)] [[''''* * '*]] [[''''* '''* '* (''''* '''* *)]] [[''''* '''* '* ; ''''* '''* *]] [[''''* '''* '*]]]]]
+equals     : Y [[[* [*] '* ['('''* ''* *)] [[''''* * '*]] [[''''* '''* '* (''''* '''* *)]] [[''''* '''* '* ; ''''* '''* *]] [[''''* '''* *]]]]]
+
+The proof  : eval
+proves     : Y [[[* [*] '* ['('''* ''* *)] [[''''* * '*]] [[''''* '''* '* (''''* '''* *)]] [[''''* '''* '* ; ''''* '''* *]] [[''''* '''* '*]]]]] *
+equals     : Y [[[* [*] '* ['('''* ''* *)] [[''''* * '*]] [[''''* '''* '* (''''* '''* *)]] [[''''* '''* '* ; ''''* '''* *]] [[''''* '''* *]]]]] *
+
+The proof  : $(eval (SMB a))
+proves     : a
+equals     : a
+
+The proof  : $(eval VAR)
+proves     : *
+equals     : *
+
+The proof  : $(eval (NXV VAR))
+proves     : '*
+equals     : '*
+
+The proof  : $(eval (FNC VAR))
+proves     : [*]
+equals     : [*]
+
+The proof  : $(eval (FNC (SMB a)))
+proves     : [a]
+equals     : [a]
+
+The proof  : $(eval (APL (SMB a) (SMB b)))
+proves     : a b
+equals     : a b
+
+The proof  : $(eval (GTR (SMB a) (SMB b)))
+proves     : a ; b
+equals     : a ; b
+
+The proof  : $(eval (EQU (SMB a) (SMB b)))
+proves     : a
+equals     : b
+

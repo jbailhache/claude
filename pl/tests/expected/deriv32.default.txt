@@ -1,0 +1,149 @@
+
+The proof  : PIMP
+proves     : [[prop '* (prop * (prop (imp '* *)))]]
+equals     : [[prop '* (prop * [*])]]
+
+The proof  : AK
+proves     : [[prop '* (prop * (thm (imp '* (imp * '*))))]]
+equals     : [[prop '* (prop * [*])]]
+
+The proof  : AS
+proves     : [[[prop ''* (prop '* (prop * (thm (imp (imp ''* (imp '* *)) (imp (imp ''* '*) (imp ''* *))))))]]]
+equals     : [[[prop ''* (prop '* (prop * [*]))]]]
+
+The proof  : MP
+proves     : [[thm (imp '* *) (thm '* (thm *))]]
+equals     : [[thm (imp '* *) (thm '* [*])]]
+
+The proof  : P1
+proves     : prop p1
+equals     : [*]
+
+The proof  : c1
+proves     : prop p1 (prop p1 (prop (imp p1 p1)))
+equals     : prop p1 (prop p1 [*])
+
+The proof  : s2
+proves     : prop p1 (prop p1 [*])
+equals     : prop p1 (prop (imp p1 p1))
+
+The proof  : s3
+proves     : prop p1 (prop (imp p1 p1))
+equals     : prop p1 [*]
+
+The proof  : s4
+proves     : prop p1 [*]
+equals     : prop (imp p1 p1)
+
+The proof  : s5
+proves     : prop (imp p1 p1)
+equals     : [*]
+
+The proof  : c6
+proves     : prop p1 (prop (imp p1 p1) (prop p1 (thm (imp (imp p1 (imp (imp p1 p1) p1)) (imp (imp p1 (imp p1 p1)) (imp p1 p1))))))
+equals     : prop p1 (prop (imp p1 p1) (prop p1 [*]))
+
+The proof  : s7
+proves     : prop p1 (prop (imp p1 p1) (prop p1 [*]))
+equals     : prop (imp p1 p1) (prop p1 (thm (imp (imp p1 (imp (imp p1 p1) p1)) (imp (imp p1 (imp p1 p1)) (imp p1 p1)))))
+
+The proof  : s8
+proves     : prop (imp p1 p1) (prop p1 (thm (imp (imp p1 (imp (imp p1 p1) p1)) (imp (imp p1 (imp p1 p1)) (imp p1 p1)))))
+equals     : prop (imp p1 p1) (prop p1 [*])
+
+The proof  : s9
+proves     : prop (imp p1 p1) (prop p1 [*])
+equals     : prop p1 (thm (imp (imp p1 (imp (imp p1 p1) p1)) (imp (imp p1 (imp p1 p1)) (imp p1 p1))))
+
+The proof  : s10
+proves     : prop p1 (thm (imp (imp p1 (imp (imp p1 p1) p1)) (imp (imp p1 (imp p1 p1)) (imp p1 p1))))
+equals     : prop p1 [*]
+
+The proof  : s11
+proves     : prop p1 [*]
+equals     : thm (imp (imp p1 (imp (imp p1 p1) p1)) (imp (imp p1 (imp p1 p1)) (imp p1 p1)))
+
+The proof  : s12
+proves     : thm (imp (imp p1 (imp (imp p1 p1) p1)) (imp (imp p1 (imp p1 p1)) (imp p1 p1)))
+equals     : [*]
+
+The proof  : c13
+proves     : prop p1 (prop (imp p1 p1) (thm (imp p1 (imp (imp p1 p1) p1))))
+equals     : prop p1 (prop (imp p1 p1) [*])
+
+The proof  : s14
+proves     : prop p1 (prop (imp p1 p1) [*])
+equals     : prop (imp p1 p1) (thm (imp p1 (imp (imp p1 p1) p1)))
+
+The proof  : s15
+proves     : prop (imp p1 p1) (thm (imp p1 (imp (imp p1 p1) p1)))
+equals     : prop (imp p1 p1) [*]
+
+The proof  : s16
+proves     : prop (imp p1 p1) [*]
+equals     : thm (imp p1 (imp (imp p1 p1) p1))
+
+The proof  : s17
+proves     : thm (imp p1 (imp (imp p1 p1) p1))
+equals     : [*]
+
+The proof  : c18
+proves     : thm (imp (imp p1 (imp (imp p1 p1) p1)) (imp (imp p1 (imp p1 p1)) (imp p1 p1))) (thm (imp p1 (imp (imp p1 p1) p1)) (thm (imp (imp p1 (imp p1 p1)) (imp p1 p1))))
+equals     : thm (imp (imp p1 (imp (imp p1 p1) p1)) (imp (imp p1 (imp p1 p1)) (imp p1 p1))) (thm (imp p1 (imp (imp p1 p1) p1)) [*])
+
+The proof  : s19
+proves     : thm (imp (imp p1 (imp (imp p1 p1) p1)) (imp (imp p1 (imp p1 p1)) (imp p1 p1))) (thm (imp p1 (imp (imp p1 p1) p1)) [*])
+equals     : thm (imp p1 (imp (imp p1 p1) p1)) (thm (imp (imp p1 (imp p1 p1)) (imp p1 p1)))
+
+The proof  : s20
+proves     : thm (imp p1 (imp (imp p1 p1) p1)) (thm (imp (imp p1 (imp p1 p1)) (imp p1 p1)))
+equals     : thm (imp p1 (imp (imp p1 p1) p1)) [*]
+
+The proof  : s21
+proves     : thm (imp p1 (imp (imp p1 p1) p1)) [*]
+equals     : thm (imp (imp p1 (imp p1 p1)) (imp p1 p1))
+
+The proof  : s22
+proves     : thm (imp (imp p1 (imp p1 p1)) (imp p1 p1))
+equals     : [*]
+
+The proof  : c23
+proves     : prop p1 (prop p1 (thm (imp p1 (imp p1 p1))))
+equals     : prop p1 (prop p1 [*])
+
+The proof  : s24
+proves     : prop p1 (prop p1 [*])
+equals     : prop p1 (thm (imp p1 (imp p1 p1)))
+
+The proof  : s25
+proves     : prop p1 (thm (imp p1 (imp p1 p1)))
+equals     : prop p1 [*]
+
+The proof  : s26
+proves     : prop p1 [*]
+equals     : thm (imp p1 (imp p1 p1))
+
+The proof  : s27
+proves     : thm (imp p1 (imp p1 p1))
+equals     : [*]
+
+The proof  : c28
+proves     : thm (imp (imp p1 (imp p1 p1)) (imp p1 p1)) (thm (imp p1 (imp p1 p1)) (thm (imp p1 p1)))
+equals     : thm (imp (imp p1 (imp p1 p1)) (imp p1 p1)) (thm (imp p1 (imp p1 p1)) [*])
+
+The proof  : s29
+proves     : thm (imp (imp p1 (imp p1 p1)) (imp p1 p1)) (thm (imp p1 (imp p1 p1)) [*])
+equals     : thm (imp p1 (imp p1 p1)) (thm (imp p1 p1))
+
+The proof  : s30
+proves     : thm (imp p1 (imp p1 p1)) (thm (imp p1 p1))
+equals     : thm (imp p1 (imp p1 p1)) [*]
+
+The proof  : s31
+proves     : thm (imp p1 (imp p1 p1)) [*]
+equals     : thm (imp p1 p1)
+
+The proof  : s32
+proves     : thm (imp p1 p1)
+equals     : [*]
+

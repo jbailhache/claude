@@ -1,0 +1,6 @@
+# Clauses de D+T (MP sans gardes prop, voir note)
+& PIMP (^a ^b (prop a (prop b (prop (imp a b) = [*])))).
+& AK (^a ^b (prop a (prop b (thm (imp a (imp b a)) = [*])))).
+& AS (^a ^b ^c (prop a (prop b (prop c (thm (imp (imp a (imp b c)) (imp (imp a b) (imp a c))) = [*]))))).
+& MP (^a ^b (thm (imp a b) (thm a (thm b = [*])))).
+& P1 (prop p1 = [*]).

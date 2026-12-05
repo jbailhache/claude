@@ -1,0 +1,117 @@
+
+The proof  : MP
+proves     : [[imp '* * ('* *)]]
+equals     : [[[*]]]
+
+The proof  : AI
+proves     : [imp * *]
+equals     : [[*]]
+
+The proof  : AK
+proves     : [[imp '* (imp * '*)]]
+equals     : [[[*]]]
+
+The proof  : AS
+proves     : [[[imp (imp ''* (imp '* *)) (imp (imp ''* '*) (imp ''* *))]]]
+equals     : [[[[*]]]]
+
+The proof  : Y
+proves     : Y
+equals     : Y
+
+The proof  : c
+proves     : c
+equals     : c
+
+The proof  : Ac
+proves     : c
+equals     : imp c false
+
+The proof  : L1
+proves     : imp ([* *] [[imp * false] (* *)]) c
+equals     : [*]
+
+The proof  : L2
+proves     : imp ([* *] [[imp * false] (* *)]) c
+equals     : imp ([* *] [[imp * false] (* *)]) (imp c false)
+
+The proof  : L3
+proves     : imp ([* *] [[imp * false] (* *)]) (imp c false)
+equals     : [*]
+
+The proof  : L4
+proves     : imp (imp ([* *] [[imp * false] (* *)]) (imp c false)) (imp (imp c c) (imp c false))
+equals     : [*]
+
+The proof  : L5
+proves     : imp (imp ([* *] [[imp * false] (* *)]) (imp c false)) (imp (imp c c) (imp c false)) (imp c (imp c false) (imp (imp c c) (imp c false)))
+equals     : [*]
+
+The proof  : L6
+proves     : imp (imp ([* *] [[imp * false] (* *)]) (imp c false)) (imp (imp c c) (imp c false)) (imp c (imp c false) (imp (imp c c) (imp c false)))
+equals     : imp ([* *] [[imp * false] (* *)]) (imp c false) (imp (imp c c) (imp c false))
+
+The proof  : L7
+proves     : imp ([* *] [[imp * false] (* *)]) (imp c false) (imp (imp c c) (imp c false))
+equals     : [*]
+
+The proof  : L8
+proves     : imp ([* *] [[imp * false] (* *)]) (imp c false) (imp (imp c c) (imp c false))
+equals     : imp (imp ([* *] [[imp * false] (* *)]) c) (imp c false)
+
+The proof  : L9
+proves     : imp (imp ([* *] [[imp * false] (* *)]) c) (imp c false)
+equals     : [*]
+
+The proof  : L10
+proves     : imp (imp ([* *] [[imp * false] (* *)]) c) (imp c false) (imp c c (imp c false))
+equals     : [*]
+
+The proof  : L11
+proves     : imp (imp ([* *] [[imp * false] (* *)]) c) (imp c false) (imp c c (imp c false))
+equals     : imp ([* *] [[imp * false] (* *)]) c (imp c false)
+
+The proof  : L12
+proves     : imp ([* *] [[imp * false] (* *)]) c (imp c false)
+equals     : [*]
+
+The proof  : L13
+proves     : imp ([* *] [[imp * false] (* *)]) c (imp c false)
+equals     : imp ([* *] [[imp * false] (* *)]) false
+
+The proof  : L14
+proves     : imp ([* *] [[imp * false] (* *)]) false
+equals     : [*]
+
+The proof  : L15
+proves     : imp ([* *] [[imp * false] (* *)]) false
+equals     : [* *] [[imp * false] (* *)]
+
+The proof  : L16
+proves     : [* *] [[imp * false] (* *)]
+equals     : [*]
+
+The proof  : L17
+proves     : imp ([* *] [[imp * false] (* *)]) false (c false)
+equals     : [*]
+
+The proof  : L18
+proves     : imp ([* *] [[imp * false] (* *)]) false (c false)
+equals     : [* *] [[imp * false] (* *)] false
+
+The proof  : L19
+proves     : [* *] [[imp * false] (* *)] false
+equals     : [*]
+
+The proof  : L20
+proves     : [* *] [[imp * false] (* *)] false
+equals     : false
+
+The proof  : L21
+proves     : false
+equals     : [*]
+
+The proof  : T
+proves     : false
+equals     : [*]
+

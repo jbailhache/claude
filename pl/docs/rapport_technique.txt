@@ -1,0 +1,2113 @@
+
+Logique démonstrative (Proof Logic) : rapport technique
+ · 
+Jacques Bailhache · jacques.bailhache@gmail.com
+Résumé
+La logique démonstrative est un formalisme minimal où toute expression du λ-calcul non typé (indices de De Bruijn) est une démonstration dont la conclusion, une égalité, est calculée par βη-réduction et deux projections : vérifier une démonstration, c'est la réduire, sans vérificateur de types séparé. Une logique y est un jeu d'axiomes écrit dans le formalisme. Nous définissons le mécanisme de base (huit formes syntaxiques) et démontrons sa solidité par rapport à la théorie équationnelle du λ-calcul. Nous l'illustrons par la théorie des monoïdes et par la logique propositionnelle classique, dont nous démontrons la complétude et dont nous esquissons la cohérence par un modèle de Scott. Pour un fragment explicite, nous montrons que la réduction termine en un nombre de pas borné par le nombre d'arguments, résultat vérifié mécaniquement. Le noyau fait 72 lignes dans notre réimplémentation Python, au prix de démonstrations 
+environ six fois
+ plus longues qu'en style de Hilbert. La complétude du mécanisme de base et l'extension aux quantificateurs restent ouvertes.
+Abstract.
+ 
+Proof Logic
+ is a minimal formalism in which every expression of the untyped λ-calculus (with De Bruijn indices) is a proof whose conclusion, an equality, is computed by βη-reduction and two projections: to check a proof is to reduce it, with no separate type checker. A logic is a set of axioms written in the formalism itself. We define the base mechanism (eight syntactic forms) and prove its soundness with respect to the equational theory of the λ-calculus. We illustrate it with the theory of monoids and with classical propositional logic, for which we prove completeness and sketch consistency through a Scott model. For an explicit fragment, we prove that reduction terminates in a number of steps bounded by the number of arguments, a result we checked mechanically. The kernel is 72 lines in our Python reimplementation, at the price of derivations about 
+six
+ times longer than in Hilbert style. Completeness of the base mechanism and the extension to quantifiers remain open.
+1. Introduction
+Dans la plupart des systèmes de preuve, vérifier une démonstration demande une machine distincte : un vérificateur de types, un vérificateur de dérivations, un moteur de conditions de bord. La 
+logique démonstrative
+ (en anglais 
+Proof Logic
+) est un formalisme minimal où cette machine n'existe pas : les termes sont ceux du λ-calcul non typé à indices de De Bruijn, et 
+toute expression est une démonstration dont la conclusion est une égalité
+, c'est-à-dire une paire de termes. Cette conclusion est calculée par βη-réduction et par deux projections, 
+left
+ et 
+right
+. Vérifier une démonstration, c'est calculer sa conclusion et la comparer à l'énoncé attendu.
+1.1 L'idée
+Le formalisme n'a que huit formes syntaxiques. Un axiome 
+a = b
+ a pour conclusion 
+(a, b)
+. La composition 
+x ; y
+ est une transitivité généralisée : elle essaie quatre façons de raccorder les conclusions de 
+x
+ et de 
+y
+, dans un ordre de priorité fixe, et si aucune ne s'applique, elle se démontre elle-même (
+x ; y
+ est alors « bloquée »). L'opérateur 
+$
+ réduit les deux membres de la conclusion de son argument. L'application d'une expression à un terme agit sur les deux membres de sa conclusion, ce qui réunit congruence et instanciation. L'abstraction 
+^x
+ est à la fois le λ des termes et le « pour tout » des énoncés.
+Le formalisme ne contient 
+aucune logique
+ : une logique est un jeu d'axiomes et de clauses écrits dans le formalisme lui-même. La logique propositionnelle classique (section 3.5) et la théorie des monoïdes (section 3.1) sont des exemples d'utilisation, non des parties du système.
+1.2 Contributions
+Une définition complète du mécanisme de base (section 2).
+Un théorème de solidité par rapport à la théorie équationnelle du λ-calcul augmentée des axiomes de l'expression (section 4.1).
+Une instance, la logique propositionnelle classique, avec un théorème de complétude et un test de bout en bout (section 3.5), et un argument de cohérence par modèle de Scott (section 5).
+Un lemme de normalisation avec borne sur le nombre de pas de réduction, pour un fragment explicite, vérifié mécaniquement (section 4.2).
+Une mesure de la simplicité (taille du noyau, surcoût des démonstrations) et une comparaison avec la logique combinatoire illative (section 6).
+1.3 Statut des résultats
+Résultat
+Statut
+Solidité du mécanisme de base (théorème 1)
+Démontré
+Confluence de βη avec constructeurs inertes (annexe A)
+Démontré (résultat classique, lemmes techniques cités)
+Théorème sur les tautologies par calcul (section 3.2)
+Démontré
+Complétude de D⁺ᵀ pour les tautologies classiques (section 3.5)
+Démontré (esquisse détaillée), test de bout en bout sur p → p
+Normalisation et borne sur 𝔈 (lemme 1, théorème 2)
+Démontré, et vérifié mécaniquement sur 
+472
+ définitions
+Cohérence de D⁺ᵀ (théorème 3)
+Argument par modèle de Scott ; correction des règles 
+relue à la main, non mécanisé
+e ; calcul par cas testé sur un modèle fini
+Complétude du mécanisme de base
+Conjecture
+Extension aux quantificateurs
+Non traité
+Mécanisation dans un assistant de preuve
+Non faite
+1.4 Plan
+La section 2 définit le système, la section 3 donne des exemples, la section 4 les résultats de solidité et de normalisation, la section 5 la cohérence, la section 6 les travaux apparentés et les mesures de simplicité, la section 7 les limites. Les annexes donnent la preuve de confluence et la liste des scripts.
+2. Le système
+Il n'y a qu'une seule catégorie syntaxique : toute expression est à la fois un terme et une démonstration. Sa conclusion est une paire d'expressions, calculée par deux fonctions 
+left
+ et 
+right
+.
+2.1 Syntaxe
+Les variables sont des indices de De Bruijn : 
+*
+ est l'indice 1, 
+'*
+ l'indice 2, 
+''*
+ l'indice 3, etc. L'abstraction 
+[t]
+ lie l'indice 1 de 
+t
+. Les symboles 
+s
+ sont des constantes.
+Précédence
+, de la plus forte à la plus faible : 
+$
+ et 
+'
+ (préfixes), application, 
+=
+, puis 
+;
+. L'opérateur 
+;
+ est associatif à gauche : 
+x ; y ; z
+ se lit 
+(x ; y) ; z
+. Ainsi 
+$x y
+ se lit 
+($x) y
+, et 
+c ; a = b ; d
+ se lit 
+(c ; (a = b)) ; d
+.
+Deux
+ notations facilitent l'écriture sans ajouter de forme à la grammaire : 
+& nom (e).
+ définit 
+nom
+ comme abréviation de 
+e
+, et
+ 
+^x e
+ 
+abstrait la variable nommée 
+x
+ dans 
+e
+ (c'est l'abstraction 
+[ ]
+, qui se lit « pour tout 
+x
+ » lorsque 
+e
+ est un axiome). L'opérateur 
+^x
+ porte sur l'expression qui suit immédiatement : 
+^x a b
+ se lit 
+(^x a)
+ b
+.
+2.2 Décalage, substitution, réduction
+Décalage.
+ 
+'E
+ incrémente les indices libres de 
+E
+. C'est une opération syntaxique évaluée immédiatement, pas une règle de réécriture. Avec un seuil 
+c
+ (au départ 1) : 
+↑c(n) = n
+ si 
+n < c
+, et 
+n + 1
+ si 
+n ≥ c
+ ; 
+↑c([t]) = [↑c+1(t)]
+ ; 
+↑c(t u) = ↑c(t) ↑c(u)
+, et de même structurellement pour 
+$
+, 
+;
+ et 
+=
+ ; 
+↑c(s) = s
+.
+Substitution.
+ 
+t{k := u}
+ remplace l'indice 
+k
+ par 
+u
+ et décrémente les indices supérieurs à 
+k
+ : 
+n{k := u} = n - 1
+ si 
+n > k
+ ; 
+n{k := u}
+ est 
+u
+ décalé 
+k - 1
+ fois si 
+n = k
+ ; 
+n{k := u} = n
+ si 
+n < k
+ ; 
+[t]{k := u} = [t{k+1 := u}]
+ ; 
+(t v){k := u} = t{k := u} v{k := u}
+, et structurellement pour 
+$
+, 
+;
+, 
+=
+ ; 
+s{k := u} = s
+.
+Réduction.
+ Les règles sont la β-réduction 
+[t] u → t{1 := u}
+ et l'η-réduction 
+[ 't * ] → t
+ (une fonction qui se contente d'appliquer 
+t
+ à son argument est égale à 
+t
+). Elles s'appliquent dans toute sous-expression : sous 
+[ ]
+, et dans les arguments de 
+$
+, 
+;
+ et 
+=
+. Les constructeurs 
+$
+, 
+;
+ et 
+=
+ sont inertes : aucune règle ne les réécrit.
+red(t)
+ est la forme normale βη de 
+t
+, si elle existe : on calcule la forme normale β en ordre normal (rédex le plus à gauche et le plus externe d'abord), puis on contracte les η-rédex. Un terme a une forme normale βη si et seulement s'il a une forme normale β (Barendregt). Sinon 
+red(t)
+ est indéfinie.
+a ≡ c
+ signifie que 
+a
+ et 
+c
+ ont un réduct commun (par β et η) : il existe 
+P
+ tel que 
+a →* P
+ et 
+c →* P
+.
+Comme les constructeurs inertes ne créent pas de rédex, la βη-réduction reste confluente (annexe A) : la forme normale est unique et 
+≡
+ coïncide avec la βη-convertibilité.
+2.3 Conclusion d'une expression : left et right
+Les deux fonctions sont définies ensemble par récursion structurelle : 
+concl(x) = (left(x), right(x))
+.
+Expression 
+x
+left(x)
+right(x)
+symbole 
+s
+s
+s
+*
+*
+*
+'x
+'left(x)
+'right(x)
+[x]
+[left(x)]
+[right(x)]
+$x
+red(left(x))
+red(right(x))
+x y
+left(x) left(y)
+right(x) right(y)
+a = b
+a
+b
+x ; y
+voir ci-dessous
+voir ci-dessous
+Pour 
+x ; y
+, posons 
+(a, b) = concl(x)
+ et 
+(c, d) = concl(y)
+. Le premier cas applicable donne la conclusion :
+si 
+a ≡ c
+ : 
+(b, d)
+ ;
+sinon, si 
+b ≡ c
+ : 
+(a, d)
+ ;
+sinon, si 
+a ≡ d
+ : 
+(b, c)
+ ;
+sinon, si 
+b ≡ d
+ : 
+(a, c)
+ ;
+sinon : 
+(x ; y, x ; y)
+. La transitivité a échoué, et l'expression se démontre elle-même : on dit qu'elle est 
+bloquée
+.
+Dans 
+a = b
+, 
+a
+ et 
+b
+ sont des expressions quelconques. Elles peuvent donc contenir 
+=
+, 
+;
+ ou 
+$
+, qui sont alors traités comme des constructeurs inertes par la réduction.
+Où les fonctions sont partielles.
+ Seul 
+$
+ peut rendre une conclusion indéfinie, lorsque 
+red
+ n'existe pas. Les tests 
+≡
+ de 
+;
+ ne la rendent pas indéfinie : pour des conclusions définies, le premier cas applicable est mathématiquement bien déterminé. En revanche, on ne peut pas toujours le calculer : si 
+a ≡ c
+, la recherche d'un réduct commun aboutit ; sinon elle peut ne pas terminer.
+2.4 Propriétés élémentaires
+Déterminisme.
+ 
+left
+ et 
+right
+ sont des fonctions partielles : l'ordre de priorité des cas 1 à 5 ne laisse aucun choix.
+Termes purs.
+ Si 
+x
+ ne contient ni 
+$
+, ni 
+;
+, ni 
+=
+, alors 
+left(x) = right(x) = x
+, donc 
+x
+ démontre 
+x = x
+ (récurrence structurelle). Cela n'est pas vrai de toute expression : 
+a = b
+ démontre 
+a = b
+, pas 
+(a = b) = (a = b)
+. Une expression bloquée vérifie 
+left = right =
+ elle-même.
+Solidité
+ (section 4.1) et 
+confluence
+ (annexe A).
+2.5 Exemples de conclusions
+Dans ces exemples, 
+a
+, 
+b
+, 
+c
+, 
+f
+, 
+g
+ et 
+t
+ sont des symboles distincts.
+Expression
+Conclusion 
+(left, right)
+Pourquoi
+a = b
+(a, b)
+axiome
+(a = b) ; (b = c)
+(a, c)
+transitivité : cas 2, car 
+b ≡ b
+b ; (a = b)
+(b, a)
+symétrie : cas 3 ; 
+b
+ est un terme pur, il se démontre lui-même
+([* *] t) ; (t t)
+([* *] t, t t)
+réduction : cas 1, car les deux membres gauches ont pour forme normale 
+t t
+$([f * = g *] t)
+(f t, g t)
+instanciation d'un axiome universel : la conclusion de 
+[f * = g *] t
+ est 
+([f *] t, [g *] t)
+, que 
+$
+ réduit
+a ; b
+(a ; b, a ; b)
+aucun cas ne s'applique : l'expression est bloquée
+2.6 Variante à budget
+Pour rendre 
+left
+ et 
+right
+ totales et la vérification décidable, on peut remplacer 
+red
+ et 
+≡
+ par des versions bornées : 
+red_n(t)
+ effectue au plus 
+n
+ étapes de réduction, et 
+a ≡_n c
+ signifie 
+red_n(a) = red_n(c)
+. La solidité est conservée, car tout réduct de 
+t
+ est convertible à 
+t
+. En revanche, le test est incomplet, et un budget plus grand peut changer la conclusion d'une expression. Les résultats de ce rapport portent sur la version partielle.
+3. Exemples
+3.1 Un monoïde
+Comme le formalisme est non typé, on encode l'opération d'un monoïde par un symbole 
+m
+ utilisé sous forme curryfiée (
+m x y
+), et le neutre par un symbole 
+e
+. Les lois sont posées comme axiomes.
+Loi
+Notation nommée
+Indices de De Bruijn
+Neutre à gauche
+^x (m e x = x)
+[ m e * = * ]
+Neutre à droite
+^x (m x e = x)
+[ m * e = * ]
+Associativité
+^x ^y ^z (m (m x y) z = m x (m y z))
+[[[ m (m ''* '*) * = m ''* (m '* *) ]]]
+Dans 
+[[[ ... ]]]
+, l'indice 
+*
+ est le dernier argument, 
+'*
+ le deuxième et 
+''*
+ le premier. On donne un nom à chaque axiome avec 
+&
+ :
+Un nom est une abréviation : il est remplacé par la démonstration avant tout calcul. La conclusion de 
+lid
+ est 
+([m e *], [*])
+. Grâce à l'η-réduction, 
+[m e *]
+ est équivalent à 
+m e
+.
+Instancier un axiome.
+ Un axiome universel est une égalité entre deux abstractions. On l'instancie par application, puis 
+$
+ réduit les deux côtés. Par exemple, la conclusion de 
+lid t
+ est 
+([m e *] t, [*] t)
+, et 
+$
+ la réduit en 
+(m e t, t)
+. Ainsi 
+$(lid t)
+ démontre 
+m e t = t
+, 
+$(rid t)
+ démontre 
+m t e = t
+, et 
+$(assoc a b c)
+ démontre 
+m (m a b) c = m a (m b c)
+.
+Unicité du neutre.
+ Si un second symbole 
+e2
+ est neutre à droite (
+& rid2 ([ m * e2 = * ])
+), alors 
+e = e2
+ : la démonstration est 
+$(rid2 e) ; $(lid e2)
+.
+Expression
+left
+right
+$(rid2 e)
+m e e2
+e
+$(lid e2)
+m e e2
+e2
+$(rid2 e) ; $(lid e2)
+e
+e2
+Le cas 1 de 
+;
+ s'applique, car les deux membres gauches 
+m e e2
+ sont identiques. Les axiomes utilisés sont 
+lid
+ et 
+rid2
+, et le théorème de solidité (section 4.1) donne 
+e =_{lid, rid2} e2
+.
+Cohérence.
+ Les trois axiomes sont satisfaits dans le λ-calcul βη pur par 
+m = [[[ ''* ('* *) ]]]
+ (la composition) et 
+e = [*]
+ (l'identité), grâce à l'η-réduction. Si les axiomes permettaient de démontrer l'égalité de deux symboles distincts autres que 
+m
+ et 
+e
+, cette égalité serait valide dans le λ-calcul βη après substitution, ce qui est faux par Church-Rosser. La théorie n'est donc pas triviale.
+Limite.
+ Il n'y a pas de sorte : les quantificateurs portent sur tous les termes. L'axiome 
+lid
+ vaut aussi pour 
+m
+, 
+e
+ ou 
+[*]
+, et 
+$(lid m)
+ démontre 
+m e m = m
+. On obtient la théorie équationnelle des monoïdes sur l'univers entier des termes, pas sur une sorte.
+3.2 Valeurs de vérité et tautologies
+On pose ⊤ = 
+[*]
+ (l'identité) et ⊥ = 
+[[*]]
+ (la fonction constante qui renvoie ⊤). Pour tout terme 
+q
+, 
+⊤ q
+ se réduit en 
+q
+ et 
+⊥ q
+ en 
+⊤
+. L'application 
+p q
+ se comporte donc comme l'implication classique sur {⊤, ⊥}. Les autres connecteurs se définissent à partir de l'implication et de ⊥ : ¬p = 
+p ⊥
+, p ∨ q = 
+(p ⊥) q
+ et p ∧ q = 
+(p (q ⊥)) ⊥
+.
+Le tiers exclu 
+p ∨ ¬p
+ se démontre par calcul. Avec 
+& lem [ or * (neg *) ]
+ et la paire de Church 
+& pair [[[ * ''* '* ]]]
+, les démonstrations 
+(lem top) ; top
+ et 
+(lem bot) ; top
+ concluent 
+lem top = top
+ et 
+lem bot = top
+ (cas 1 de 
+;
+). Une seule équation dit « vrai pour toutes les valeurs de p » : 
+(pair (lem top) (lem bot)) ; (pair top top)
+, car les deux membres ont pour forme normale 
+[ * [*] [*] ]
+. Pour n atomes, on utilise un n-uplet de Church à 2^n composantes.
+Théorème.
+ Une formule propositionnelle φ à n atomes, construite avec 
+⇒
+, 
+⊥
+ et les connecteurs dérivés, est une tautologie classique si et seulement si l'équation « le n-uplet de ses 2^n valeurs » = « le n-uplet de ⊤ » est démontrable sans axiome.
+Preuve.
+ Si φ est une tautologie, les deux n-uplets ont la même forme normale, et 
+;
+ conclut par le cas 1. Réciproquement, sans axiome, d'après la solidité une équation démontrable relie deux termes βη-convertibles. Par confluence, ils ont alors la même forme normale (elles existent ici), donc chaque composante vaut ⊤. ∎
+3.3 Hypothèses et modus ponens
+Soient 
+P
+ et 
+Q
+ deux symboles et deux hypothèses posées comme axiomes : 
+& ax1 (P = top)
+ et 
+& ax2 (P Q = top)
+. Le modus ponens est la démonstration 
+$(ax1 Q) ; ax2
+, qui démontre 
+Q = top
+.
+Expression
+left
+right
+ax1 Q
+P Q
+top Q
+$(ax1 Q)
+P Q
+Q
+ax2
+P Q
+top
+$(ax1 Q) ; ax2
+Q
+top
+Les hypothèses sont globales, et c'est la seule forme d'hypothèse du formalisme : il n'y a pas de théorème de déduction.
+3.4 Pourquoi pas d'axiomes logiques universels
+Les lois logiques valent sur {⊤, ⊥}, mais pas sur l'univers entier des termes. Si on les pose comme axiomes quantifiés sur tous les termes, la théorie devient triviale. Deux exemples (réductions vérifiées) :
+Axiome K universel
+ 
+^p ^q (p (q p) = top)
+. On instancie 
+p
+ par 
+K = [[ '* ]]
+ et 
+q
+ par 
+[a]
+, avec 
+a
+ un symbole. Alors 
+p (q p)
+ se réduit en 
+[a]
+, donc 
+[a] = [*]
+. En appliquant les deux côtés à un terme 
+b
+, on obtient 
+a = b
+ pour tous 
+a
+ et 
+b
+.
+Tiers exclu universel
+ 
+^p ((p ⊥)(p ⊥) = top)
+. On instancie 
+p
+ par 
+[K]
+. Alors 
+(p ⊥)(p ⊥)
+ se réduit en 
+K K
+, donc 
+K K = [*]
+, puis 
+K = y
+ pour tout 
+y
+.
+C'est le même phénomène que le paradoxe de Curry : en l'absence de types, un quantificateur universel parcourt aussi les termes qui ne se comportent pas comme des propositions. La logique ne peut donc pas se définir par des axiomes logiques quantifiés sur tout l'univers. Les clauses de la section 3.5 sont 
+gardées
+ : elles ne s'appliquent qu'à des formules bien formées.
+3.5 Une instance : la logique propositionnelle classique (D⁺ᵀ)
+La logique objet est choisie en écrivant ses clauses ; le noyau n'est pas modifié. Les 
+formules
+ sont des données : des termes construits avec des symboles 
+imp
+, 
+bot
+, 
+prop
+, 
+thm
+, 
+p1
+, 
+p2
+, 
+p3
+. On note 
+I = [*]
+.
+thm φ = I
+ se lit « φ est démontrable » (⊢ φ).
+prop φ = I
+ se lit « φ est une formule bien formée ». C'est une 
+garde
+.
+L'application joue le rôle de la méta-implication : de 
+thm a
+ on déduit 
+thm b
+ quand 
+thm a (thm b)
+ est affirmé. La décharge d'une hypothèse est gratuite, car 
+I x
+ se réduit en 
+x
+.
+^
+ se lit « pour tout » du méta-niveau, comme dans Isabelle/Pure.
+Les clauses sont les suivantes. Chaque clause porte ses gardes des deux côtés de l'équation : si 
+a (b = c)
+ démontre 
+a b = a c
+, alors 
+prop p (prop q (X = I))
+ a pour conclusion 
+(prop p (prop q X), prop p (prop q I))
+. Pour une formule mal formée, l'instance n'affirme qu'une égalité entre deux termes bloqués.
+AK et AS sont les axiomes de Hilbert, RPA est le raisonnement par l'absurde (la double négation) et MP le modus ponens.
+ MP n'a que les gardes thm (imp a b) et thm a, sans garde prop : thm (imp a b) = I n'est vrai, dans le modèle de la section 5.2, que si a et b sont des formules bien formées.
+Mécanique d'une dérivation.
+ Trois gestes suffisent, avec les constructeurs existants.
+Instancier
+ une clause : l'appliquer à des formules, puis 
+$
+.
+Décharger une garde
+ : avec 
+g : prop a = I
+, 
+$(g Y)
+ conclut 
+prop a Y = Y
+. Enchainé par 
+;
+ avec l'instance, on obtient 
+Y = I
+.
+Modus ponens
+ : de 
+imp a b
+ et de 
+a
+ démontrables, on déduit 
+b
+ en appliquant MP, déchargée dans l'ordre par 
+thm (imp a b)
+ et 
+thm a
+.
+Lemme (décharge).
+ Soit une expression de conclusion 
+(G₁(…(Gₙ X)), G₁(…(Gₙ Y)))
+, et des expressions 
+gᵢ
+ de conclusion 
+(Gᵢ, [*])
+, les 
+Gᵢ
+ étant de la forme 
+prop ψ
+ ou 
+thm ψ
+ avec 
+ψ
+ normal. Pour chaque garde, 
+$(g Y)
+ conclut 
+(G Y, Y)
+. Un 
+;
+ (cas 1, prioritaire) avec 
+$(g X)
+ donne 
+(G Y, X)
+, puis un second avec 
+$(g Y)
+ donne 
+(X, Y)
+. En itérant sur les gardes, on obtient une expression de conclusion 
+(X, Y)
+.
+Lemme (bonne formation).
+ Pour toute formule 
+ψ
+, il existe une expression de conclusion 
+(prop ψ, [*])
+ : par les axiomes d'atomes et 
+PBOT
+, et pour 
+imp a b
+ par 
+$(PIMP a b)
+ déchargée par les preuves de 
+prop a
+ et de 
+prop b
+.
+Théorème (complétude).
+ Pour toute tautologie classique 
+φ
+ sur 
+imp
+, 
+bot
+, 
+p1
+..
+p3
+, il existe une expression de conclusion 
+(thm φ, [*])
+.
+Preuve.
+ Les axiomes AK, AS, RPA avec MP sont complets pour la logique classique (résultat classique, non redémontré). Soit une suite de Hilbert de φ. Par récurrence, chaque formule ψ de la suite reçoit une expression de conclusion 
+(thm ψ, [*])
+ : une instance d'axiome s'obtient par 
+$(AK a b)
+, 
+$(AS a b c)
+ ou 
+$(RPA a)
+ déchargée par les gardes 
+prop
+ ; un pas MP s'obtient par 
+$(MP a b)
+ déchargée dans l'ordre par 
+l'expression pour 
+thm (imp a b)
+ et celle pour 
+thm a
+. En partageant les preuves de 
+prop
+, la taille est en O(n·m) pour n formules de taille au plus m. ∎
+La réciproque (si 
+thm φ = I
+ est dérivable, φ est une tautologie) est la correction logique, qui découle du modèle de la section 5.
+Test de bout en bout.
+ Une dérivation de 
+32 définitions
+ 
+& nom (expr).
+ de 
+thm (imp p1 p1) = [*]
+ (clauses AS, AK, MP, PIMP et gardes déchargées) a été exécutée sur l'implémentation de l'auteur : la conclusion obtenue est 
+thm (imp p1 p1) = [*]
+, comme prévu. En style de Hilbert, la même démonstration prend 5 étapes (AS, AK, MP, AK, MP).
+ Avec la clause MP à quatre gardes (prop a, prop b, thm (imp a b), thm a), elle prend 60 définitions ; les gardes prop de MP sont redondantes (section 5.2).
+Remarque sur AS.
+ Une première écriture erronée de AS, 
+imp (imp p (imp q r)) (imp (imp p r) (imp q r))
+, n'est pas une tautologie (contre-exemple : p = ⊥, q = ⊤, r = ⊥). Une recherche bornée par clôture sous MP, sur 38 formules, dérive 
+bot
+ avec cette forme et ne le dérive pas avec la forme correcte. C'est un contrôle empirique, pas une preuve.
+4. Résultats
+4.1 Solidité
+Ce théorème dit que toute conclusion calculée par 
+left
+ et 
+right
+ est une conséquence des axiomes de l'expression. Il porte sur la version partielle (section 2.3) ; la preuve est la même pour la version à budget.
+Théorie engendrée par des axiomes.
+ Pour un ensemble A de paires d'expressions 
+(a, b)
+, appelées axiomes, 
+=_A
+ est la plus petite relation sur les expressions qui est une relation d'équivalence, contient la βη-convertibilité, contient chaque paire de A, et est stable par abstraction, par application dans chacun des deux arguments, par décalage (
+t =_A t'
+ entraîne 
+↑t =_A ↑t'
+) et par les constructeurs 
+$
+, 
+;
+, 
+=
+.
+Axiomes d'une expression.
+ 
+Ax(x)
+ est l'ensemble des axiomes que 
+x
+ affirme :
+Ax(s) = Ax(*) = ∅
+Ax('x) = Ax([x]) = Ax($x) = Ax(x)
+Ax(x y) = Ax(x ; y) = Ax(x) ∪ Ax(y)
+Ax(a = b) = {(a, b)}
+Les 
+=
+ qui apparaissent à l'intérieur de 
+a
+ ou de 
+b
+ ne sont pas affirmés : ce sont des nœuds inertes de termes.
+Deux écritures d'un axiome universel.
+ 
+^x a = ^x b
+ et 
+^x (a = b)
+ ont la même conclusion, 
+([a], [b])
+, mais n'affirment pas la même paire : la première affirme la paire close 
+([a], [b])
+, la seconde la paire ouverte 
+(a, b)
+, où l'indice de 
+x
+ est libre. Les deux sont équivalentes dans 
+=_A
+ : de la paire ouverte, la stabilité par abstraction donne 
+[a] =_A [b]
+ ; réciproquement, de 
+[a] =_A [b]
+ on obtient par décalage 
+↑[a] =_A ↑[b]
+, puis, en appliquant à 
+*
+ et en réduisant par β, 
+a =_A b
+.
+Théorème 1 (solidité).
+ Soit 
+x
+ une expression dont la conclusion 
+(l, r) = concl(x)
+ est définie. Alors 
+l =_Ax(x) r
+.
+Démonstration.
+ Par récurrence structurelle sur 
+x
+. On pose A = Ax(x). Si 
+y
+ est une sous-expression de 
+x
+, alors 
+Ax(y) ⊆ A
+, donc les hypothèses de récurrence valent pour A. On note 
+(l₀, r₀)
+ la conclusion de la sous-expression directe, quand il n'y en a qu'une.
+Symbole ou 
+*
+ : 
+l = r
+, par réflexivité.
+'x
+ : 
+l₀ =_A r₀
+ et 
+(l, r) = (↑l₀, ↑r₀)
+ ; stabilité par décalage.
+[x]
+ : 
+(l, r) = ([l₀], [r₀])
+ ; stabilité par abstraction.
+x y
+ : 
+(l, r) = (l_x l_y, r_x r_y)
+. Par stabilité par application dans chaque argument et transitivité : 
+l_x l_y =_A r_x l_y =_A r_x r_y
+.
+$x
+ : 
+(l, r) = (red(l₀), red(r₀))
+. Comme 
+red(l₀)
+ est un réduct de 
+l₀
+, 
+red(l₀) =_A l₀
+, et de même 
+red(r₀) =_A r₀
+. Avec 
+l₀ =_A r₀
+, on conclut.
+a = b
+ : 
+(l, r) = (a, b)
+ et la paire 
+(a, b)
+ est dans 
+Ax(a = b)
+.
+x ; y
+ : soit 
+(a, b) = concl(x)
+ et 
+(c, d) = concl(y)
+, avec 
+a =_A b
+ et 
+c =_A d
+. Deux termes qui ont un réduct commun sont convertibles, donc 
+=_A
+-égaux. Cas 1 : 
+b =_A a =_A c =_A d
+. Cas 2 : 
+a =_A b =_A c =_A d
+. Cas 3 : 
+b =_A a =_A d =_A c
+. Cas 4 : 
+a =_A b =_A d =_A c
+. Cas 5 : réflexivité. ∎
+Remarques.
+ La confluence n'intervient pas : on utilise seulement que 
+≡
+ implique la convertibilité. Les tests 
+≡
+ n'ont pas besoin d'être décidables pour que 
+concl
+ soit une fonction. Par la solidité usuelle de la logique équationnelle (résultat classique, non redémontré), l'égalité 
+l = r
+ est vraie dans tout modèle extensionnel du λ-calcul qui vérifie les axiomes de 
+Ax(x)
+. 
+La réciproque (complétude) n'est pas affirmée.
+4.2 Normalisation et borne sur le nombre de pas
+La vérification est en général semi-décidable : 
+red
+ peut ne pas terminer, et la priorité des quatre cas de 
+;
+ oblige à savoir qu'un cas échoue avant de passer au suivant. Il faut donc démontrer la terminaison sur un fragment. Ce paragraphe donne un fragment qui contient les dérivations de la section 3.5.
+Définitions.
+ 
+Σ
+ est l'ensemble des symboles (inertes : aucune règle de réduction) et 
+I = [*] = λz.z
+.
+Δ(k)
+, données ouvertes à k variables 
+x₁…x_k
+ : le plus petit ensemble contenant les symboles, 
+I
+, les variables 
+x_i
+, et les arbres 
+s d₁…d_n
+ avec 
+s ∈ Σ
+, 
+n ≥ 1
+ et 
+d_i ∈ Δ(k)
+. Une variable ou 
+I
+ n'est donc jamais en tête d'une application. On pose Δ = Δ(0) (données closes normales).
+Λη
+ : les termes 
+λx₁…x_k. d
+ avec k ≥ 0, 
+d ∈ Δ(k)
+, et sans patron η : si k ≥ 1, 
+d
+ n'est pas de la forme 
+f x_k
+ avec 
+x_k ∉ FV(f)
+. On a Δ ⊂ Λη et 
+I ∈ Λη
+. Tout terme de Λη est βη-normal.
+𝒫
+ : les termes 
+c δ₁…δ_n
+ avec 
+c ∈ Λη
+, n ≥ 0 et 
+δ_i ∈ Δ
+.
+Le fragment 𝔈
+, relatif à un ensemble 𝒜 d'axiomes. 𝒜 est un ensemble d'expressions pures (symboles, variables, λ, application et 
+=
+ seulement, sans 
+;
+ ni 
+$
+) dont les deux composantes de la conclusion sont dans Λη. 𝔈 est le plus petit ensemble tel que : (E1) 𝒜 ⊂ 𝔈 ; (E2) si E ∈ 𝔈, n ≥ 0 et 
+δ₁…δ_n
+ sont des expressions pures, sans 
+=
+, dont le terme est dans Δ, alors 
+$(E δ₁…δ_n) ∈ 𝔈
+ ; (E3) si E, E' ∈ 𝔈 et qu'un des quatre cas de 
+;
+ s'applique, alors 
+(E ; E') ∈ 𝔈
+.
+Pour la logique de la section 3.5, 𝒜 contient MP, AK, AS, PIMP, RPA et les axiomes d'atomes : dans leurs corps, les variables n'apparaissent qu'en argument d'un symbole, 
+I
+ qu'en feuille, et le dernier argument n'est jamais la dernière variable (donc pas de patron η). Les dérivations engendrées par les générateurs de l'auteur sont dans 𝔈.
+Lemme 1 (instanciation).
+ Soit 
+u₀ = c δ₁…δ_n ∈ 𝒫
+.
+(a) Tout terme atteint à partir de 
+u₀
+ par des pas β ou η s'écrit 
+h δ'₁…δ'_m
+ avec 
+h ∈ Λη
+ et 
+δ'_i ∈ Δ
+, et contient au plus un redex. La réduction est donc unique (la même pour toute stratégie), elle termine, et son résultat est la forme βη-normale de 
+u₀
+, qui est dans Λη.
+(b) Chaque pas consomme un argument : le nombre de pas est au plus n.
+(c) Dans la suite 
+u₀ → u₁ → … → u_s
+, aucun terme n'apparaît deux fois et aucun 
+u_j
+ ne contient un 
+u_i
+ (i < j) comme sous-terme.
+Preuve.
+ Soit 
+u = h δ'₁…δ'_m
+ de cette forme. Si 
+h ∈ Δ
+ et 
+h ≠ I
+, 
+u
+ est un arbre de tête symbole à arguments dans Δ, donc 
+u ∈ Δ
+ est normal. Si m = 0, 
+u = h
+ est normal. Sinon 
+h = λx₁…x_k. d
+ avec k ≥ 1 (
+I
+ compris, avec k = 1 et 
+d = x₁
+), m ≥ 1. Les 
+δ'_i
+ sont normaux, et 
+h
+ n'a ni redex interne (le corps 
+d
+ est dans Δ(k)) ni patron η : le seul redex de 
+u
+ est donc 
+(λx₁. …) δ'₁
+, en tête de la spine. Sa contraction donne 
+u' = h' δ'₂…δ'_m
+ avec : si k ≥ 2, 
+h' = λx₂…x_k. d'
+, où 
+d' = d[x₁ := δ'₁] ∈ Δ(k−1)
+, car on substitue une donnée close à une feuille variable ; le patron η ne peut pas apparaître, car 
+d' = f' x_k
+ avec 
+x_k ∉ FV(f')
+ imposerait 
+d = f x_k
+ avec 
+x_k ∉ FV(f)
+, exclu pour 
+h
+ ; donc 
+h' ∈ Λη
+. Si k = 1, 
+h' = d[x₁ := δ'₁] ∈ Δ
+ : c'est 
+δ'₁
+ si 
+d = x₁
+, sinon 
+d
+ est un symbole, 
+I
+, ou un arbre de tête symbole. Dans les deux cas 
+u'
+ est de la même forme avec m−1 arguments, ou est normal. Cela donne (a) et (b), et le résultat final est dans Λη. Pour (c), notons μ(u) = m, le nombre d'arguments de la spine à tête λ : il décroît strictement, donc les 
+u_i
+ non normaux sont deux à deux distincts. Si 
+u_i
+ (non normal) était un sous-terme de 
+u_j
+ (i < j), son redex serait l'unique redex de 
+u_j
+, donc 
+u_i
+ serait un préfixe 
+h_j δ'₁…δ'_p
+ de la spine de 
+u_j
+ avec p ≤ m_j, d'où m_i = p ≤ m_j < m_i, contradiction. Un terme normal ne contient aucun redex, donc ne contient pas non plus un 
+u_i
+ non normal. ∎
+Théorème 2 (clôture et effectivité sur 𝔈).
+ Pour tout E ∈ 𝔈, la conclusion de E est définie (aucun cas de 
+;
+ n'échoue) et ses deux composantes sont dans Λη. Chaque nœud 
+$
+ se calcule en au plus n pas de β, où n est le nombre d'arguments de l'application sous 
+$
+.
+Preuve.
+ Par récurrence sur E. (E1) : c'est l'hypothèse sur 𝒜. (E2) : 
+left($(E δ₁…δ_n)) = red(L δ₁…δ_n)
+, où L = left(E) est dans Λη par hypothèse de récurrence et 
+left(δ_i) = δ_i
+. Ce terme est dans 𝒫, donc le lemme 1 donne sa forme normale, dans Λη, en au plus n pas ; même chose pour 
+right
+. (E3) : les quatre composantes a, b, c, d sont dans Λη, donc normales ; pour des termes normaux, 
+red
+ est l'identité et 
+≡
+ est l'égalité structurelle, donc le choix du cas de 
+;
+ est bien défini, et la conclusion est formée de deux de ces composantes. ∎
+Vérification mécanique
+ (script 
+lemma_check.py
+, annexe B). Les 
+472
+ définitions produites (clauses et axiomes d'atomes, dérivation de p → p, et 30 itérations de dérivations aléatoires utilisant AK, AS, RPA et MP) sont dans 𝔈, et leurs conclusions coïncident avec celles de l'implémentation fidèle. Sur les 
+926
+ nœuds 
+$
+ évalués, chaque terme avant réduction est dans 𝒫, a au plus un redex à chaque étape, le nombre de pas est égal au nombre d'arguments (
+0 pas : 370 cas ; 1 pas : 380 ; 2 pas : 168
+ ; 3 pas : 8 ; maximum 3, pour AS), et le résultat est dans Λη. 
+Les 370
+ 
+;
+ réussissent. Des témoins négatifs (
+[* *]
+, Ω, 
+^x (x p1)
+, un patron η, un argument non normal) sont rejetés. Cette vérification porte sur des dérivations engendrées ; le théorème 2 porte sur tout 𝔈.
+Conséquences pour l'implémentation.
+ Pour toute expression de 𝔈, 
+red
+ calcule la vraie forme normale (au plus 3 pas pour les clauses actuelles, contre un budget de 10 000 dans l'implémentation), la comparaison 
+≡
+ entre composantes se réduit à l'égalité structurelle, et la vérification est effective. Les symboles de même nom doivent être le même nœud en mémoire.
+Limites.
+ Le théorème ne couvre pas les chaînes où 
+;
+ échoue (la conclusion contient alors des nœuds 
+;
+ et 
+$
+), ni un 
+$
+ appliqué à des arguments non normaux, ni l'abstraction 
+^
+ appliquée à des dérivations. Pour des clauses de quantification, les arguments 
+δ
+ contiendront des λ (formules à liants) : Δ devra être étendu, et la clôture par substitution comme la normalité des arguments sont à reprendre. Le mode par défaut de l'implémentation (test de ressemblance de forme 
+contsp
+) n'est pas couvert par le lemme ; expérimentalement, les 
+32 définitions
+ de la dérivation de 
+thm (imp p1 p1) = [*]
+ donnent des sorties identiques avec et sans l'option 
+-f
+, qui désactive ce test.
+5. Cohérence
+Le formalisme de base n'a pas de notion de cohérence propre : toute expression est une démonstration, y compris 
+thm bot = [*]
+, qui est un axiome. La cohérence se pose donc 
+relativement à un jeu d'axiomes
+. Cette section traite celle de D⁺ᵀ, la logique de la section 3.5.
+5.1 Pourquoi des gardes strictes
+Une première version des clauses affirmait 
+prop p X = I
+ pour tout terme 
+p
+, même mal formé. Elle n'a aucun modèle non trivial où l'application est monotone, où le plus petit élément ⊥ vérifie 
+⊥ x = ⊥
+, et où 
+I
+ est comparable à ⊥ : c'est le cas de D∞, de P(ω) et des arbres de Böhm. En effet 
+prop (imp p1 p1) = I
+ et 
+imp p1 p1 = I
+ sont des théorèmes, donc 
+prop I = I
+ ; comme ⊥ ⊑ 
+I
+, 
+prop ⊥ ⊑ prop I = I
+ ; l'axiome MP instancié en ⊥ donne 
+I ⊑ imp a b c
+ pour tous 
+a b c
+, puis 
+I ⊑ c
+ pour tout 
+c
+, donc 
+I = ⊥
+ et le modèle est trivial. Cela ne prouve pas que la première version est incohérente, mais élimine les modèles usuels. La réparation consiste à écrire la garde des deux côtés de chaque clause (section 3.5) : une garde qui échoue donne ⊥ et non 
+I
+.
+5.2 Un modèle de D⁺ᵀ
+Théorème 3.
+ Il existe un modèle M de λβη dans lequel tous les axiomes de D⁺ᵀ sont vrais pour tout environnement, et dans lequel 
+thm bot ≠ I
+. Donc, si les règles du système sont correctes pour M (point 3 ci-dessous), 
+thm bot = I
+ n'est pas dérivable.
+Construction.
+Le domaine T des arbres partiels. La signature Σ comprend 
+imp
+ (arité 2), 
+bot
+, 
+p1
+, 
+p2
+, 
+p3
+ (arité 0), plus un symbole inerte par autre constante du système. T est l'ensemble des arbres sur Σ dont les feuilles peuvent être ⊥, ordonnés par remplacement de ⊥ : c'est un cpo pointé dénombrable. Un arbre total fini est compact et maximal.
+Le modèle D = D∞ : on prend D₀ = T, e₀(d) = λx.d, p₀(f) = f(⊥), et Dₙ₊₁ = [Dₙ → Dₙ]. La limite inverse D∞ vérifie D∞ ≅ [D∞ → D∞] (Scott ; Smyth–Plotkin). C'est un modèle extensionnel de λβη, avec application continue, monotone, et ⊥ x = ⊥. T est un rétracte de D : il y a ι : T → D et r : D → T avec r∘ι = id.
+Constantes : 
+imp
+ = Ψ(λa. Ψ(λb. ι(imp(r a, r b)))) ; 
+bot
+ et 
+p_i
+ sont ι de l'arbre correspondant.
+Gardes : 
+prop
+ = Ψ(λd. 
+I
+ si r(d) est une formule bien formée totale, ⊥ sinon) ; 
+thm
+ = Ψ(λd. 
+I
+ si r(d) est une tautologie classique totale, ⊥ sinon). Ce sont des éléments de D, par le lemme de continuité suivant.
+Lemme (continuité).
+ Soit U un ouvert de T formé d'arbres totaux. Alors g(d) = 
+I
+ si r(d) ∈ U, ⊥ sinon, est continue. 
+Preuve.
+ Monotone, car si r(d) ∈ U (maximal) et d ⊑ d′, alors r(d′) = r(d) ∈ U ; pour une chaîne dirigée dᵢ de sup d avec r(d) ∈ U, r est continue, donc r(d) = sup r(dᵢ) est compact, donc égal à un r(dᵢ), et g(dᵢ) = 
+I
+ = g(d). ∎
+Vérification des axiomes.
+ Soient a, b, c des éléments quelconques de D et w_a = r(a), etc. Si r(a) n'est pas une formule bien formée totale, 
+prop a
+ = ⊥, donc 
+prop a (…)
+ = ⊥ des deux côtés de l'équation (idem pour b, c). Sinon, il reste à comparer les corps. PBOT : 
+bot
+ est une formule totale, donc 
+prop bot
+ = 
+I
+. PIMP : 
+imp a b
+ est une formule totale. AK, AS, RPA : le corps est 
+thm φ
+ avec φ tautologie, donc 
+I
+, ce qui est le membre droit. 
+MP, qui n'a pas de garde 
+prop
+ (a et b sont quelconques) : si 
+imp w_a w_b
+ n'est pas une tautologie totale, 
+thm (imp a b)
+ = ⊥ et les deux membres valent ⊥. Sinon, comme 
+r(imp a b) = imp(w_a, w_b)
+ par définition de 
+imp
+, cet arbre est total et bien formé, donc w_a et w_b sont des formules totales. Si w_a est une tautologie, w_b en est une (modus ponens classique), donc 
+thm a
+ = 
+thm b
+ = 
+I
+ et les deux membres valent 
+I
+ ; sinon 
+thm a
+ = ⊥ et les deux membres valent ⊥.
+Un test sur un modèle fini (script 
+modele_fini.py
+, annexe B) a codé ce calcul par cas : deux valeurs, 
+[*]
+ et ⊥ ; 148 éléments (les formules de profondeur 2 sur 
+p1
+, 
+p2
+, 
+bot
+, plus un élément non bien formé). Résultat : 3 307 652 instances de PIMP, AK, AS, RPA et MP, 0 échec. Le test discrimine : l'axiome 
+thm b = [*]
+ pris isolément est faux pour 71 éléments sur 148.
+ Une clause MP sans la garde thm (imp a b) donne 5 467 échecs. La clause MP à quatre gardes donne aussi 0 échec : le modèle fini ne distingue pas les deux clauses.
+ Il valide le calcul par cas, pas l'existence du modèle D∞.
+Non-trivialité.
+ r(bot) = bot est total, bien formé, non tautologie, donc 
+thm bot
+ = ⊥. Or 
+I
+ ≠ ⊥ : appliqués à ι(bot), 
+I
+ donne ι(bot) et ⊥ donne ⊥. Donc 
+thm bot
+ ≠ 
+I
+ dans M.
+Correction des règles (point 3).
+ On montre par récurrence que, pour toute expression x engendrée à partir des clauses de D⁺ᵀ prises 
+entières
+ (jamais leurs nœuds 
+=
+ isolés, dont certains sont faux dans M) par application, abstraction, décalage, 
+$
+ et 
+;
+, les termes 
+left(x)
+ et 
+right(x)
+ ont la même valeur dans M pour tout environnement. Réflexivité, β, η, application et abstraction : M est un modèle extensionnel de λβη. 
+;
+ avec réduction : l'égalité dans M est transitive et la réduction βη y est valide. Application de conclusions composante par composante : M valide la congruence. Axiomes : ci-dessus. Le cas d'échec de 
+;
+ donne une conclusion 
+(t, t)
+, vraie quelle que soit l'interprétation des nœuds inertes.
+Corollaires.
+ 
+Correction logique
+ : si 
+thm φ = I
+ est dérivable pour une formule close φ, alors φ est une tautologie classique. Avec le théorème de complétude de la section 3.5, D⁺ᵀ démontre exactement les tautologies classiques. 
+Extensionnalité et équations ouvertes
+ : automatiquement valides, car M est un vrai modèle de λ-calcul.
+5.3 Statut
+La construction de D∞ sur un cpo pointé quelconque et le fait que T en soit un rétracte reposent sur des résultats classiques (Scott ; Smyth et Plotkin 1982 ; Plotkin 1978 ; références en fin de rapport), cités et non redémontrés.
+L'argument de correction des règles (point 3) 
+a été relu cas par cas
+ avec les définitions exactes de 
+;
+, de 
+red
+ et de la conclusion : 
+la relecture est faite à la main (voir ci-dessous), sans vérification mécanique, et l'auteur doit encore la valider
+.
+La cohérence de la version sans 
+thm
+ (identification directe φ = 
+I
+) n'est pas traitée : la construction ne s'y applique pas telle quelle.
+La cohérence de l'union de plusieurs jeux d'axiomes demande un modèle commun.
+Relecture du point 3.
+ La relecture a donné les précisions suivantes, qui ne changent pas la conclusion mais doivent figurer dans une version définitive.
+Le théorème 1 n'est pas utilisé.
+ 
+Ax(x)
+ contient la paire isolée 
+(thm b, I)
+ de MP, avec 
+b
+ libre, qui est fausse dans M quand 
+b
+ n'est pas une tautologie. L'induction du point 3 porte donc sur les expressions engendrées à partir des clauses 
+entières
+ : elle utilise la conclusion calculée de chaque clause, 
+(G₁(…(Gₙ X)), G₁(…(Gₙ I)))
+, que la section 5.2 vérifie. La classe exclut les expressions où un nœud 
+=
+ n'est pas dans une clause : tout axiome ajouté par l'utilisateur demande de vérifier à nouveau le modèle.
+Nœuds inertes et symboles quelconques.
+ Il faut interpréter 
+$
+, 
+;
+ et 
+=
+ comme des constantes de D appliquées à leurs arguments (une constante inerte par arité), pour que la βη-réduction de termes qui en contiennent reste valide ; les conclusions de la forme 
+(t, t)
+ (cas d'échec de 
+;
+) sont alors vraies. Tout symbole hors de Σ (par exemple 
+P
+, 
+Q
+, 
+k
+) s'interprète comme une feuille nullaire supplémentaire de T, ce qui est possible pour un ensemble dénombrable de symboles ; un tel arbre n'est ni bien formé ni tautologie.
+Une propriété curieuse du modèle, sans conséquence ici.
+ Dans D∞, ι(t) appliqué à un argument vaut ι(t) (e₀ est la fonction constante), donc 
+imp a b c
+ et 
+imp a b
+ ont la même valeur dans M, alors qu'ils sont deux formes normales distinctes dans le système. Un modèle peut identifier plus que la théorie. Les formules n'étant jamais appliquées dans les clauses, la vérification des axiomes n'en dépend pas.
+Les gardes ne sont des éléments de D qu'à cause de la maximalité des arbres totaux finis.
+ L'ensemble des formules bien formées (finies) et celui des tautologies sont ouverts de Scott, ce qui est la seule chose que le lemme de continuité utilise. Des arbres totaux infinis (maximaux mais non compacts) n'y sont pas, volontairement.
+Notation.
+ Ψ désigne l'isomorphisme [D∞ → D∞] → D∞, et les constantes 
+imp
+, 
+prop
+, 
+thm
+ sont les éléments qu'il fournit.
+Cette relecture ne remplace ni une preuve rédigée en détail ni une vérification dans un assistant de preuve.
+5.4 Test du paradoxe de Curry
+Avec Υ = W W et W = 
+^y (imp (y y) p1)
+, on a Υ ≡ 
+imp Υ p1
+ (comparaison bornée). Trois tentatives d'obtenir une expression de conclusion 
+(prop Υ, [*])
+ échouent : 
+$(PIMP Υ p1)
+ a une conclusion existante mais gigantesque (Υ n'a pas de forme normale) ; la décharge de la garde par une variable libre 
+g
+ rend 
+;
+ trivial (
+g
+ conclut seulement 
+g = g
+) ; le point fixe Θ F a pour conclusion un terme non réduit, non équivalent à 
+(prop Υ, [*])
+. La raison est que la conclusion se calcule sur la structure de l'expression, et que 
+^g
+ ne donne pas à 
+g
+ la conclusion d'une démonstration : il n'y a pas d'introduction de l'implication sur un terme quelconque. 
+Ce n'est pas une preuve d'impossibilité
+ ; la non-dérivabilité de 
+thm bot
+ repose sur le modèle D∞
+. Réciproquement, sans ces précautions le paradoxe passe : un script de l'auteur dont les axiomes MP, AI, AK et AS n'ont ni garde prop ni thm (MP s'écrit imp p q (p q) = [*]) définit c 
+comme abréviation du point fixe Y [imp * false], pose l'axiome c = imp c false (vrai par conversion, puisque c se réduit en imp c false)
+, puis, en une vingtaine de définitions (la preuve en déduction naturelle de faux à partir de c = (c ⇒ faux)), la conclusion false = [*]. Ce script 
+conclut en mode par défaut ; avec l'option -f, le calcul ne termine pas (voir la section 7)
+.
+6. Travaux apparentés et simplicité
+6.1 Logique combinatoire illative
+Les travaux les plus proches sont ceux de Curry sur la logique combinatoire illative. Barendregt, Bunder et Dekkers (J. Symb. Logic 58(3), 1993, pp. 769-788) et Dekkers, Bunder et Barendregt (J. Symb. Logic 63(3), 1998, pp. 869-890) interprètent le fragment {⊃, ∀} de la logique intuitionniste dans des systèmes illatifs (λ-calcul non typé avec constantes Ξ, H, L), de deux façons : une traduction directe, où les dérivations ne sont pas traduites, et une traduction propositions-comme-types, où elles deviennent des combinateurs. Les deux sont complètes, ce qui entraîne la cohérence des systèmes. Le paradoxe de Curry y est évité par des conditions de la forme LX (« X est un ensemble ») et H(·) (« X est une proposition »), analogues à nos gardes 
+prop
+. Czajka (arXiv 1202.3672) donne un système classique avec l'axiome de double négation ΞH(λx.((x⊃⊥)⊃⊥)⊃x), de même forme que RPA, et en prouve la cohérence par un modèle ; sa Remarque 3.7 reconstruit le paradoxe de Curry (Υ = Υ ⊃ X) dans les modèles sans la condition LX.
+Différence.
+ Chez eux, une preuve est une dérivation du métalangage, ou un λ-terme dont le typage est garanti par une dérivation du système illatif. Chez nous, la conclusion est 
+calculée
+ par 
+left
+ et 
+right
+, avec 
+;
+ et 
+$
+, sans relation de typage ni contexte d'hypothèses. Rien de comparable à 
+;
+ n'a été trouvé dans ces textes (lecture des articles de 1993 et 1998 et de celui de Czajka ; recherche non exhaustive). Leurs difficultés — le modus ponens quand des variables propositionnelles de l'antécédent sont absentes du conséquent, et l'hypothèse de domaines non vides pour les prédicats — seront à reprendre si l'on ajoute des quantificateurs.
+6.2 Cadres logiques et vérificateurs
+Les cadres logiques LF et le λΠ-calcul modulo (Dedukti) sont typés et reposent sur une relation de typage et un algorithme de vérification des types. Metamath repose sur la substitution seulement. Ici, il n'y a ni typage ni contexte : vérifier une démonstration, c'est calculer sa conclusion par réduction, puis la comparer à l'énoncé attendu. La recherche bibliographique sur LF, Dedukti, Automath, Isabelle/Pure, Metamath et Nuprl n'est pas exhaustive.
+6.3 Le nombre de notions
+Le système fusionne plusieurs notions habituellement séparées :
+terme et démonstration
+ : une seule catégorie syntaxique (précédent : Curry-Howard, mais ici la conclusion est calculée sans relation de typage) ;
+abstraction et quantification universelle
+ : 
+^x
+ (dans LF et le λΠ-calcul, c'est Π) ;
+application de termes et d'égalités
+ : appliquer une expression à un terme agit sur les deux membres de sa conclusion, ce qui réunit congruence et instanciation en une opération ;
+transitivité et symétrie
+ : 
+;
+ compose avec un terme pur, qui se démontre lui-même, ce qui donne la symétrie.
+6.4 Mesures
+Syntaxe.
+ Huit formes (symbole, 
+*
+, 
+'
+, 
+[x]
+, 
+$x
+, application, 
+x ; y
+, 
+x = y
+) ; 
+^x
+ et 
+&
+ sont des notations. 
+left
+ et 
+right
+ sont définies par sept équations (section 2.3) plus 
+red
+ (βη). Dans les transparents de Dedukti, la grammaire du λΠ-calcul modulo compte six formes de termes (variable, λ, Π, application, Type, Kind), mais s'accompagne d'une relation de typage, de règles de conversion et d'un système de réécriture : les nombres de règles ne sont pas comparés ici.
+Taille du noyau.
+ Sur la réimplémentation Python 
+faith.py
+ (annexe B), hors lignes vides et commentaires : réduction βη, 54 lignes ; 
+left
+, 
+right
+, 
+;
+, 
+$
+, 18 lignes ; noyau total, 72 lignes ; analyse syntaxique et affichage, 51 lignes ; fichier entier, 125 lignes. Pour orientation, Färber (arXiv 2102.08766, avec ses propres règles de comptage) rapporte : noyau de Kontroli, 663 lignes ; noyau de Dedukti, 3 470 lignes ; vérificateur LF d'Appel et al. en C, 803 lignes au total dont 278 pour le noyau et 428 pour l'analyse syntaxique ; vérificateur Metamath en Python, 308 lignes ; noyau de HOL Light, 396 lignes d'OCaml. 
+Ces chiffres ne sont pas strictement comparables
+ : les langages, les fonctionnalités (fichiers, contextes, typage) et les règles de comptage diffèrent. L
+e mécanisme de base de l'implémentation en C de l'auteur (fichier pl-v12.c) occupe 
+203
+ lignes, sans commentaires ni lignes vides. Ce chiffre est celui des fonctions du mécanisme de base (construction et partage des nœuds, shift, subst, égalité, réduction, calcul des deux côtés d'une conclusion), recopiées de pl-v12.c puis débarrassées des extensions non décrites ici. La version réduite 
+(conclusions calculées par la fonction sides, utilisée par défaut) 
+a été compilée et donne les mêmes sorties que l'original sur la dérivation de thm (imp p1 p1) = [*], avec et sans l'option -f. Elle n'inclut ni l'analyse syntaxique, ni l'affichage, ni la gestion de la mémoire
+. Les chiffres Python ci-dessus (72 lignes pour le noyau, 125 pour le fichier entier) concernent la réimplémentation, non l'implémentation de l'auteur
+.
+Coût côté démonstrations.
+ La dérivation de p → p prend 
+32 définitions
+ dans notre notation, contre 5 étapes en style de Hilbert (
+facteur 6
+ en lignes) : 
+27 lignes
+ portent la logique (une ligne par instance de clause, plus deux par garde ; AS 7 lignes, chaque AK 5, 
+chaque MP 5
+) et 
+5 lignes établissent que p → p est bien formée
+. Chaque ligne contient la formule en entier. Le gain est dans le noyau, la perte dans la taille des preuves.
+Ce que le système ne fait pas.
+ La complexité de la logique se déplace du noyau vers les gardes et la métathéorie (modèle de Scott, vérification partielle). Le système ne rejette jamais une démonstration mal formée : une chaîne où 
+;
+ échoue a une conclusion triviale, et c'est la conclusion finale qu'il faut inspecter.
+7. Limites et travaux futurs
+Ce qui n'est pas fait :
+Correction et complétude du mécanisme de base.
+ Seule la solidité (théorème 1) est démontrée. La complétude par rapport à des théories équationnelles ou de Horn est une conjecture.
+Cohérence.
+ Celle de D⁺ᵀ repose sur le modèle D∞ (section 5), dont l'existence est un résultat classique cité et dont l'argument de correction des règles est à relire.
+Normalisation.
+ Le théorème 2 porte sur un fragment 𝔈. Il ne couvre pas les chaînes où 
+;
+ échoue, les 
+$
+ appliqués à des arguments non normaux, l'abstraction 
+^
+ appliquée à des dérivations, le mode par défaut de l'implémentation (test 
+contsp
+), ni les inconnues 
+ANY
+. Le choix de l'option -f (réduction complète, qui désactive le test contsp) change le comportement sur 
+un exemple
+ de l'auteur. Un script qui représente les preuves par des fonctions et les évalue au moyen d'un combinateur de point fixe ne donne le résultat voulu qu'avec -f : sans elle, le test contsp prend une ressemblance de forme pour une boucle et arrête la réduction trop tôt. 
+Ce cas n'est pas
+ couvert par le théorème 2, et la question de savoir quel mode est le plus adapté, ou s'il faut les combiner, reste ouverte
+.
+Adéquation forte
+ (bijection entre dérivations de Hilbert et expressions de conclusion donnée) : fausse telle quelle, car une même preuve a plusieurs expressions (chaînes de 
+;
+ supplémentaires, abréviations). Elle demanderait de se restreindre à des formes canoniques, comme les formes η-longues de LF.
+Quantificateurs.
+ Une extension au premier ordre nécessite d'étendre Δ aux formules à liants.
+Mécanisation.
+ Aucune preuve n'est vérifiée dans un assistant de preuve.
+Taille des démonstrations.
+ 
+Le facteur 6
+ sur p → p devrait être réduit par des abréviations ou une meilleure présentation.
+Recherche bibliographique
+ non exhaustive (section 6).
+Remerciements et usage de l'IA
+Le système, ses choix de conception et l'implémentation sont de l'auteur. La rédaction de plusieurs démonstrations (confluence, solidité, normalisation, modèle de cohérence), la réimplémentation Python et les scripts de vérification ont été réalisés avec l'aide de Claude (Anthropic), puis testés sur l'implémentation de l'auteur. L'auteur est responsable du contenu.
+ Ce rapport est publié sous licence Creative Commons CC BY 4.0.
+Références
+H. P. Barendregt, W. Dekkers et M. W. Bunder, 
+Systems of illative combinatory logic complete for first 
+order propositional and predicate calculus
+, Journal of Symbolic Logic 58(3), 1993, pp. 769-788 (« Barendregt, Bunder et Dekkers » dans le texte).
+W. Dekkers, M. W. Bunder et H. P. Barendregt, 
+Completeness of the propositions-as-types interpretation of intuitionistic logic into illative combinatory logic
+, Journal of Symbolic Logic 63(3), 1998, pp. 869-890.
+L. Czajka, 
+Higher-order
+ illative combinatory logic
+, arXiv:1202.3672.
+M. Färber, 
+Safe, fast, concurrent proof checking for the lambda-Pi calculus modulo rewriting
+ (Kontroli), arXiv:2102.08766.
+H. P. Barendregt, 
+The Lambda Calculus: Its Syntax and Semantics
+, North-Holland, 1984.
+D. Scott, 
+Continuous lattices
+, 1972 ; M. B. Smyth et G. D. Plotkin, 
+The category-theoretic solution of recursive domain equations
+, SIAM J. Comput. 11(4), 1982 ; G. D. Plotkin, 
+Tω as a universal domain
+, J. Comput. System Sci. 17, 1978.
+A. Salibra et al., arXiv:0904.4756 (objets réflexifs et modèles du λ-calcul) ; arXiv:1906.05729 ; arXiv:2301.12405 (th. 5.1.16) ; notes de cours CS611, Cornell, 2006.
+M. Takahashi, 
+Parallel reductions in λ-calculus
+, Information and Computation 118(1), 1995.
+M. H. A. Newman, 
+On theories with a combinatorial definition of « equivalence »
+, Annals of Mathematics 43, 1942.
+S. Artemov, 
+Explicit provability and constructive semantics
+, Bulletin of Symbolic Logic 7(1), 2001 (logique des preuves, sans lien avec le présent système).
+Annexe A. Confluence de βη avec constructeurs inertes
+Théorème A.
+ La relation 
+→
+, union de 
+→β
+ et 
+→η
+ sur les expressions, est confluente : si 
+t ↠ u
+ et 
+t ↠ v
+, il existe 
+w
+ tel que 
+u ↠ w
+ et 
+v ↠ w
+. Ici 
+↠
+ est la fermeture réflexive transitive, et 
+→η
+ est la règle 
+[u *] → t
+ lorsque 
+u = ↑t
+, c'est-à-dire lorsque l'indice 1 n'est pas libre dans 
+u
+.
+C'est la confluence classique de βη (Church-Rosser), dont la preuve suit le schéma standard en tenant compte des constructeurs inertes : 
+$
+, 
+;
+ et 
+=
+ n'interviennent que comme contextes, un pas de réduction a lieu dans l'un de leurs arguments, jamais sur le nœud lui-même, et le décalage et la substitution les traversent structurellement. Chaque récurrence gagne seulement des cas de congruence.
+Conséquences.
+ La forme normale d'une expression, si elle existe, est unique ; 
+a ≡ c
+ coïncide avec la βη-convertibilité, donc est une relation d'équivalence. Sont cités sans être redémontrés : le théorème de standardisation (l'ordre normal trouve la forme normale β quand elle existe), l'équivalence « forme normale βη si et seulement si forme normale β » (Barendregt), et le lemme de Newman.
+(A) Lemmes techniques
+ (récurrences structurelles routinières sur les indices de De Bruijn, énoncées mais non redémontrées ; 
+→
+ désigne un pas β ou η) :
+A1.
+ Si 
+t → t'
+, les indices libres de 
+t'
+ sont des indices libres de 
+t
+.
+A2.
+ Si 
+t → t'
+, alors 
+↑t → ↑t'
+. Réciproquement, si 
+↑t → s
+, alors 
+s = ↑t'
+ avec 
+t → t'
+.
+A3.
+ Si 
+t → t'
+, alors 
+t{k := u} → t'{k := u}
+, en une étape.
+A4.
+ Si 
+u → u'
+, alors 
+t{k := u} ↠ t{k := u'}
+, avec autant d'étapes que d'occurrences de l'indice 
+k
+ dans 
+t
+.
+A5.
+ 
+(↑u){1 := v} = u
+ pour tout 
+v
+. De plus 
+(↑2 u){1 := *} = u
+, où 
+↑2
+ est le décalage de seuil 2.
+(B) β est confluente
+ (méthode de Tait et Martin-Löf, présentation de Takahashi). La 
+réduction parallèle
+ 
+⇒
+ est définie par : 
+s ⇒ s
+ pour un symbole et 
+n ⇒ n
+ pour un indice ; si 
+t ⇒ t'
+ alors 
+[t] ⇒ [t']
+ et 
+$t ⇒ $t'
+ ; si 
+t ⇒ t'
+ et 
+u ⇒ u'
+ alors 
+t u ⇒ t' u'
+, 
+t ; u ⇒ t' ; u'
+ et 
+t = u ⇒ t' = u'
+ ; si 
+t ⇒ t'
+ et 
+u ⇒ u'
+ alors 
+[t] u ⇒ t'{1 := u'}
+. On a 
+→β ⊆ ⇒ ⊆ ↠β
+. Un lemme de substitution classique donne : si 
+t ⇒ t'
+ et 
+u ⇒ u'
+, alors 
+t{k := u} ⇒ t'{k := u'}
+. Le 
+développement complet
+ 
+t†
+ est défini par : 
+t† = t
+ pour un symbole ou un indice ; 
+([t])† = [t†]
+, 
+($t)† = $(t†)
+, 
+(t ; u)† = t† ; u†
+, 
+(t = u)† = t† = u†
+ ; 
+(t u)† = t₀†{1 := u†}
+ si 
+t = [t₀]
+, et 
+(t u)† = t† u†
+ sinon.
+Lemme (triangle).
+ Si 
+t ⇒ u
+, alors 
+u ⇒ t†
+. Par récurrence sur la dérivation de 
+t ⇒ u
+. Les cas de congruence se règlent par l'hypothèse de récurrence. Pour 
+t = [t₀] v
+, deux sous-cas : si la dérivation utilise la règle de l'application, 
+u = [t₀'] v'
+ avec 
+t₀ ⇒ t₀'
+ et 
+v ⇒ v'
+, et la règle β donne 
+[t₀'] v' ⇒ t₀†{1 := v†} = t†
+ ; si elle utilise la règle β, 
+u = t₀'{1 := v'}
+ et le lemme de substitution donne 
+t₀'{1 := v'} ⇒ t₀†{1 := v†} = t†
+. Quand 
+t = t₁ t₂
+ avec 
+t₁
+ qui n'est pas une abstraction, l'application donne 
+u ⇒ t₁† t₂†
+, même si 
+t₁†
+ est une abstraction, car le développement complet n'a pas réduit ce redex.
+Conclusion (B).
+ Si 
+t ⇒ u
+ et 
+t ⇒ v
+, alors 
+u ⇒ t†
+ et 
+v ⇒ t†
+ : 
+⇒
+ a la propriété du losange, donc aussi 
+↠β
+. ∎
+(C) η est confluente.
+ La réduction η termine : chaque pas diminue strictement la taille. Elle est localement confluente : deux redex disjoints commutent ; sinon l'un est dans l'autre. Le redex extérieur est 
+[u *]
+ avec 
+u = ↑t
+, et l'autre est dans 
+u
+, disons 
+u → u'
+. Par A2, 
+u' = ↑t'
+ avec 
+t → t'
+, donc 
+[u' *]
+ est encore un redex. Contracter d'abord l'extérieur donne 
+t
+, contracter d'abord l'intérieur puis l'extérieur donne 
+t'
+, et 
+t → t'
+. Par le lemme de Newman, 
+↠η
+ est confluente. ∎
+(D) β et η commutent.
+ 
+Lemme (carré).
+ Si 
+t →β v
+ et 
+t →η u
+, il existe 
+w
+ tel que 
+v ↠η w
+ et (
+u →β w
+ ou 
+u = w
+). Le côté 
+↠η
+ est nécessaire : dans 
+(λz. z z)(λx. f x)
+, le pas β donne 
+(λx. f x)(λx. f x)
+, qui a deux redex η, alors que le pas η donne 
+(λz. z z) f
+, qui se réduit en 
+f f
+. Démonstration par récurrence sur 
+t
+, selon l'endroit des deux redex. Si aucun n'est à la racine, ils sont dans le même sous-terme (récurrence) ou dans deux sous-termes différents (ils commutent). Si le redex η est à la racine, 
+t = [e *]
+ avec 
+e = ↑s
+ et 
+u = s
+ : (a) si le pas β est dans 
+e
+, A2 donne 
+e' = ↑s'
+ avec 
+s →β s'
+, et 
+w = s'
+ convient ; (b) si le pas β est le corps 
+e *
+ lui-même, alors 
+e = [a]
+, 
+s = [a₀]
+, 
+a = ↑2 a₀
+, et A5 donne 
+v = [a₀] = u
+. Si le redex β est à la racine, 
+t = [a] b
+ et 
+v = a{1 := b}
+ : (a) pas η dans 
+a
+ : 
+u = [a'] b →β a'{1 := b} =: w
+, et 
+v →η w
+ par A3 ; (b) pas η dans 
+b
+ : 
+u = [a] b' →β a{1 := b'} =: w
+, et 
+v ↠η w
+ par A4 ; (c) pas η sur la tête 
+[a]
+ : 
+a = e *
+ avec 
+e = ↑s
+, 
+u = s b
+, et 
+v = e{1 := b} b = s b
+ par A5, donc 
+v = u
+. ∎ Par récurrence sur la longueur des suites : si 
+t ↠β v
+ et 
+t ↠η u
+, il existe 
+w
+ tel que 
+v ↠η w
+ et 
+u ↠β w
+.
+(E) Conclusion (lemme de Hindley-Rosen).
+ 
+↠β
+ et 
+↠η
+ sont réflexives, transitives, et ont chacune la propriété du losange par (B) et (C) ; elles commutent par (D). Donc leur union a la propriété du losange, et sa fermeture réflexive transitive 
+↠
+ est confluente. ∎
+Annexe B. Scripts de vérification
+Ces scripts sont à déposer avec ce rapport, par exemple sur Zenodo. Ils sont placés sous licence MIT (fichier LICENSE du dépôt).
+Fichier
+Rôle
+faith.py
+Réimplémentation fidèle du système (réduction βη, 
+concl
+, analyse syntaxique) ; noyau de 72 lignes
+deriv_lib.py
+, 
+deriv.py
+Clauses de D⁺ᵀ et génération de la dérivation de p → p (
+32 définitions
+)
+lemma_check.py
+Vérification mécanique du lemme 1 et du théorème 2 (
+472
+ définitions, 
+926
+ nœuds 
+$
+, 
+370
+ 
+;
+)
+modele_fini.py
+Test du calcul par cas du modèle de la section 5 (3 307 652 instances, 0 échec)
+hilb.py
+Clôture de formules sous AK, AS, RPA et MP ; une forme erronée de AS fait dériver 
+bot
+curry.py
+Test du paradoxe de Curry (section 5.4)
+core_funcs.c
+Fonctions du mécanisme de base de l'implémentation en C de l'auteur (pl-v12.c), sans les extensions : 
+203 lignes de code (section 6.4
+). Elles ont été testées en remplacement des fonctions d'origine, 
+en mode par défaut (conclusions calculées par sides
+) : même sortie que l'original sur la dérivation de p → p, avec et sans -f.
+eval_preuves.prf
+Script pour l'implémentation en C : représentation des expressions par des fonctions et évaluateur par point fixe (section 7). Donne les conclusions voulues avec -f seulement.
+contrad_sans_barres.prf
+Script pour l'implémentation en C : paradoxe de Curry dans un système sans gardes prop ni thm (section 5.4). Conclut false = [*] en mode par défaut ; ne termine pas avec -f.

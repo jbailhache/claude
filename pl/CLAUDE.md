@@ -1,0 +1,53 @@
+# Logique démonstrative (Proof Logic) — notes pour Claude Code
+
+Auteur : Jacques Bailhache. Langue de travail : français (code et commentaires du C en anglais).
+Référence : `docs/rapport_technique.txt` (rapport technique, copie texte) et `docs/resume_TYPES_2027.md`.
+
+## Principe
+λ-calcul sans types, indices de De Bruijn. Chaque expression est une démonstration dont la conclusion
+est une égalité `gauche = droite`. Opérateurs :
+- `a = b` : axiome (conclusion `a = b`).
+- `p ; q` : transitivité généralisée. Quatre cas d'appariement entre les côtés de `p` et de `q`
+  (a≡c, b≡c, a≡d, b≡d) ; si aucun ne convient, le terme est bloqué (`x;y = x;y`).
+- `$ p` : réduit les deux côtés de la conclusion de `p` (βη).
+- `^x e` : abstraction. `& nom (expr).` : définition. Chaque énoncé du script se termine par `.`.
+Fonctions du noyau : `left`, `right` (conclusion), `;`, `$`, réduction βη, nœuds hash-consed (`mkproof`),
+cache par nœud de `side`/`reduce`.
+Exemple : logique propositionnelle classique D⁺ᵀ (thm, prop, imp, bot ; clauses PIMP/AK/AS/RPA/MP),
+cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
+
+## Code
+- `src/pl-v12.c` (+ `schedule.c/h`) : implémentation de référence de l'auteur. Compiler : `cd src && make`.
+  Contient des extensions NON décrites dans le rapport : `/` RSL, `\` RSR, RRR, `?` PRT, RET, ALT, ALR,
+  `@` RED, coroutines (`-a -g -U`), certitudes, inconnues `_`, `~`. Ne pas les décrire dans le rapport
+  sans demande de l'auteur.
+- `src/core_funcs_reduit.c` : 203 lignes (hors commentaires et lignes vides) = mécanisme de base seul,
+  version `sides`. Non autonome : remplace les fonctions de `shift` à `right` de `pl-v12.c`
+  (`mkproof` reste celle de l'original). Même sortie que l'original sur `deriv32.prf` avec et sans `-f`.
+- `python/` : réimplémentation (`faith.py`, noyau 72 lignes), génération de dérivations (`deriv*.py`),
+  vérifications (`lemma_check.py`, `modele_fini.py`, `hilb.py`, `curry.py`), prototype de recherche
+  de preuve (`recherche.py`). Python 3 sans dépendance ; lancer depuis `python/`.
+- `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression (`sh tests/run_tests.sh`).
+
+## Options de pl-v12 (à passer en UN seul argument : `-Qf`, pas `-Q -f`)
+- `-Q` lit le fichier sans écho ; `-r` affiche la réduction ; `-c` conclusion seule ; `-q` silencieux.
+- `-f` (full_red) : n'affecte QUE `contsp` (détection de boucle par ressemblance de forme).
+  `eval_preuves.prf` exige `-f` ; `contrad_sans_barres.prf` conclut `false = [*]` par défaut mais ne
+  termine pas avec `-f` ; `deriv32.prf` marche dans les deux modes.
+- `-s` choisit `side1` (calcul paresseux d'un côté) ; par défaut `sides` (deux côtés calculés
+  immédiatement ; sur un `;` raté, `*l = x; *r = x`). Il reste à vérifier si `side1` suffit toujours.
+- Les coroutines (`-a -g -U`) manipulent la pile en bas niveau, plantent sur certaines machines ;
+  l'auteur est ouvert à leur suppression (non décidé).
+
+## Décisions de l'auteur
+- Pas de retour sur trace (backtracking) pour les inconnues `_` pour l'instant.
+- Le rapport est publié en l'état (« relue à la main, non mécanisée »), scripts sur Zenodo, rapport sur HAL.
+- Pistes d'évolution : instruction de niveau supérieur du type `assert e proves a = b`, traitement des
+  inconnues, hypothèses, recherche automatique de preuve (`left(d)=l`, `right(d)=r` donnés) :
+  recherche extérieure au noyau, résultat toujours revérifié par le noyau.
+
+## Règles de travail
+- Toute modification de `src/` doit laisser `sh tests/run_tests.sh` entièrement vert (ou mettre à jour
+  `tests/expected/` en expliquant pourquoi).
+- Ne pas modifier les chiffres du rapport (32 définitions, 26 `;`, 472/926/370, 203 lignes) sans les revérifier.
+- Ne pas committer ni pousser sans demande de l'auteur.
