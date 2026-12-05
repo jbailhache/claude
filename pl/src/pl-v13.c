@@ -1570,6 +1570,7 @@ struct proof1 proofs_buf[MAXPROOFS];
 
 void *maincr (void *p, struct coroutine *c1)
 {
+	// Reserves stack space for coroutines (do not remove)
 	char buf[100000];
 	proof x, y, l, r;
 	FILE *f;
