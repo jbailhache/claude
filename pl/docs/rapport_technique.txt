@@ -1682,7 +1682,7 @@ Ce qui n'est pas fait :
 Correction et complétude du mécanisme de base.
  Seule la solidité (théorème 1) est démontrée. La complétude par rapport à des théories équationnelles ou de Horn est une conjecture.
 Cohérence.
- Celle de D⁺ᵀ repose sur le modèle D∞ (section 5), dont l'existence est un résultat classique cité et dont l'argument de correction des règles est à relire.
+ Celle de D⁺ᵀ repose sur le modèle D∞ (section 5), dont l'existence est un résultat classique cité et dont l'argument de correction des règles est relu à la main, non mécanisé.
 Normalisation.
  Le théorème 2 porte sur un fragment 𝔈. Il ne couvre pas les chaînes où 
 ;
