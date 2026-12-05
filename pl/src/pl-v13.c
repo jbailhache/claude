@@ -112,7 +112,7 @@ int pof () {
 	}
 }
 
-int pof_end () {
+int pof_end () { // This function is unused
 	if (!use_coroutines)
 		return 1;
 	if (alt(calling, (void *)1, (void *)0)) {
@@ -145,14 +145,14 @@ char getchar_from_reader (struct reader *reader) {
 }
 
 
-char getchar_from_string (struct reader *reader) {
+char getchar_from_string (struct reader *reader) { // This function is unused
 	char c;
 	c = *(char *)(reader->p);
 	*(char *)reader->p++;
 	return c;
 }
 
-void read_from_string (struct reader *reader, char *s) {
+void read_from_string (struct reader *reader, char *s) { // This function is unused
 	reader->getchar = getchar_from_string;
 	reader->p = s;
 }
@@ -196,11 +196,11 @@ void putstring_to_printer (struct printer *printer, char *s) {
 }
 
 
-void putchar_to_string (struct printer *printer, char c) {
+void putchar_to_string (struct printer *printer, char c) { // This function is unused
 	*(char *)(printer->p)++ = c;
 }
 
-void print_to_string (struct printer *printer, char *s) {
+void print_to_string (struct printer *printer, char *s) { // This function is unused
 	printer->putchar = putchar_to_string;
 	printer->p = s;
 }
@@ -215,11 +215,11 @@ void print_to_stdout (struct printer *printer) {
 }
 
 
-void putchar_to_file (struct printer *printer, char c) {
+void putchar_to_file (struct printer *printer, char c) { // This function is unused
 	fputc(c, (FILE *)(printer->p));
 }
 
-void print_to_file (struct printer *printer, FILE *f) {
+void print_to_file (struct printer *printer, FILE *f) { // This function is unused
 	printer->putchar = putchar_to_file;
 	printer->p = f;
 }
@@ -410,17 +410,17 @@ proof f(proof x) { \
 DEFOP1(NXV,nxv)
 DEFOP1(FNC,fnc)
 DEFOP1(RED,red)
-DEFOP1(RLR,rlr)
-DEFOP1(RSL,rsl)
-DEFOP1(RSR,rsr)
-DEFOP1(RRR,rrr)
+DEFOP1(RLR,rlr) // This function is unused
+DEFOP1(RSL,rsl) // This function is unused
+DEFOP1(RSR,rsr) // This function is unused
+DEFOP1(RRR,rrr) // This function is unused
 
-DEFOP1(LFT,lft)
-DEFOP1(RGT,rgt)
-DEFOP1(SP1,sp1)
-DEFOP1(SP2,sp2)
+DEFOP1(LFT,lft) // This function is unused
+DEFOP1(RGT,rgt) // This function is unused
+DEFOP1(SP1,sp1) // This function is unused
+DEFOP1(SP2,sp2) // This function is unused
 
-DEFOP1(RET,ret)
+DEFOP1(RET,ret) // This function is unused
 
 #define DEFOP2(o,f) \
 proof f(proof x, proof y) { \
@@ -1260,25 +1260,25 @@ proof read_proof_1 (struct reader *reader) {
 	}
 }
 
-proof sequ (proof x, proof y) {
+proof sequ (proof x, proof y) { // This function is unused
 	if (x == NULL) return y;
 	if (y == NULL) return x;
 	return equ(x,y);
 }
 
-proof sgtr (proof x, proof y) {
+proof sgtr (proof x, proof y) { // This function is unused
 	if (x == NULL) return y;
 	if (y == NULL) return x;
 	return gtr(x,y);
 }
 
-proof salt (proof x, proof y) {
+proof salt (proof x, proof y) { // This function is unused
 	if (x == NULL) return y;
 	if (y == NULL) return x;
 	return alp(x,y);
 }
 
-proof salr (proof x, proof y) {
+proof salr (proof x, proof y) { // This function is unused
 	if (x == NULL) return y;
 	if (y == NULL) return x;
 	return alr(x,y);
@@ -1364,28 +1364,28 @@ proof read_proof_2 (struct reader *reader, int options) {
 	}
 }
 
-proof read_proof_from_string (char *s) {
+proof read_proof_from_string (char *s) { // This function is unused
 	struct reader reader;
 	read_from_string(&reader,s);
 	nextchar(&reader);
 	return read_proof_2(&reader, 0);
 }
 
-proof read_proof_from_stdin () {
+proof read_proof_from_stdin () { // This function is unused
 	struct reader reader;
 	read_from_stdin(&reader);
 	nextchar(&reader);
 	return read_proof_2(&reader, 0);
 }
 
-proof read_proof_from_file (FILE *f) {
+proof read_proof_from_file (FILE *f) { // This function is unused
 	struct reader reader;
 	read_from_file(&reader, f);
 	nextchar(&reader);
 	return read_proof_1(&reader);
 }
 
-proof read_proof_from_file_2 (FILE *f) {
+proof read_proof_from_file_2 (FILE *f) { // This function is unused
 	struct reader reader;
 	read_from_file(&reader, f);
 	nextchar(&reader);
@@ -1507,7 +1507,7 @@ void print_full_proof_to_stdout (proof x) {
 	print_proof_1(&printer,x,0,1);
 }
 
-void read_file (char *filename, char *buf) {
+void read_file (char *filename, char *buf) { // This function is unused
 	int c;
 	FILE *f;
 	f = fopen(filename,"r");
