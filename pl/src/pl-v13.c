@@ -243,7 +243,7 @@ void print_to_file (struct printer *printer, FILE *f) {
 #define RSL '/'
 #define RSR '\\'
 #define RRR '-'
-// #define PRT '?'
+#define PRT '?'
 
 #define LFT '<'
 #define RGT '>'
@@ -268,7 +268,7 @@ struct oper operators[] = {
 	{ RSL, 1 },
 	{ RSR, 1 },
 	{ RRR, 1 },
-	// { PRT, 2 },
+	{ PRT, 2 },
 	{ LFT, 1 },
 	{ RGT, 1 },
 	{ SP1, 1 },
@@ -442,7 +442,7 @@ proof f(proof x, proof y) { \
 DEFOP2(APL,apl)
 DEFOP2(GTR,gtr)
 DEFOP2(EQU,equ)
-// DEFOP2(PRT,prt)
+DEFOP2(PRT,prt)
 DEFOP2(ALT,alp)
 DEFOP2(ALR,alr)
 
@@ -830,18 +830,18 @@ int p, q;
 			} else {
 				return x;
 			}
-		// case PRT :
-			// y=side(s,x->sp2);
-			// switch(s) {
-				// case LEFT  : printf("\nLeft  of "); break;
-				// case RIGHT : printf("Right of "); break;
-				// default    : ;
-			// }
-			// print_proof_to_stdout(x->sp1);
-			// printf(" is : ");
-			// print_proof_to_stdout(y);
-			// printf("\n");
-			// return y;
+		case PRT :
+			y=side(s,x->sp2);
+			switch(s) {
+				case LEFT  : printf("\nLeft  of "); break;
+				case RIGHT : printf("Right of "); break;
+				default    : ;
+			}
+			print_proof_to_stdout(x->sp1);
+			printf(" is : ");
+			print_proof_to_stdout(y);
+			printf("\n");
+			return y;
 		case RET :
 			n = nproofs;
 			for (i=0; i<n; i++) {
@@ -971,19 +971,19 @@ void sides (proof x, proof *l, proof *r) {
 				return;
 			}
 
-		// case PRT :
-			// sides(x->sp2,l,r);
-			// printf("\nLeft  of ");
-			// print_proof_to_stdout(x->sp1);
-			// printf(" is : ");
-			// print_proof_to_stdout(*l);
-			// printf("\n");
-			// printf("\nRight of ");
-			// print_proof_to_stdout(x->sp1);
-			// printf(" is : ");
-			// print_proof_to_stdout(*r);
-			// printf("\n");
-			// return;
+		case PRT :
+			sides(x->sp2,l,r);
+			printf("\nLeft  of ");
+			print_proof_to_stdout(x->sp1);
+			printf(" is : ");
+			print_proof_to_stdout(*l);
+			printf("\n");
+			printf("\nRight of ");
+			print_proof_to_stdout(x->sp1);
+			printf(" is : ");
+			print_proof_to_stdout(*r);
+			printf("\n");
+			return;
 		case RET :
 			n = nproofs;
 			for (i=0; i<n; i++) {
@@ -1198,18 +1198,7 @@ proof read_proof_1 (struct reader *reader) {
 			x = read_proof_1(reader);
 			y = read_proof_1(reader);
 			z = read_proof_1(reader);
-			// return red(apl(lambda(x,z),prt(x,y)));
-			printf("\nLeft  of ");
-			print_proof_to_stdout(x);
-			printf(" is : ");
-			print_proof_to_stdout(left(y));
-			printf("\n");
-			printf("\nRight of ");
-			print_proof_to_stdout(x);
-			printf(" is : ");
-			print_proof_to_stdout(right(y));
-			printf("\n");
-			return red(apl(lambda(x,z),y));
+			return red(apl(lambda(x,z),prt(x,y)));
 		case '&' :
 		case '{' :
 			nextchar(reader);
@@ -1255,7 +1244,8 @@ proof read_proof_1 (struct reader *reader) {
 				return x;
 			}
 			for (i=0; i<N_OPERATORS; i++) {
-				if (operators[i].code == cur_char) {
+				// PRT is internal only (used by %) : '?' is read as an ordinary symbol
+				if (operators[i].code == cur_char && operators[i].code != PRT) {
 					nextchar(reader);
 					a[0] = NULL;
 					a[1] = NULL;
