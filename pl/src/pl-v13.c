@@ -48,7 +48,7 @@ int print_help (char *progname) {
 	printf(" \\ x   : one step of reduction of right part of conclusion\n");
 	printf(" - x   : full reduction of right part of conclusion operator\n");
 	printf(" ` x   : search for matching proof for transitivity\n");
-	printf(" ? x y : print x and conclusion of y\n");
+	// printf(" ? x y : print x and conclusion of y\n");
 	printf(" x | y : use coroutines to compute its conclusion with 2 possibilities : the conclusion of x or the conclusions of y \n");
 	printf(" < x   : reduces to left part of conclusion of x\n");
 	printf(" > x   : reduces to right part of conclusion of x\n");
@@ -88,7 +88,7 @@ int print_help (char *progname) {
 	printf(" < x     : reduces to left part of conclusion of x\n");
 	printf(" x = y   : equality axiom operator\n");
 	printf(" > x     : reduces to right part of conclusion of x\n");
-	printf(" ? x y   : rint x and conclusion of y operator\n");
+	// printf(" ? x y   : rint x and conclusion of y operator\n");
 	printf(" @ x     : pre-reduction operator\n");
 	printf(" [x]     : function operator\n");
 	printf(" \\ x     : one step of reduction of right part of conclusion operator\n");
@@ -243,7 +243,7 @@ void print_to_file (struct printer *printer, FILE *f) {
 #define RSL '/'
 #define RSR '\\'
 #define RRR '-'
-#define PRT '?'
+// #define PRT '?'
 
 #define LFT '<'
 #define RGT '>'
@@ -268,7 +268,7 @@ struct oper operators[] = {
 	{ RSL, 1 },
 	{ RSR, 1 },
 	{ RRR, 1 },
-	{ PRT, 2 },
+	// { PRT, 2 },
 	{ LFT, 1 },
 	{ RGT, 1 },
 	{ SP1, 1 },
@@ -442,7 +442,7 @@ proof f(proof x, proof y) { \
 DEFOP2(APL,apl)
 DEFOP2(GTR,gtr)
 DEFOP2(EQU,equ)
-DEFOP2(PRT,prt)
+// DEFOP2(PRT,prt)
 DEFOP2(ALT,alp)
 DEFOP2(ALR,alr)
 
@@ -830,18 +830,18 @@ int p, q;
 			} else {
 				return x;
 			}
-		case PRT :
-			y=side(s,x->sp2);
-			switch(s) {
-				case LEFT  : printf("\nLeft  of "); break;
-				case RIGHT : printf("Right of "); break;
-				default    : ;
-			}
-			print_proof_to_stdout(x->sp1);
-			printf(" is : ");
-			print_proof_to_stdout(y);
-			printf("\n");
-			return y;
+		// case PRT :
+			// y=side(s,x->sp2);
+			// switch(s) {
+				// case LEFT  : printf("\nLeft  of "); break;
+				// case RIGHT : printf("Right of "); break;
+				// default    : ;
+			// }
+			// print_proof_to_stdout(x->sp1);
+			// printf(" is : ");
+			// print_proof_to_stdout(y);
+			// printf("\n");
+			// return y;
 		case RET :
 			n = nproofs;
 			for (i=0; i<n; i++) {
@@ -971,19 +971,19 @@ void sides (proof x, proof *l, proof *r) {
 				return;
 			}
 
-		case PRT :
-			sides(x->sp2,l,r);
-			printf("\nLeft  of ");
-			print_proof_to_stdout(x->sp1);
-			printf(" is : ");
-			print_proof_to_stdout(*l);
-			printf("\n");
-			printf("\nRight of ");
-			print_proof_to_stdout(x->sp1);
-			printf(" is : ");
-			print_proof_to_stdout(*r);
-			printf("\n");
-			return;
+		// case PRT :
+			// sides(x->sp2,l,r);
+			// printf("\nLeft  of ");
+			// print_proof_to_stdout(x->sp1);
+			// printf(" is : ");
+			// print_proof_to_stdout(*l);
+			// printf("\n");
+			// printf("\nRight of ");
+			// print_proof_to_stdout(x->sp1);
+			// printf(" is : ");
+			// print_proof_to_stdout(*r);
+			// printf("\n");
+			// return;
 		case RET :
 			n = nproofs;
 			for (i=0; i<n; i++) {
@@ -1198,7 +1198,18 @@ proof read_proof_1 (struct reader *reader) {
 			x = read_proof_1(reader);
 			y = read_proof_1(reader);
 			z = read_proof_1(reader);
-			return red(apl(lambda(x,z),prt(x,y)));
+			// return red(apl(lambda(x,z),prt(x,y)));
+			printf("\nLeft  of ");
+			print_proof_to_stdout(x);
+			printf(" is : ");
+			print_proof_to_stdout(left(y));
+			printf("\n");
+			printf("\nRight of ");
+			print_proof_to_stdout(x);
+			printf(" is : ");
+			print_proof_to_stdout(right(y));
+			printf("\n");
+			return red(apl(lambda(x,z),y));
 		case '&' :
 		case '{' :
 			nextchar(reader);
