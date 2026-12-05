@@ -1,0 +1,5 @@
+# Fichiers générés
+src/pl-v12
+__pycache__/
+*.pyc
+*.o
