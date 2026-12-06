@@ -1,5 +1,8 @@
 module Ord where
 
+ -- Le type s'appelle Ord, comme la classe Ord du Prelude : on masque cette derniere.
+ import Prelude hiding (Ord)
+
  ident x = x
 
  comp f g x = f (g x)
@@ -55,13 +58,23 @@ module Ord where
  cof (Lim n f) = Lim n ident
 
  -- ge a b = b>=a
- -- ge Zero b = True
- -- ge (Suc a) Zero = False
- -- ge (Suc a) (Suc b) = ge a b
- -- ge (Suc a) (Lim n f) = ?
- ge a b = True 
+ -- Sur des arbres contenant des fonctions, la comparaison n'est pas calculable en general :
+ --   b >= Lim n f  exige  f x <= b  pour TOUS les x,
+ --   Suc a <= Lim n f  exige de TROUVER un x tel que a < f x.
+ -- ge n'est utilise que sur les indices des Omega (dans buchholz), qui sont des entiers finis :
+ -- on le definit donc exactement sur les ordinaux finis, et on signale une erreur sinon.
+ ge Zero b = True
+ ge (Suc a) Zero = False
+ ge (Suc a) (Suc b) = ge a b
+ ge _ _ = error "ge : comparaison non calculable pour un ordinal limite"
 
  epsilon0 = h0 (\x -> power x omega) Zero
+
+ -- Remarque (Madore et Buchholz) : les regles successeur et limite ci-dessous ne sont
+ -- valables que pour un argument alpha appartenant a C(alpha), c'est-a-dire pour les termes
+ -- en forme normale des systemes de notation. Sinon la fonction est "bloquee" et le resultat
+ -- est trop grand : par exemple psi(zeta0+1) = zeta0 pour Madore (le code donne epsilon_{zeta0+1}),
+ -- psi_0(epsilon0+1) = epsilon0 pour Buchholz (le code donne epsilon0.omega).
 
  -- Madore psi
  madore Zero = epsilon0
@@ -74,9 +87,15 @@ module Ord where
  buchholz (Suc n) Zero = Lim (Suc n) ident
  buchholz (Lim m h) Zero = Lim m (\x -> buchholz (h x) Zero)
  buchholz n (Suc b) = times omega (buchholz n b)
- buchholz n (Lim m h) = if ge m n 
-                        then Lim m (comp (buchholz n) h) 
-                        else Lim Zero (\x -> fpower0 x (comp (buchholz n) h) (buchholz n Zero))
+ -- Cas limite, cofinalite Omega_m (Omega_0 = omega) :
+ --  - si m <= n : borne superieure directe, de meme cofinalite ;
+ --  - si m = mu+1 > n : diagonalisation, cofinalite omega,
+ --      gamma_0 = Omega_mu, gamma_{k+1} = psi_mu (h gamma_k), et le k-ieme terme est psi_n (h gamma_k).
+ buchholz n (Lim m h)
+   | ge m n    = Lim m (comp (buchholz n) h)
+   | otherwise = case m of
+       Suc mu -> Lim Zero (\k -> buchholz n (h (fpower0 k (comp (buchholz mu) h) (buchholz mu Zero))))
+       _      -> error "buchholz : cofinalite Omega_m avec m limite"
  -- buchholz (plus k m) (Lim m h) = Lim m (comp (buchholz (plus k m)) h)
  -- buchholz n (Lim m h) = Zero
 
