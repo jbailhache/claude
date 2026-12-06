@@ -1,7 +1,5 @@
 module Main where
 
- import Data.Typeable
- 
  -- Definition of ordinals in Taranovsky Ordinal Notation 
  data Ton = O | W | C Ton Ton
   deriving (Eq, Show)
@@ -31,7 +29,7 @@ module Main where
  subterms (C a b) = [ C a b ] ++ subterms a ++ subterms b
 
  -- nbfbf n a b : a is n-built from below from b 
- nbfbf 0 a b = a <= b                    -- a is O-BFB from b if and only if a<b
+ nbfbf 0 a b = a < b                     -- a is O-BFB from b if and only if a<b
  nbfbf n1 a b = let n = n1-1 in          -- a is (n+1)-BFB from b if and only if:
   flip all (subterms a) (\c ->           --  for all subterm c of a,
    c <= a ||                             --   either c <= a
@@ -65,11 +63,11 @@ module Main where
  
  printfs1 n a i j = 
   if i > j
-  then return True
+  then return ()
   else do
    putStr ("[" ++ (show i) ++ "] " ++ (show (fs n a i)) ++ "\n")
    printfs1 n a (i+1) j
-   return True 
+   return ()
    
  printfs name n a i j = do
   putStr (name ++ " n=" ++ show n ++ "\n" ++ show a ++ "\n")
@@ -98,7 +96,7 @@ module Main where
  -- main = print (fs 1 (C (C O O) O) 3)
  
  main = do
-  printfs "w"     1 (C (C O O) O) 1 3				
+  printfs "w"     1 (C (C O O) O) 1 3
   printfs "w.2"   1 (C (C O O) (C (C O O) O)) 1 5
   printfs "w^2"   1 (C (C O (C O O)) O) 1 6
   printfs "w^w"   1 (C (C (C O O) O) O) 1 6
