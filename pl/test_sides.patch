@@ -1,0 +1,94 @@
+diff --git a/pl/src/pl-v13.c b/pl/src/pl-v13.c
+index 664c3f0..75040a7 100644
+--- a/pl/src/pl-v13.c
++++ b/pl/src/pl-v13.c
+@@ -872,6 +872,12 @@ int p, q;
+    }
+ }
+ 
++// Sides of a subproof, through the cache of side()
++void cached_sides (proof x, proof *l, proof *r) {
++   *l = side(LEFT, x);
++   *r = side(RIGHT, x);
++}
++
+ void sides (proof x, proof *l, proof *r) {
+    proof y, a, b, l1, r1, l2, r2, zl, zr;
+    int i, n;
+@@ -895,31 +901,31 @@ void sides (proof x, proof *l, proof *r) {
+            *r = x->sp2;
+            return;
+        case RED :
+-           sides(reduce(x->sp1),l,r);
++           cached_sides(reduce(x->sp1),l,r);
+            return;
+        case RLR :
+-           sides(x->sp1,l,r);
++           cached_sides(x->sp1,l,r);
+            *l = reduce(*l);
+            *r = reduce(*r);
+            return;
+        case RSL :
+-           sides(x->sp1,&l1,&r1);
++           cached_sides(x->sp1,&l1,&r1);
+            *l = reduce1(l1);
+            *r = r1;
+            return;
+        case RSR :
+-           sides(x->sp1,&l1,&r1);
++           cached_sides(x->sp1,&l1,&r1);
+            *l = l1;
+            *r = reduce1(r1);
+            return;
+        case RRR :
+-           sides(x->sp1,&l1,&r1);
++           cached_sides(x->sp1,&l1,&r1);
+            *l = l1;
+            *r = reduce3(r1);
+            return;
+        case GTR :
+-           sides(x->sp1,&l1,&r1);
+-           sides(x->sp2,&l2,&r2);
++           cached_sides(x->sp1,&l1,&r1);
++           cached_sides(x->sp2,&l2,&r2);
+            p = 1;
+            q = 1;
+            if (gtr_alt) {
+@@ -972,7 +978,7 @@ void sides (proof x, proof *l, proof *r) {
+            }
+ 
+        case PRT :
+-           sides(x->sp2,l,r);
++           cached_sides(x->sp2,l,r);
+            printf("\nLeft  of ");
+            print_proof_to_stdout(x->sp1);
+            printf(" is : ");
+@@ -989,7 +995,7 @@ void sides (proof x, proof *l, proof *r) {
+            for (i=0; i<n; i++) {
+                y = proofs+i;
+                if (y != x) {
+-                   sides(x->sp1,&l1,&r1);
++                   cached_sides(x->sp1,&l1,&r1);
+                    zl = gtr(l1,y);
+                    zr = gtr(r1,y);
+                    a = left(zl);
+@@ -1006,14 +1012,14 @@ void sides (proof x, proof *l, proof *r) {
+            return;
+        case ALT :
+            if (pof()) {
+-               sides(x->sp1, l, r);
++               cached_sides(x->sp1, l, r);
+            } else {
+-               sides(x->sp2, l, r);
++               cached_sides(x->sp2, l, r);
+            }
+            return;
+        default :
+-           sides(x->sp1,&l1,&r1);
+-           sides(x->sp2,&l2,&r2);
++           cached_sides(x->sp1,&l1,&r1);
++           cached_sides(x->sp2,&l2,&r2);
+            *l = mkproof(x->op,l1,l2);
+            *r = mkproof(x->op,r1,r2);
+            return;
+
