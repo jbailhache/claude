@@ -1,0 +1,52 @@
+diff --git a/pl/src/pl-v13.c b/pl/src/pl-v13.c
+index 664c3f0..2a7478a 100644
+--- a/pl/src/pl-v13.c
++++ b/pl/src/pl-v13.c
+@@ -517,6 +517,24 @@ int cont (proof x, proof y) {
+    }
+ }
+ 
++// occurs(u,x) : does the variable u (a de Bruijn index : var, nxv(var), ...) occur free in x ?
++// Same traversal as subst : under a function, u becomes nxv(u).
++int occurs (proof u, proof x) {
++   if (x == u) return 1;
++   if (x == NULL) return 0;
++   if (x->op == NXV && x->sp1 == u) return 0;
++   switch (x->op) {
++       case SMB :
++       case VAR :
++       case ANY :
++           return 0;
++       case FNC :
++           return occurs(nxv(u), x->sp1);
++       default :
++           return occurs(u, x->sp1) || occurs(u, x->sp2);
++   }
++}
++
+ int contsp (proof x, proof y) {
+    if (cont(x,y)) return 1;
+    if (full_red) return 0;
+@@ -546,8 +564,8 @@ proof reduce1_orig (proof x) {
+        return reduce(x->sp1)->sp1;
+    if (x->op == SP2)
+        return reduce(x->sp1)->sp2;
+-   if (x->op == FNC && x->sp1->op == APL && x->sp1->sp2->op == VAR)
+-       return x->sp1->sp1;
++   if (x->op == FNC && x->sp1->op == APL && x->sp1->sp2 == var && !occurs(var, x->sp1->sp1))
++       return subst(var, x->sp1->sp1, var);
+    if (x->op == ALR) {
+        if (pof()) {
+            return x->sp1;
+@@ -573,8 +591,8 @@ proof reduce1step (proof x) {
+        return reduce(x->sp1)->sp1;
+    if (x->op == SP2)
+        return reduce(x->sp1)->sp2;
+-   if (x->op == FNC && x->sp1->op == APL && x->sp1->sp2->op == VAR)
+-       return x->sp1->sp1;
++   if (x->op == FNC && x->sp1->op == APL && x->sp1->sp2 == var && !occurs(var, x->sp1->sp1))
++       return subst(var, x->sp1->sp1, var);
+    if (x->op == ALR) {
+        if (pof()) {
+            return x->sp1;
+
