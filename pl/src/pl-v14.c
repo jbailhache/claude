@@ -8,7 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 
-int print_help (char *progname) {
+void print_help (char *progname) {
 	printf("\n");
 	printf("Usage: %s [OPTIONS] [FILE]\n",progname);
 	printf("\n");
@@ -468,7 +468,7 @@ int cont (proof x, proof y) {
 		return 1;
 	if (x == NULL)
 		return 0;
-	if (x->val != NULL & cont(x->val, y))
+	if (x->val != NULL && cont(x->val, y))
 		return 1;
 	switch (x->op) {
 		case SMB :
@@ -894,6 +894,7 @@ int nextchar (struct reader *reader) {
 		while (cur_char != '\n' && cur_char != -1) {
 			cur_char = getchar_from_reader(reader);
 		}
+		return cur_char;
 	} else if (cur_char == '"') {
 		char filename[100];
 		int i = 0;
@@ -1353,7 +1354,7 @@ struct proof1 proofs_buf[MAXPROOFS];
 
 void main_loop (void)
 {
-	proof x, y, l, r;
+	proof x, y = NULL, l, r;
 	FILE *f;
 	struct reader reader;
 
