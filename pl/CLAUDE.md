@@ -40,6 +40,8 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   (défaut et `-f`) a une ligne de liaison d'inconnue en moins, conséquence de la suppression de `sides`.
   `pl-v14` teste aussi `tests/scripts/order.prf` : les côtés de `;` sont calculés dans un ordre fixe
   (`sp1` puis `sp2`) ; avant, avec une inconnue partagée, le résultat dépendait du compilateur.
+  Et `tests/scripts/reduce_unknown.prf` : `reduce1step` (réduction par défaut) compare désormais les
+  pointeurs au lieu d'appeler `eq`, qui liait des inconnues et bloquait la réduction (`$([*] u b = c)`).
 
 ## Options de pl-v12 (à passer en UN seul argument : `-Qf`, pas `-Q -f`)
 - `-Q` lit le fichier sans écho ; `-r` affiche la réduction ; `-c` conclusion seule ; `-q` silencieux.

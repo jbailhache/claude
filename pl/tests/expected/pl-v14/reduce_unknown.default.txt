@@ -1,0 +1,13 @@
+
+The proof  : u
+proves     : u
+equals     : u
+
+The proof  : $([*] u b = c)
+proves     : u b
+equals     : c
+
+The proof  : u
+proves     : u
+equals     : u
+

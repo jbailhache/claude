@@ -1,0 +1,7 @@
+# Réduction en présence d'une inconnue (pl-v14) : [*] u se réduit en u.
+# Résultat attendu : $(...) prouve u b = c et u reste non liée.
+# Avant la correction, reduce1step comparait avec eq, qui liait u := [*] u
+# et bloquait la réduction (conclusion [*] u b = c).
+& u _.
+$((([*] u) b) = c).
+u.

@@ -37,9 +37,11 @@ check "eval_preuves (-f)" -Qf eval_preuves.prf eval_preuves.f.txt
 if [ "$VER" != pl-v12 ]; then
   check "eval_preuves (-p)" -Qp eval_preuves.prf eval_preuves.f.txt
 fi
-# Ordre de calcul des côtés de ";" avec une inconnue partagée (fixé depuis pl-v14)
+# Ordre de calcul des côtés de ";" avec une inconnue partagée, et réduction qui ne doit pas
+# lier d'inconnue (corrigés dans pl-v14)
 if [ "$VER" = pl-v14 ]; then
   check "order (ordre de calcul de ;)" -Q ../tests/scripts/order.prf order.default.txt
+  check "reduce_unknown (réduction sans liaison d'inconnue)" -Q ../tests/scripts/reduce_unknown.prf reduce_unknown.default.txt
 fi
 # Avec -f, contrad_sans_barres ne termine pas (comportement attendu, section 7 du rapport)
 timeout 10 "$BIN" -Qf contrad_sans_barres.prf >/dev/null 2>&1

@@ -551,7 +551,8 @@ proof reduce1step (proof x) {
 	if (x->op == FNC && x->sp1->op == APL && x->sp1->sp2 == var && !occurs(var, x->sp1->sp1))
 		return subst(var, x->sp1->sp1, var);
 	y = reduce1step(x->sp1);
-	if (!eq(y,x->sp1)) {
+	// Pointer comparison (proofs are hash-consed) : eq could bind unknowns
+	if (y != x->sp1) {
 		return mkproof(x->op, y, x->sp2);
 	} else {
 		y = reduce1step(x->sp2);
