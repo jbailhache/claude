@@ -34,6 +34,13 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
 - `-f` (full_red) : n'affecte QUE `contsp` (détection de boucle par ressemblance de forme).
   `eval_preuves.prf` exige `-f` ; `contrad_sans_barres.prf` conclut `false = [*]` par défaut mais ne
   termine pas avec `-f` ; `deriv32.prf` marche dans les deux modes.
+- `-pN` (depuis `pl-v13`, variable `persist`) : critère d'arrêt intermédiaire dans `reduce2`. L'inclusion
+  exacte (`cont`) arrête toujours ; une ressemblance (`contsp`) n'arrête que si elle se répète N étapes
+  consécutives. N = chiffres collés au `p` (plusieurs chiffres possibles : `-Qp12`, `-p12Q`) ; sans chiffre
+  ou N = 0 → 5 ; `-pQ3` donne 5 (le 3 est ignoré). `-p1` ≡ défaut. Sans effet avec `-f`. Indépendant
+  de `-R`, `-s`, coroutines. `-p` (N = 5) donne les résultats de `-f` sur `eval_preuves`, `rep`, `fact`
+  sans risque de non-terminaison, mais casse le paradoxe de Curry (`contrad_sans_barres`, `contrad-v12` :
+  plus de `false = [*]`, qui exige l'arrêt précoce du défaut). Le défaut reste inchangé.
 - `-s` choisit `side1` (calcul paresseux d'un côté) ; par défaut `sides` (deux côtés calculés
   immédiatement ; sur un `;` raté, `*l = x; *r = x`). Il reste à vérifier si `side1` suffit toujours.
 - Les coroutines (`-a -g -U`) manipulent la pile en bas niveau, plantent sur certaines machines ;
