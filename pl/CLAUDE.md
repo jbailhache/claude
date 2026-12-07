@@ -21,6 +21,12 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   Contient des extensions NON décrites dans le rapport : `/` RSL, `\` RSR, RRR, `?` PRT, RET, ALT, ALR,
   `@` RED, coroutines (`-a -g -U`), certitudes, inconnues `_`, `~`. Ne pas les décrire dans le rapport
   sans demande de l'auteur.
+- `src/pl-v13.c` (+ `schedule.c/h`) : version nettoyée de `pl-v12` (correction de la règle eta, option `-p`).
+- `src/pl-v14.c` : version en cours de développement (les modifications se font sur ce fichier sauf
+  indication contraire). Coroutines supprimées : plus d'options `-a -g -U`, plus d'opérateurs `|` (ALT)
+  et `,` (ALR), qui deviennent des caractères ordinaires (utilisables dans les noms) ; ne dépend plus de
+  `schedule.c/h` (conservés pour `pl-v12` et `pl-v13`). Compilé avec `-O2 -DGLOBAL` (table des preuves
+  globale, pas de grosse réservation de pile : récursions plus profondes possibles).
 - `src/core_funcs_reduit.c` : 203 lignes (hors commentaires et lignes vides) = mécanisme de base seul,
   version `sides`. Non autonome : remplace les fonctions de `shift` à `right` de `pl-v12.c`
   (`mkproof` reste celle de l'original). Même sortie que l'original sur `deriv32.prf` avec et sans `-f`.
@@ -38,13 +44,13 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   exacte (`cont`) arrête toujours ; une ressemblance (`contsp`) n'arrête que si elle se répète N étapes
   consécutives. N = chiffres collés au `p` (plusieurs chiffres possibles : `-Qp12`, `-p12Q`) ; sans chiffre
   ou N = 0 → 5 ; `-pQ3` donne 5 (le 3 est ignoré). `-p1` ≡ défaut. Sans effet avec `-f`. Indépendant
-  de `-R`, `-s`, coroutines. `-p` (N = 5) donne les résultats de `-f` sur `eval_preuves`, `rep`, `fact`
-  sans risque de non-terminaison, mais casse le paradoxe de Curry (`contrad_sans_barres`, `contrad-v12` :
-  plus de `false = [*]`, qui exige l'arrêt précoce du défaut). Le défaut reste inchangé.
+  de `-R`, `-s` (et des coroutines dans `pl-v13`). `-p` (N = 5) donne les résultats de `-f` sur
+  `eval_preuves`, `rep`, `fact` sans risque de non-terminaison, mais casse le paradoxe de Curry
+  (`contrad_sans_barres`, `contrad-v12` : plus de `false = [*]`, qui exige l'arrêt précoce du défaut). Le défaut reste inchangé.
 - `-s` choisit `side1` (calcul paresseux d'un côté) ; par défaut `sides` (deux côtés calculés
   immédiatement ; sur un `;` raté, `*l = x; *r = x`). Il reste à vérifier si `side1` suffit toujours.
-- Les coroutines (`-a -g -U`) manipulent la pile en bas niveau, plantent sur certaines machines ;
-  l'auteur est ouvert à leur suppression (non décidé).
+- Les coroutines (`-a -g -U`, `pl-v12`/`pl-v13` seulement) manipulent la pile en bas niveau et plantent
+  sur certaines machines ; supprimées dans `pl-v14`.
 
 ## Décisions de l'auteur
 - Pas de retour sur trace (backtracking) pour les inconnues `_` pour l'instant.

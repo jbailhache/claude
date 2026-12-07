@@ -1,35 +1,26 @@
 // Proof Logic by Jacques Bailhache (jacques.bailhache@gmail.com)
-// Compilation : cc -g -fno-stack-protector -fno-stack-clash-protection -o pl-v14 pl-v14.c schedule.c
-//  For global table of proofs, add option "-DGLOBAL" (do not use with coroutines)
+// Compilation : cc -g -O2 -DGLOBAL -o pl-v14 pl-v14.c
+//  For global table of proofs, add option "-DGLOBAL"
 //  To modifiy default maximum number of proof, add option "-DMAXPROOFS=n"
-//  Example : cc -g -fno-stack-protector -fno-stack-clash-protection -DGLOBAL -DMAXPROOFS=200000 -o pl-v14 pl-v14.c schedule.c
+//  Example : cc -g -O2 -DGLOBAL -DMAXPROOFS=200000 -o pl-v14 pl-v14.c
 
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
-
-#include "schedule.h"
-
-struct coroutine calling[1];
-
-int use_coroutines;
 
 int print_help (char *progname) {
 	printf("\n");
 	printf("Usage: %s [OPTIONS] [FILE]\n",progname);
 	printf("\n");
 	printf("Options:\n");
-	printf(" -a : use coroutines\n");
 	printf(" -c : displays only conclusion, not reduction\n");
 	printf(" -f : full reduction\n");
-	printf(" -g : use coroutines to compute the conclusion of \"a = b ; c = d\" with the 4 possibilities (a = c, b = c, a = d, b = d) \n");
 	printf(" -h : display this help\n");
 	printf(" -o : Occurs check\n");
 	printf(" -q : quiet mode\n");
 	printf(" -Q : read file without echo\n");
 	printf(" -r : print reduction of proofs read from file\n");
 	printf(" -u : display only value of unknown\n");
-	printf(" -U : use coroutines when matching \"_\" with 2 possibilities : it matches or it does not match \n");
 	printf(" -R : elementary reduction may reduce both subproofs of a proof\n");
 	printf(" -pN : stop reduction on a resemblance only if it persists N consecutive steps (default N = 5)\n");
 	printf("\n");
@@ -50,12 +41,10 @@ int print_help (char *progname) {
 	printf(" - x   : full reduction of right part of conclusion operator\n");
 	printf(" ` x   : search for matching proof for transitivity\n");
 	// printf(" ? x y : print x and conclusion of y\n");
-	printf(" x | y : use coroutines to compute its conclusion with 2 possibilities : the conclusion of x or the conclusions of y \n");
 	printf(" < x   : reduces to left part of conclusion of x\n");
 	printf(" > x   : reduces to right part of conclusion of x\n");
 	printf(" 1 x   : reduces to first operand of x\n");
 	printf(" 2 x   : reduces to second operand of x\n");
-	printf(" x , y : use coroutines to reduce it with 2 possibilities : x or y\n");
 	printf("\n");
 	printf("Syntactic constructs :\n");
 	printf(" ( : )   : syntactic grouping\n");
@@ -80,7 +69,6 @@ int print_help (char *progname) {
 	printf(" ( ... ) : syntactic grouping\n");
 	printf(" *       : first variable\n");
 	printf(" + x     : print full definition of x\n");
-	printf(" x , y   : use coroutines to reduce it with 2 possibilities : x or y\n");
 	printf(" - x     : full reduction of right part of conclusion operator\n");
 	printf(" .       : end of proof, quit\n");
 	printf(" / x     : one step of reduction of left part of conclusion operator\n");
@@ -98,29 +86,8 @@ int print_help (char *progname) {
 	printf(" ` x     : search for matching proof for transitivity\n");
 	printf(" { x y   : give name x to y\n");
 	printf(" } x     : copy of x\n");
-	printf(" x | y   : use coroutines to compute its conclusion with 2 possibilities : the conclusion of x or the conclusions of y \n");
 	printf(" ~ x     : reads the reduction of x\n");
 	printf("\n");
-}
-
-int pof () {
-	if (!use_coroutines)
-		return 1;
-	if (alt(calling, (void *)1, (void *)0)) {
-		return 1;
-	} else {
-		return 0;
-	}
-}
-
-int pof_end () { // This function is unused
-	if (!use_coroutines)
-		return 1;
-	if (alt(calling, (void *)1, (void *)0)) {
-		return 1;
-	} else {
-		end(calling);
-	}
 }
 
 /* INPUT - OUTPUT */
@@ -129,8 +96,6 @@ int quiet_read;
 int occur_check;
 int full_red;
 int print_value_of_unknown;
-int gtr_alt;
-int unknown_alt;
 int use_sides;
 int orig_reduce1 = 0;
 // persist > 0 : reduce2 stops on a resemblance (contsp without cont)
@@ -255,9 +220,6 @@ void print_to_file (struct printer *printer, FILE *f) { // This function is unus
 #define SP2 '2'
 
 #define RET '`'
-
-#define ALT '|'
-#define ALR ','
 
 struct oper {
 	char code;
@@ -447,8 +409,6 @@ DEFOP2(APL,apl)
 DEFOP2(GTR,gtr)
 DEFOP2(EQU,equ)
 DEFOP2(PRT,prt)
-DEFOP2(ALT,alp)
-DEFOP2(ALR,alr)
 
 int eq (proof x, proof y);
 
@@ -570,13 +530,6 @@ proof reduce1_orig (proof x) {
 		return reduce(x->sp1)->sp2;
 	if (x->op == FNC && x->sp1->op == APL && x->sp1->sp2 == var && !occurs(var, x->sp1->sp1))
 		return subst(var, x->sp1->sp1, var);
-	if (x->op == ALR) {
-		if (pof()) {
-			return x->sp1;
-		} else {
-			return x->sp2;
-		}
-	}
 	return mkproof(x->op, reduce1_orig(x->sp1), reduce1_orig(x->sp2));
 }
 
@@ -597,13 +550,6 @@ proof reduce1step (proof x) {
 		return reduce(x->sp1)->sp2;
 	if (x->op == FNC && x->sp1->op == APL && x->sp1->sp2 == var && !occurs(var, x->sp1->sp1))
 		return subst(var, x->sp1->sp1, var);
-	if (x->op == ALR) {
-		if (pof()) {
-			return x->sp1;
-		} else {
-			return x->sp2;
-		}
-	}
 	y = reduce1step(x->sp1);
 	if (!eq(y,x->sp1)) {
 		return mkproof(x->op, y, x->sp2);
@@ -714,17 +660,13 @@ proof reduce (proof x) {
 }
 
 int eq (proof x, proof y) {
-	int p;
 	if (x == y) {
 		return 1;
 	}
 	if (x == NULL || y == NULL) return 0;
 	if (x->op == ANY) {
 		if (x->val == NULL) {
-			if (unknown_alt) {
-				p = pof();
-			}
-			if ((!occur_check || !cont(y,x)) && (!unknown_alt || p)) {
+			if (!occur_check || !cont(y,x)) {
 				x->val = y;
 				if (!print_value_of_unknown) {
 					printf("\n");
@@ -740,10 +682,7 @@ int eq (proof x, proof y) {
 	}
 	if (y->op == ANY) {
 		if (y->val == NULL) {
-			if (unknown_alt) {
-				p = pof();
-			}
-			if ((!occur_check || !cont(x,y)) && (!unknown_alt || p)) {
+			if (!occur_check || !cont(x,y)) {
 				y->val = x;
 				if (!print_value_of_unknown) {
 					printf("\n");
@@ -786,7 +725,6 @@ proof right (proof x);
 proof side1 (int s, proof x) {
 	proof y, z, a, b;
 	int i, n;
-int p, q;
 	if (x == NULL) return NULL;
 	switch (x->op) {
 		case SMB :
@@ -822,62 +760,35 @@ int p, q;
 				default    : return NULL;
 			}
 		case GTR :
-			p = 1;
-			q = 1;
-			if (gtr_alt) {
-				p = pof();
-			}
-			if (p || !use_coroutines || !gtr_alt) {
-				if (gtr_alt) {
-					q = pof();
-				}
-				if (q || !use_coroutines || !gtr_alt) {
-					if (eqr(left(x->sp1),left(x->sp2))) {
-						switch(s) {
-							case LEFT  : return right(x->sp1);
-							case RIGHT : return right(x->sp2);
-							default    : return NULL;
-						}
-					}
-				}
-				if (!q || !use_coroutines || !gtr_alt) {
-					if (eqr(right(x->sp1),left(x->sp2))) {
-						switch(s) {
-							case LEFT  : return left(x->sp1);
-							case RIGHT : return right(x->sp2);
-							default    : return NULL;
-						}
-					}
+			if (eqr(left(x->sp1),left(x->sp2))) {
+				switch(s) {
+					case LEFT  : return right(x->sp1);
+					case RIGHT : return right(x->sp2);
+					default    : return NULL;
 				}
 			}
-			if (!p || !use_coroutines || !gtr_alt) {
-				if (gtr_alt) {
-					q = pof();
-				}
-				if (q || !use_coroutines || !gtr_alt) {
-					if (eqr(left(x->sp1),right(x->sp2))) {
-						switch(s) {
-							case LEFT  : return right(x->sp1);
-							case RIGHT : return left(x->sp2);
-							default    : return NULL;
-						}
-					}
-				}
-				if (!q || !use_coroutines || !gtr_alt) {
-					if (eqr(right(x->sp1),right(x->sp2))) {
-						switch(s) {
-							case LEFT  : return left(x->sp1);
-							case RIGHT : return left(x->sp2);
-							default    : return NULL;
-						}
-					}
+			if (eqr(right(x->sp1),left(x->sp2))) {
+				switch(s) {
+					case LEFT  : return left(x->sp1);
+					case RIGHT : return right(x->sp2);
+					default    : return NULL;
 				}
 			}
-			if (use_coroutines) {
-				end(calling);
-			} else {
-				return x;
+			if (eqr(left(x->sp1),right(x->sp2))) {
+				switch(s) {
+					case LEFT  : return right(x->sp1);
+					case RIGHT : return left(x->sp2);
+					default    : return NULL;
+				}
 			}
+			if (eqr(right(x->sp1),right(x->sp2))) {
+				switch(s) {
+					case LEFT  : return left(x->sp1);
+					case RIGHT : return left(x->sp2);
+					default    : return NULL;
+				}
+			}
+			return x;
 		case PRT :
 			y=side(s,x->sp2);
 			switch(s) {
@@ -908,12 +819,6 @@ int p, q;
 				}
 			}
 			return x->sp1;
-		case ALT :
-			if (pof()) {
-				return side(s,x->sp1);
-			} else {
-				return side(s,x->sp2);
-			}
 		default :
 			y = mkproof(x->op, side(s,x->sp1), side(s,x->sp2));
 			return y;
@@ -923,7 +828,6 @@ int p, q;
 void sides (proof x, proof *l, proof *r) {
 	proof y, a, b, l1, r1, l2, r2, zl, zr;
 	int i, n;
-	int p, q;
 	if (x == NULL) {
 		*l = NULL;
 		*r = NULL;
@@ -931,9 +835,6 @@ void sides (proof x, proof *l, proof *r) {
 	}
 	switch (x->op) {
 		case SMB :
-			if (use_coroutines && !strcmp(x->name,"END")) {
-				end(calling);
-			}
 		case ANY :
 			*l = x;
 			*r = x;
@@ -968,56 +869,29 @@ void sides (proof x, proof *l, proof *r) {
 		case GTR :
 			sides(x->sp1,&l1,&r1);
 			sides(x->sp2,&l2,&r2);
-			p = 1;
-			q = 1;
-			if (gtr_alt) {
-				p = pof();
-			}
-			if (p || !use_coroutines || !gtr_alt) {
-				if (gtr_alt) {
-					q = pof();
-				}
-				if (q || !use_coroutines || !gtr_alt) {
-					if (eqr(l1,l2)) {
-						*l = r1;
-						*r = r2;
-						return;
-					}
-				}
-				if (!q || !use_coroutines || !gtr_alt) {
-					if (eqr(r1,l2)) {
-						*l = l1;
-						*r = r2;
-						return;
-					}
-				}
-			}
-			if (!p || !use_coroutines || !gtr_alt) {
-				if (gtr_alt) {
-					q = pof();
-				}
-				if (q || !use_coroutines || !gtr_alt) {
-					if (eqr(l1,r2)) {
-						*l = r1;
-						*r = l2;
-						return;
-					}
-				}
-				if (!q || !use_coroutines || !gtr_alt) {
-					if (eqr(r1,r2)) {
-						*l = l1;
-						*r = l2;
-						return;
-					}
-				}
-			}
-			if (use_coroutines) {
-				end(calling);
-			} else {
-				*l = x;
-				*r = x;
+			if (eqr(l1,l2)) {
+				*l = r1;
+				*r = r2;
 				return;
 			}
+			if (eqr(r1,l2)) {
+				*l = l1;
+				*r = r2;
+				return;
+			}
+			if (eqr(l1,r2)) {
+				*l = r1;
+				*r = l2;
+				return;
+			}
+			if (eqr(r1,r2)) {
+				*l = l1;
+				*r = l2;
+				return;
+			}
+			*l = x;
+			*r = x;
+			return;
 
 		case PRT :
 			sides(x->sp2,l,r);
@@ -1051,13 +925,6 @@ void sides (proof x, proof *l, proof *r) {
 			}
 			*l = x->sp1;
 			*r = x->sp1;
-			return;
-		case ALT :
-			if (pof()) {
-				sides(x->sp1, l, r);
-			} else {
-				sides(x->sp2, l, r);
-			}
 			return;
 		default :
 			sides(x->sp1,&l1,&r1);
@@ -1189,7 +1056,7 @@ void read_name (struct reader *reader, char *name) {
 	for (;;) {
 		if (i > NAMESIZE) break;
 		if (!cur_char) break;
-		if (cur_char == 0 || cur_char == -1 || strchr(" \t\n\r()[]#=;|,.}",cur_char)) break;
+		if (cur_char == 0 || cur_char == -1 || strchr(" \t\n\r()[]#=;.}",cur_char)) break;
 		name[i++] = cur_char;
 		nextchar(reader);
 	}
@@ -1320,18 +1187,6 @@ proof sgtr (proof x, proof y) { // This function is unused
 	return gtr(x,y);
 }
 
-proof salt (proof x, proof y) { // This function is unused
-	if (x == NULL) return y;
-	if (y == NULL) return x;
-	return alp(x,y);
-}
-
-proof salr (proof x, proof y) { // This function is unused
-	if (x == NULL) return y;
-	if (y == NULL) return x;
-	return alr(x,y);
-}
-
 struct infix_op {
 	int op;
 	char c;
@@ -1339,10 +1194,8 @@ struct infix_op {
 };
 
 struct infix_op infix_ops[] = {
-	{ ALR, ',', alr },
 	{ EQU, '=', equ },
-	{ GTR, ';', gtr },
-	{ ALT, '|', alp }
+	{ GTR, ';', gtr }
 };
 
 proof siop (int i, proof x, proof y) {
@@ -1357,11 +1210,10 @@ proof read_proof_2 (struct reader *reader, int options) {
 	proof a[n_infix_ops];
 	int i, j;
 	int op_found;
-	a[0] = NULL;
 	y = NULL;
-	a[1] = NULL;
-	a[2] = NULL;
-	a[3] = NULL;
+	for (i=0; i<n_infix_ops; i++) {
+		a[i] = NULL;
+	}
 	for (;;) {
 		skip_blanks(reader);
 		switch(cur_char) {
@@ -1589,9 +1441,6 @@ void init_args (int argc, char *argv[]) {
 	full_red = 0;
 	conclusion_only = 0;
 	print_value_of_unknown = 0;
-    use_coroutines = 0;
-	gtr_alt = 0;
-	unknown_alt = 0;
 	use_sides = 1;
 	if (argc > 1) {
 		if (argv[1][0] == '-') {
@@ -1607,9 +1456,6 @@ void init_args (int argc, char *argv[]) {
 			if (strchr(argv[1],'f')) full_red = 1;
 			if (strchr(argv[1],'c')) conclusion_only = 1;
 			if (strchr(argv[1],'u')) print_value_of_unknown = 1;
-			if (strchr(argv[1],'a')) use_coroutines = 1;
-			if (strchr(argv[1],'g')) gtr_alt = 1;
-			if (strchr(argv[1],'U')) unknown_alt = 1;
 			if (strchr(argv[1],'s')) use_sides = 0;
 			if (strchr(argv[1],'R')) orig_reduce1 = 1;
 			if (strchr(argv[1],'p')) {
@@ -1626,17 +1472,11 @@ void init_args (int argc, char *argv[]) {
 struct proof1 proofs_buf[MAXPROOFS];
 #endif
 
-void *maincr (void *p, struct coroutine *c1)
+void main_loop (void)
 {
-	// Reserves stack space for coroutines (do not remove)
-	char buf[100000];
 	proof x, y, l, r;
 	FILE *f;
 	struct reader reader;
-
-	if (use_coroutines) {
-		memcpy (calling, c1, sizeof(calling));
-	}
 
 #ifndef GLOBAL
 	struct proof1 proofs_buf[MAXPROOFS];
@@ -1685,7 +1525,7 @@ void *maincr (void *p, struct coroutine *c1)
 		}
 		printf("\n");
 		fclose(f);
-		return 0;
+		return;
 	}
 
 	printf("Welcome to Proof Logic !\n");
@@ -1725,15 +1565,7 @@ void *maincr (void *p, struct coroutine *c1)
 
 int main (int argc, char *argv[])
 {
-int stack [800000];
-void *maincr ();
-struct param_scheduler p;
 	init_args(argc, argv);
-	p.stack_size = sizeof(stack)-STACK_BOTTOM*sizeof(int);
-	if (use_coroutines) {
-		scheduler (maincr, &p, stack, p.stack_size, 0);
-	} else {
-		maincr(NULL, NULL);
-	}
+	main_loop();
+	return 0;
 }
-
