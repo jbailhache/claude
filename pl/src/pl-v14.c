@@ -723,7 +723,7 @@ proof left (proof x);
 proof right (proof x);
 
 proof side1 (int s, proof x) {
-	proof y, z, a, b;
+	proof y, z, a, b, l1, r1, l2, r2;
 	int i, n;
 	if (x == NULL) return NULL;
 	switch (x->op) {
@@ -760,31 +760,37 @@ proof side1 (int s, proof x) {
 				default    : return NULL;
 			}
 		case GTR :
-			if (eqr(left(x->sp1),left(x->sp2))) {
+			// Sides are computed in a fixed order (the order of evaluation of
+			// function arguments is unspecified in C and matters with unknowns)
+			l1 = left(x->sp1);
+			r1 = right(x->sp1);
+			l2 = left(x->sp2);
+			r2 = right(x->sp2);
+			if (eqr(l1,l2)) {
 				switch(s) {
-					case LEFT  : return right(x->sp1);
-					case RIGHT : return right(x->sp2);
+					case LEFT  : return r1;
+					case RIGHT : return r2;
 					default    : return NULL;
 				}
 			}
-			if (eqr(right(x->sp1),left(x->sp2))) {
+			if (eqr(r1,l2)) {
 				switch(s) {
-					case LEFT  : return left(x->sp1);
-					case RIGHT : return right(x->sp2);
+					case LEFT  : return l1;
+					case RIGHT : return r2;
 					default    : return NULL;
 				}
 			}
-			if (eqr(left(x->sp1),right(x->sp2))) {
+			if (eqr(l1,r2)) {
 				switch(s) {
-					case LEFT  : return right(x->sp1);
-					case RIGHT : return left(x->sp2);
+					case LEFT  : return r1;
+					case RIGHT : return l2;
 					default    : return NULL;
 				}
 			}
-			if (eqr(right(x->sp1),right(x->sp2))) {
+			if (eqr(r1,r2)) {
 				switch(s) {
-					case LEFT  : return left(x->sp1);
-					case RIGHT : return left(x->sp2);
+					case LEFT  : return l1;
+					case RIGHT : return l2;
 					default    : return NULL;
 				}
 			}

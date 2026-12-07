@@ -1,0 +1,10 @@
+
+The proof  : u
+proves     : u
+equals     : u
+
+u{a}
+The proof  : ((f u{a} = c) ; (f a = d)) ; ((g u{a} = e) ; (g b = h))
+proves     : ((f u{a} = c) ; (f a = d)) ; ((g u{a} = e) ; (g b = h))
+equals     : ((f u{a} = c) ; (f a = d)) ; ((g u{a} = e) ; (g b = h))
+

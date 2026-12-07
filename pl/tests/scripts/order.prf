@@ -1,0 +1,5 @@
+# Ordre de calcul des côtés de ";" (pl-v14) : avec une inconnue partagée,
+# le côté gauche doit être calculé en premier, quel que soit le compilateur.
+# Résultat attendu : u{a}.
+& u _.
+(((f u) = c) ; ((f a) = d)) ; (((g u) = e) ; ((g b) = h)).

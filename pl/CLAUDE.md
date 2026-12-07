@@ -38,6 +38,8 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` (ajoute un test de `-p`). Sorties attendues
   dans `tests/expected/`, remplacées par `tests/expected/<version>/` quand il existe. `pl-v14` : `neg1`
   (défaut et `-f`) a une ligne de liaison d'inconnue en moins, conséquence de la suppression de `sides`.
+  `pl-v14` teste aussi `tests/scripts/order.prf` : les côtés de `;` sont calculés dans un ordre fixe
+  (`sp1` puis `sp2`) ; avant, avec une inconnue partagée, le résultat dépendait du compilateur.
 
 ## Options de pl-v12 (à passer en UN seul argument : `-Qf`, pas `-Q -f`)
 - `-Q` lit le fichier sans écho ; `-r` affiche la réduction ; `-c` conclusion seule ; `-q` silencieux.

@@ -37,6 +37,10 @@ check "eval_preuves (-f)" -Qf eval_preuves.prf eval_preuves.f.txt
 if [ "$VER" != pl-v12 ]; then
   check "eval_preuves (-p)" -Qp eval_preuves.prf eval_preuves.f.txt
 fi
+# Ordre de calcul des côtés de ";" avec une inconnue partagée (fixé depuis pl-v14)
+if [ "$VER" = pl-v14 ]; then
+  check "order (ordre de calcul de ;)" -Q ../tests/scripts/order.prf order.default.txt
+fi
 # Avec -f, contrad_sans_barres ne termine pas (comportement attendu, section 7 du rapport)
 timeout 10 "$BIN" -Qf contrad_sans_barres.prf >/dev/null 2>&1
 [ $? -eq 124 ] && echo "ok   contrad_sans_barres (-f ne termine pas)" || { echo "FAIL contrad_sans_barres -f"; fail=1; }
