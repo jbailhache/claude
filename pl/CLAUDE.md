@@ -22,12 +22,15 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `@` RED, coroutines (`-a -g -U`), certitudes, inconnues `_`, `~`. Ne pas les décrire dans le rapport
   sans demande de l'auteur.
 - `src/pl-v13.c` (+ `schedule.c/h`) : version nettoyée de `pl-v12` (correction de la règle eta, option `-p`).
-- `src/pl-v14.c` : version en cours de développement (les modifications se font sur ce fichier sauf
-  indication contraire). Coroutines supprimées : plus d'options `-a -g -U`, plus d'opérateurs `|` (ALT)
+- `src/pl-v14.c` : coroutines supprimées : plus d'options `-a -g -U`, plus d'opérateurs `|` (ALT)
   et `,` (ALR), qui deviennent des caractères ordinaires (utilisables dans les noms) ; ne dépend plus de
   `schedule.c/h` (conservés pour `pl-v12` et `pl-v13`). Compilé avec `-O2 -DGLOBAL` (table des preuves
   globale, pas de grosse réservation de pile : récursions plus profondes possibles). Option `-s` et
   fonction `sides` supprimées : la conclusion est toujours calculée par `side1` (ancien `-s`).
+  Patchs non appliqués : `src/hash_fixed.patch` et `src/hash_progressive.patch` (tables de hachage pour
+  `mkproof`, `smb` et les noms ; mêmes sorties, beaucoup plus rapide sur de grandes tables de preuves).
+- `src/pl-v15.c` : copie de `pl-v14.c`, version en cours de développement (les modifications se font sur
+  ce fichier sauf indication contraire). Même compilation (`-O2 -DGLOBAL`) et mêmes tests que `pl-v14`.
 - `src/core_funcs_reduit.c` : 203 lignes (hors commentaires et lignes vides) = mécanisme de base seul,
   version `sides`. Non autonome : remplace les fonctions de `shift` à `right` de `pl-v12.c`
   (`mkproof` reste celle de l'original). Même sortie que l'original sur `deriv32.prf` avec et sans `-f`.
@@ -35,9 +38,9 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   vérifications (`lemma_check.py`, `modele_fini.py`, `hilb.py`, `curry.py`), prototype de recherche
   de preuve (`recherche.py`). Python 3 sans dépendance ; lancer depuis `python/`.
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
-  (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` (ajoute un test de `-p`). Sorties attendues
-  dans `tests/expected/`, remplacées par `tests/expected/<version>/` quand il existe. `pl-v14` : `neg1`
-  (défaut et `-f`) a une ligne de liaison d'inconnue en moins, conséquence de la suppression de `sides`.
+  (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` / `pl-v15` (ajoute un test de `-p`). Sorties
+  attendues dans `tests/expected/`, remplacées par `tests/expected/<version>/` quand il existe (`pl-v15`
+  utilise aussi `tests/expected/pl-v14/`). `pl-v14` : `neg1` (défaut et `-f`) a une ligne de liaison d'inconnue en moins, conséquence de la suppression de `sides`.
   `pl-v14` teste aussi `tests/scripts/order.prf` : les côtés de `;` sont calculés dans un ordre fixe
   (`sp1` puis `sp2`) ; avant, avec une inconnue partagée, le résultat dépendait du compilateur.
   Et `tests/scripts/reduce_unknown.prf` : `reduce1step` (réduction par défaut) compare désormais les
@@ -72,6 +75,6 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
 
 ## Règles de travail
 - Toute modification de `src/` doit laisser `sh tests/run_tests.sh` entièrement vert (ou mettre à jour
-  `tests/expected/` en expliquant pourquoi) ; pour `pl-v14`, `sh tests/run_tests.sh pl-v14`.
+  `tests/expected/` en expliquant pourquoi) ; pour `pl-v15`, `sh tests/run_tests.sh pl-v15`.
 - Ne pas modifier les chiffres du rapport (32 définitions, 26 `;`, 472/926/370, 203 lignes) sans les revérifier.
 - Ne pas committer ni pousser sans demande de l'auteur.

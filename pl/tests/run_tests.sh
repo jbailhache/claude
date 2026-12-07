@@ -3,8 +3,10 @@
 #   sh tests/run_tests.sh           (pl-v12, version de référence)
 #   sh tests/run_tests.sh pl-v13
 #   sh tests/run_tests.sh pl-v14
+#   sh tests/run_tests.sh pl-v15
 # Les sorties attendues sont dans tests/expected/ ; une version peut en remplacer certaines
 # par des fichiers de même nom dans tests/expected/<version>/ (écarts voulus, expliqués dans CLAUDE.md).
+# pl-v15 utilise aussi ceux de tests/expected/pl-v14/.
 set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 VER=${1:-pl-v12}
@@ -13,16 +15,17 @@ BIN=$TMP/$VER
 case $VER in
   pl-v12|pl-v13)
     cc -g -fno-stack-protector -o "$BIN" "$ROOT/src/$VER.c" "$ROOT/src/schedule.c" || exit 2 ;;
-  pl-v14)
+  pl-v14|pl-v15)
     cc -g -O2 -DGLOBAL -o "$BIN" "$ROOT/src/$VER.c" || exit 2 ;;
   *)
-    echo "Version inconnue : $VER (pl-v12, pl-v13 ou pl-v14)"; exit 2 ;;
+    echo "Version inconnue : $VER (pl-v12, pl-v13, pl-v14 ou pl-v15)"; exit 2 ;;
 esac
 echo "Tests de $VER"
 fail=0
 cd "$ROOT/scripts"
 check () { # nom option script fichier_attendu
   exp="$ROOT/tests/expected/$VER/$4"
+  [ -f "$exp" ] || [ "$VER" != pl-v15 ] || exp="$ROOT/tests/expected/pl-v14/$4"
   [ -f "$exp" ] || exp="$ROOT/tests/expected/$4"
   "$BIN" "$2" "$3" > "$TMP/out" 2>&1
   if cmp -s "$TMP/out" "$exp"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi
@@ -39,7 +42,7 @@ if [ "$VER" != pl-v12 ]; then
 fi
 # Ordre de calcul des côtés de ";" avec une inconnue partagée, et réduction qui ne doit pas
 # lier d'inconnue (corrigés dans pl-v14)
-if [ "$VER" = pl-v14 ]; then
+if [ "$VER" = pl-v14 ] || [ "$VER" = pl-v15 ]; then
   check "order (ordre de calcul de ;)" -Q ../tests/scripts/order.prf order.default.txt
   check "reduce_unknown (réduction sans liaison d'inconnue)" -Q ../tests/scripts/reduce_unknown.prf reduce_unknown.default.txt
 fi
