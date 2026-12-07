@@ -1,0 +1,282 @@
+diff --git a/pl/src/pl-v14.c b/pl/src/pl-v14.c
+index cb8d0cd..1a2c2d6 100644
+--- a/pl/src/pl-v14.c
++++ b/pl/src/pl-v14.c
+@@ -271,6 +271,124 @@ struct proof1 *proofs;
+ void print_proof_to_stdout (proof x);
+ void print_full_proof_to_stdout (proof x);
+ 
++/* HASH TABLES
++   They replace the linear searches in the table of proofs (mkproof, smb, ...)
++   and give exactly the same result : the proof with the smallest index whose
++   current fields match. A proof is registered when it is created, and again
++   when its fields or its name change (copy_proof, definition), so it may have
++   obsolete entries : the fields are always checked again during a search. */
++
++#define HBITS 18
++#define HSIZE (1 << HBITS)
++
++struct hentry {
++	int idx;
++	int next;
++};
++
++struct hentry *hpool = NULL;
++int hpool_n = 1; // entry 0 means "no entry"
++int hpool_max = 0;
++int head_op12[HSIZE]; // key : op, sp1, sp2
++int head_op1[HSIZE];  // key : op, sp1
++int head_name[HSIZE]; // key : name
++
++unsigned hash_ptr (proof x) {
++	return x == NULL ? 0 : (unsigned)(x - proofs) + 1;
++}
++
++unsigned hash_mix (unsigned h) {
++	h ^= h >> 16;
++	h *= 0x7feb352dU;
++	h ^= h >> 15;
++	return h & (HSIZE-1);
++}
++
++unsigned hash_op12 (int op, proof x, proof y) {
++	return hash_mix(((unsigned)op * 0x9e3779b1U + hash_ptr(x)) * 0x85ebca6bU + hash_ptr(y));
++}
++
++unsigned hash_op1 (int op, proof x) {
++	return hash_mix((unsigned)op * 0x9e3779b1U + hash_ptr(x));
++}
++
++unsigned hash_name (char *name) {
++	unsigned h = 5381;
++	while (*name)
++		h = h * 33 + (unsigned char)*name++;
++	return hash_mix(h);
++}
++
++void hash_add (int *head, unsigned h, proof x) {
++	if (hpool_n >= hpool_max) {
++		hpool_max = hpool_max ? 2 * hpool_max : 65536;
++		hpool = realloc(hpool, hpool_max * sizeof(struct hentry));
++		if (hpool == NULL) {
++			printf("Memory overflow\n");
++			exit(1);
++		}
++	}
++	hpool[hpool_n].idx = x - proofs;
++	hpool[hpool_n].next = head[h];
++	head[h] = hpool_n++;
++}
++
++// Registers the fields of a proof (to be called after each change of op, sp1 or sp2)
++void register_proof (proof x) {
++	hash_add(head_op12, hash_op12(x->op, x->sp1, x->sp2), x);
++	hash_add(head_op1, hash_op1(x->op, x->sp1), x);
++}
++
++// Registers the name of a proof (to be called after each change of its name)
++void register_name (proof x) {
++	if (x->name[0])
++		hash_add(head_name, hash_name(x->name), x);
++}
++
++// First proof with these op, sp1 and sp2
++proof find_op12 (int op, proof x, proof y) {
++	int e, i, best = -1;
++	for (e = head_op12[hash_op12(op, x, y)]; e; e = hpool[e].next) {
++		i = hpool[e].idx;
++		if (i < nproofs && (best < 0 || i < best) &&
++		    proofs[i].op == op && proofs[i].sp1 == x && proofs[i].sp2 == y)
++			best = i;
++	}
++	return best < 0 ? NULL : proofs+best;
++}
++
++// First proof with these op and sp1
++proof find_op1 (int op, proof x) {
++	int e, i, best = -1;
++	for (e = head_op1[hash_op1(op, x)]; e; e = hpool[e].next) {
++		i = hpool[e].idx;
++		if (i < nproofs && (best < 0 || i < best) &&
++		    proofs[i].op == op && proofs[i].sp1 == x)
++			best = i;
++	}
++	return best < 0 ? NULL : proofs+best;
++}
++
++// First proof with this name (only symbols if smb_only)
++proof find_name (char *name, int smb_only) {
++	int e, i, best = -1;
++	if (name[0] == 0) {
++		// Empty names are not registered
++		for (i=0; i<nproofs; i++) {
++			if ((!smb_only || proofs[i].op == SMB) && proofs[i].name[0] == 0)
++				return proofs+i;
++		}
++		return NULL;
++	}
++	for (e = head_name[hash_name(name)]; e; e = hpool[e].next) {
++		i = hpool[e].idx;
++		if (i < nproofs && (best < 0 || i < best) &&
++		    (!smb_only || proofs[i].op == SMB) && !strcmp(proofs[i].name, name))
++			best = i;
++	}
++	return best < 0 ? NULL : proofs+best;
++}
++
+ void copy_proof (proof src, proof dst) {
+ 	dst->op = src->op;
+ 	dst->cert = src->cert;
+@@ -280,6 +398,7 @@ void copy_proof (proof src, proof dst) {
+ 	dst->side[0] = src->side[0];
+ 	dst->side[1] = src->side[1];
+ 	dst->val = src->val;
++	register_proof(dst);
+ }
+ 
+ void init() {
+@@ -291,6 +410,7 @@ void init() {
+ 	proofs[nproofs].val = NULL;
+ 	proofs[nproofs].cert = NOCERT;
+ 	proofs[nproofs].name[0] = 0;
++	register_proof(proofs+nproofs);
+ 	nproofs++;
+ }
+ 
+@@ -315,34 +435,35 @@ proof any() {
+ 	check_memory();
+ 	proofs[nproofs].op = ANY;
+ 	proofs[nproofs].val = NULL;
++	register_proof(proofs+nproofs);
+ 	return proofs+nproofs++;
+ }
+ 
+ proof smb(char *name) {
+-	int i;
+-	for (i=0; i<nproofs; i++) {
+-		if (proofs[i].op == SMB && !strcmp(proofs[i].name,name)) {
+-			return proofs+i;
+-		}
+-	}
++	proof x;
++	x = find_name(name, 1);
++	if (x != NULL)
++		return x;
+ 	check_memory();
+ 	proofs[nproofs].op = SMB;
+ 	proofs[nproofs].val = NULL;
+ 	strcpy(proofs[nproofs].name,name);
++	register_proof(proofs+nproofs);
++	register_name(proofs+nproofs);
+ 	return proofs+nproofs++;
+ }
+ 
+ proof proof_with_name (char *name) {
+-	int i;
+-	for (i=0; i<nproofs; i++) {
+-		if (!strcmp(proofs[i].name,name)) {
+-			return proofs+i;
+-		}
+-	}
++	proof x;
++	x = find_name(name, 0);
++	if (x != NULL)
++		return x;
+ 	check_memory();
+ 	proofs[nproofs].op = SMB;
+ 	proofs[nproofs].val = NULL;
+ 	strcpy(proofs[nproofs].name,name);
++	register_proof(proofs+nproofs);
++	register_name(proofs+nproofs);
+ 	return proofs+nproofs++;
+ }
+ 
+@@ -359,17 +480,17 @@ proof empty_proof;
+ 
+ #define DEFOP1(o,f) \
+ proof f(proof x) { \
+-	int i; \
+-	for (i=0; i<nproofs; i++) { \
+-		if (proofs[i].op == o && proofs[i].sp1 == x) \
+-			return proofs+i; \
+-	} \
++	proof z; \
++	z = find_op1(o, x); \
++	if (z != NULL) \
++		return z; \
+ 	check_memory(); \
+ 	if (x == NULL) x = empty_proof; \
+ 	proofs[nproofs].op = o; \
+ 	proofs[nproofs].sp1 = x; \
+ 	proofs[nproofs].sp2 = NULL; \
+ 	proofs[nproofs].val = NULL; \
++	register_proof(proofs+nproofs); \
+ 	return proofs+nproofs++; \
+ }
+ 
+@@ -390,11 +511,10 @@ DEFOP1(RET,ret) // This function is unused
+ 
+ #define DEFOP2(o,f) \
+ proof f(proof x, proof y) { \
+-	int i; \
+-	for (i=0; i<nproofs; i++) { \
+-		if (proofs[i].op == o && proofs[i].sp1 == x && proofs[i].sp2 == y) \
+-			return proofs+i; \
+-	} \
++	proof z; \
++	z = find_op12(o, x, y); \
++	if (z != NULL) \
++		return z; \
+ 	check_memory(); \
+ 	if (x == NULL) x = empty_proof; \
+ 	if (y == NULL) y = empty_proof; \
+@@ -402,6 +522,7 @@ proof f(proof x, proof y) { \
+ 	proofs[nproofs].sp1 = x; \
+ 	proofs[nproofs].sp2 = y; \
+ 	proofs[nproofs].val = NULL; \
++	register_proof(proofs+nproofs); \
+ 	return proofs+nproofs++; \
+ }
+ 
+@@ -413,16 +534,16 @@ DEFOP2(PRT,prt)
+ int eq (proof x, proof y);
+ 
+ proof mkproof(int op, proof x, proof y) {
+-	int i;
+-	for (i=0; i<nproofs; i++) {
+-		if (proofs[i].op == op && proofs[i].sp1 == x && proofs[i].sp2 == y)
+-			return proofs+i;
+-	}
++	proof z;
++	z = find_op12(op, x, y);
++	if (z != NULL)
++		return z;
+ 	check_memory();
+ 	proofs[nproofs].op = op;
+ 	proofs[nproofs].sp1 = x;
+ 	proofs[nproofs].sp2 = y;
+ 	proofs[nproofs].val = NULL;
++	register_proof(proofs+nproofs);
+ 	return proofs+nproofs++;
+ }
+ 
+@@ -1010,14 +1131,14 @@ proof read_proof_1 (struct reader *reader) {
+ 			skip_blanks(reader);
+ 			read_name(reader,name);
+ 			x = read_proof_1(reader);
+-			for (i=0; i<nproofs; i++) {
+-				if (!strcmp(proofs[i].name,name)) {
+-					copy_proof(x, proofs+i);
+-					return proofs+i;
+-				}
++			y = find_name(name, 0);
++			if (y != NULL) {
++				copy_proof(x, y);
++				return y;
+ 			}
+ 			strncpy(x->name, name, NAMESIZE);
+ 			x->name[NAMESIZE] = 0;
++			register_name(x);
+ 			return x;
+ 		case '+' :
+ 			nextchar(reader);
