@@ -24,7 +24,7 @@ int print_help (char *progname) {
 	printf(" -f : full reduction\n");
 	printf(" -g : use coroutines to compute the conclusion of \"a = b ; c = d\" with the 4 possibilities (a = c, b = c, a = d, b = d) \n");
 	printf(" -h : display this help\n");
-	printf(" -o : occur-check\n");
+	printf(" -o : Occurs check\n");
 	printf(" -q : quiet mode\n");
 	printf(" -Q : read file without echo\n");
 	printf(" -r : print reduction of proofs read from file\n");
