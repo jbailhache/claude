@@ -26,7 +26,8 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   indication contraire). Coroutines supprimées : plus d'options `-a -g -U`, plus d'opérateurs `|` (ALT)
   et `,` (ALR), qui deviennent des caractères ordinaires (utilisables dans les noms) ; ne dépend plus de
   `schedule.c/h` (conservés pour `pl-v12` et `pl-v13`). Compilé avec `-O2 -DGLOBAL` (table des preuves
-  globale, pas de grosse réservation de pile : récursions plus profondes possibles).
+  globale, pas de grosse réservation de pile : récursions plus profondes possibles). Option `-s` et
+  fonction `sides` supprimées : la conclusion est toujours calculée par `side1` (ancien `-s`).
 - `src/core_funcs_reduit.c` : 203 lignes (hors commentaires et lignes vides) = mécanisme de base seul,
   version `sides`. Non autonome : remplace les fonctions de `shift` à `right` de `pl-v12.c`
   (`mkproof` reste celle de l'original). Même sortie que l'original sur `deriv32.prf` avec et sans `-f`.
@@ -47,8 +48,11 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   de `-R`, `-s` (et des coroutines dans `pl-v13`). `-p` (N = 5) donne les résultats de `-f` sur
   `eval_preuves`, `rep`, `fact` sans risque de non-terminaison, mais casse le paradoxe de Curry
   (`contrad_sans_barres`, `contrad-v12` : plus de `false = [*]`, qui exige l'arrêt précoce du défaut). Le défaut reste inchangé.
-- `-s` choisit `side1` (calcul paresseux d'un côté) ; par défaut `sides` (deux côtés calculés
-  immédiatement ; sur un `;` raté, `*l = x; *r = x`). Il reste à vérifier si `side1` suffit toujours.
+- `-s` (`pl-v12`/`pl-v13` seulement) choisit `side1` (un côté à la fois, chaque sous-preuve passant
+  par le cache de `side`) ; par défaut `sides` (deux côtés ensemble, mais les sous-termes sont recalculés
+  sans le cache). Sans coroutines, différences : avec inconnues `_`, `sides` recalcule les sous-preuves
+  partagées et peut lier d'autres inconnues (`neg1` : une liaison affichée en plus) ; RET (`` ` ``) a deux
+  sémantiques différentes et peut exploser avec `sides` ; affichage de `%`. `pl-v14` ne garde que `side1`.
 - Les coroutines (`-a -g -U`, `pl-v12`/`pl-v13` seulement) manipulent la pile en bas niveau et plantent
   sur certaines machines ; supprimées dans `pl-v14`.
 

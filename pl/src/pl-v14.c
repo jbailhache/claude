@@ -96,7 +96,6 @@ int quiet_read;
 int occur_check;
 int full_red;
 int print_value_of_unknown;
-int use_sides;
 int orig_reduce1 = 0;
 // persist > 0 : reduce2 stops on a resemblance (contsp without cont)
 // only if it occurs persist consecutive steps
@@ -825,132 +824,14 @@ proof side1 (int s, proof x) {
 	}
 }
 
-void sides (proof x, proof *l, proof *r) {
-	proof y, a, b, l1, r1, l2, r2, zl, zr;
-	int i, n;
-	if (x == NULL) {
-		*l = NULL;
-		*r = NULL;
-		return;
-	}
-	switch (x->op) {
-		case SMB :
-		case ANY :
-			*l = x;
-			*r = x;
-			return;
-		case EQU :
-			*l = x->sp1;
-			*r = x->sp2;
-			return;
-		case RED :
-			sides(reduce(x->sp1),l,r);
-			return;
-		case RLR :
-			sides(x->sp1,l,r);
-			*l = reduce(*l);
-			*r = reduce(*r);
-			return;
-		case RSL :
-			sides(x->sp1,&l1,&r1);
-			*l = reduce1(l1);
-			*r = r1;
-			return;
-		case RSR :
-			sides(x->sp1,&l1,&r1);
-			*l = l1;
-			*r = reduce1(r1);
-			return;
-		case RRR :
-			sides(x->sp1,&l1,&r1);
-			*l = l1;
-			*r = reduce3(r1);
-			return;
-		case GTR :
-			sides(x->sp1,&l1,&r1);
-			sides(x->sp2,&l2,&r2);
-			if (eqr(l1,l2)) {
-				*l = r1;
-				*r = r2;
-				return;
-			}
-			if (eqr(r1,l2)) {
-				*l = l1;
-				*r = r2;
-				return;
-			}
-			if (eqr(l1,r2)) {
-				*l = r1;
-				*r = l2;
-				return;
-			}
-			if (eqr(r1,r2)) {
-				*l = l1;
-				*r = l2;
-				return;
-			}
-			*l = x;
-			*r = x;
-			return;
-
-		case PRT :
-			sides(x->sp2,l,r);
-			printf("\nLeft  of ");
-			print_proof_to_stdout(x->sp1);
-			printf(" is : ");
-			print_proof_to_stdout(*l);
-			printf("\n");
-			printf("\nRight of ");
-			print_proof_to_stdout(x->sp1);
-			printf(" is : ");
-			print_proof_to_stdout(*r);
-			printf("\n");
-			return;
-		case RET :
-			n = nproofs;
-			for (i=0; i<n; i++) {
-				y = proofs+i;
-				if (y != x) {
-					sides(x->sp1,&l1,&r1);
-					zl = gtr(l1,y);
-					zr = gtr(r1,y);
-					a = left(zl);
-					b = right(zr);
-					if (a != zl && b != zr && a != b) {
-						*l = a;
-						*r = b;
-						return;
-					}
-				}
-			}
-			*l = x->sp1;
-			*r = x->sp1;
-			return;
-		default :
-			sides(x->sp1,&l1,&r1);
-			sides(x->sp2,&l2,&r2);
-			*l = mkproof(x->op,l1,l2);
-			*r = mkproof(x->op,r1,r2);
-			return;
-	}
-}
-
 proof side (int s, proof x) {
 	int i;
 	if (x == NULL)
 		return x;
-	if (!use_sides) {
-		for (i=LEFT; i==LEFT||i==RIGHT; i+=RIGHT-LEFT) {
-			if (x->side[i] == NULL) {
-				x->side[i] = x;
-				x->side[i] = side1(i,x);
-			}
-		}
-	} else {
-		if (x->side[LEFT] == NULL || x->side[RIGHT] == NULL) {
-			x->side[LEFT] = x;
-			x->side[RIGHT] = x;
-			sides(x,&(x->side[LEFT]),&(x->side[RIGHT]));
+	for (i=LEFT; i==LEFT||i==RIGHT; i+=RIGHT-LEFT) {
+		if (x->side[i] == NULL) {
+			x->side[i] = x;
+			x->side[i] = side1(i,x);
 		}
 	}
 	return x->side[s];
@@ -1441,7 +1322,6 @@ void init_args (int argc, char *argv[]) {
 	full_red = 0;
 	conclusion_only = 0;
 	print_value_of_unknown = 0;
-	use_sides = 1;
 	if (argc > 1) {
 		if (argv[1][0] == '-') {
 			if (argc > 2) strcpy(filename, argv[2]);
@@ -1456,7 +1336,6 @@ void init_args (int argc, char *argv[]) {
 			if (strchr(argv[1],'f')) full_red = 1;
 			if (strchr(argv[1],'c')) conclusion_only = 1;
 			if (strchr(argv[1],'u')) print_value_of_unknown = 1;
-			if (strchr(argv[1],'s')) use_sides = 0;
 			if (strchr(argv[1],'R')) orig_reduce1 = 1;
 			if (strchr(argv[1],'p')) {
 				persist = atoi(strchr(argv[1],'p')+1);
