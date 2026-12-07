@@ -1,6 +1,7 @@
 # Fichiers générés
 src/pl-v12
 src/pl-v13
+src/pl-v14
 __pycache__/
 *.pyc
 *.o
