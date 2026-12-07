@@ -308,6 +308,7 @@ void check_memory() {
 	proofs[nproofs].side[RIGHT] = NULL;
 	proofs[nproofs].val = NULL;
 	proofs[nproofs].cert = NOCERT;
+	proofs[nproofs].name[0] = 0;
 }
 
 proof any() {
@@ -935,11 +936,11 @@ void skip_blanks(struct reader *reader) {
 void read_name (struct reader *reader, char *name) {
 	int i;
 	i = 0;
+	// Reads the whole name but keeps only its first NAMESIZE characters
 	for (;;) {
-		if (i > NAMESIZE) break;
 		if (!cur_char) break;
 		if (cur_char == 0 || cur_char == -1 || strchr(" \t\n\r()[]#=;.}",cur_char)) break;
-		name[i++] = cur_char;
+		if (i < NAMESIZE) name[i++] = cur_char;
 		nextchar(reader);
 	}
 	name[i] = 0;
@@ -951,7 +952,7 @@ proof read_proof_2 (struct reader *reader, int options);
 
 proof read_proof_1 (struct reader *reader) {
 	proof x, y, z, a[2];
-	char name[32];
+	char name[NAMESIZE+1];
 	int i, j;
 	char buf[100];
 	double cert;
@@ -1009,6 +1010,7 @@ proof read_proof_1 (struct reader *reader) {
 				}
 			}
 			strncpy(x->name, name, NAMESIZE);
+			x->name[NAMESIZE] = 0;
 			return x;
 		case '+' :
 			nextchar(reader);
