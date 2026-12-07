@@ -1,0 +1,73 @@
+
+The proof  : PIMP
+proves     : [[prop '* (prop * (prop (imp '* *)))]]
+equals     : [[prop '* (prop * [*])]]
+
+The proof  : AK
+proves     : [[prop '* (prop * (thm (imp '* (imp * '*))))]]
+equals     : [[prop '* (prop * [*])]]
+
+The proof  : AS
+proves     : [[[prop ''* (prop '* (prop * (thm (imp (imp ''* (imp '* *)) (imp (imp ''* '*) (imp ''* *))))))]]]
+equals     : [[[prop ''* (prop '* (prop * [*]))]]]
+
+The proof  : MP
+proves     : [[thm (imp '* *) (thm '* (thm *))]]
+equals     : [[thm (imp '* *) (thm '* [*])]]
+
+The proof  : P1
+proves     : prop p1
+equals     : [*]
+
+_{p1}
+_{prop _ (prop (imp _{p1} _))}
+_{prop _ [*]}
+_{p1}
+_{prop (imp _{p1} _{p1})}
+The proof  : PP
+proves     : _{prop (imp _{p1} _{p1})}
+equals     : [*]
+
+_{p1}
+_{prop _ (prop _ (thm (imp (imp _{p1} (imp _ _)) (imp (imp _{p1} _) (imp _{p1} _)))))}
+_{prop _ (prop _ [*])}
+_{imp _{p1} _{p1}}
+_{prop _ (thm (imp (imp _{p1} (imp _{imp _{p1} _{p1}} _)) (imp (imp _{p1} _{imp _{p1} _{p1}}) (imp _{p1} _))))}
+_{prop _ [*]}
+_{p1}
+_{thm (imp (imp _{p1} (imp _{imp _{p1} _{p1}} _{p1})) (imp (imp _{p1} _{imp _{p1} _{p1}}) (imp _{p1} _{p1})))}
+The proof  : L1
+proves     : _{thm (imp (imp _{p1} (imp _{imp _{p1} _{p1}} _{p1})) (imp (imp _{p1} _{imp _{p1} _{p1}}) (imp _{p1} _{p1})))}
+equals     : [*]
+
+_{p1}
+_{prop _ (thm (imp _{p1} (imp _ _{p1})))}
+_{prop _ [*]}
+_{imp _{p1} _{p1}}
+_{thm (imp _{p1} (imp _{imp _{p1} _{p1}} _{p1}))}
+The proof  : L2
+proves     : _{thm (imp _{p1} (imp _{imp _{p1} _{p1}} _{p1}))}
+equals     : [*]
+
+_{imp _{p1} (imp _{imp _{p1} _{p1}} _{p1})}
+_{imp (imp _{p1} _{imp _{p1} _{p1}}) (imp _{p1} _{p1})}
+_{thm _{imp _{p1} (imp _{imp _{p1} _{p1}} _{p1})} (thm _{imp (imp _{p1} _{imp _{p1} _{p1}}) (imp _{p1} _{p1})})}
+_{thm _{imp _{p1} (imp _{imp _{p1} _{p1}} _{p1})} [*]}
+The proof  : L3
+proves     : L3
+equals     : L3
+
+_{p1}
+_{prop _ (thm (imp _{p1} (imp _ _{p1})))}
+_{prop _ [*]}
+_{p1}
+_{thm (imp _{p1} (imp _{p1} _{p1}))}
+The proof  : L4
+proves     : _{thm (imp _{p1} (imp _{p1} _{p1}))}
+equals     : [*]
+
+_{($(MP _ _) ; $(L3 _)) ; $(L3 _)}
+The proof  : T
+proves     : T
+equals     : T
+

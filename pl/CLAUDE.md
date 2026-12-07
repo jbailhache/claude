@@ -34,7 +34,10 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
 - `python/` : réimplémentation (`faith.py`, noyau 72 lignes), génération de dérivations (`deriv*.py`),
   vérifications (`lemma_check.py`, `modele_fini.py`, `hilb.py`, `curry.py`), prototype de recherche
   de preuve (`recherche.py`). Python 3 sans dépendance ; lancer depuis `python/`.
-- `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression (`sh tests/run_tests.sh`).
+- `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
+  (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` (ajoute un test de `-p`). Sorties attendues
+  dans `tests/expected/`, remplacées par `tests/expected/<version>/` quand il existe. `pl-v14` : `neg1`
+  (défaut et `-f`) a une ligne de liaison d'inconnue en moins, conséquence de la suppression de `sides`.
 
 ## Options de pl-v12 (à passer en UN seul argument : `-Qf`, pas `-Q -f`)
 - `-Q` lit le fichier sans écho ; `-r` affiche la réduction ; `-c` conclusion seule ; `-q` silencieux.
@@ -65,6 +68,6 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
 
 ## Règles de travail
 - Toute modification de `src/` doit laisser `sh tests/run_tests.sh` entièrement vert (ou mettre à jour
-  `tests/expected/` en expliquant pourquoi).
+  `tests/expected/` en expliquant pourquoi) ; pour `pl-v14`, `sh tests/run_tests.sh pl-v14`.
 - Ne pas modifier les chiffres du rapport (32 définitions, 26 `;`, 472/926/370, 203 lignes) sans les revérifier.
 - Ne pas committer ni pousser sans demande de l'auteur.

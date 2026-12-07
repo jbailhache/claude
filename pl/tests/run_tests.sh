@@ -1,14 +1,31 @@
 #!/bin/sh
-# Tests de non-régression de pl-v12. Lancer depuis n'importe où : sh tests/run_tests.sh
+# Tests de non-régression. Lancer depuis n'importe où :
+#   sh tests/run_tests.sh           (pl-v12, version de référence)
+#   sh tests/run_tests.sh pl-v13
+#   sh tests/run_tests.sh pl-v14
+# Les sorties attendues sont dans tests/expected/ ; une version peut en remplacer certaines
+# par des fichiers de même nom dans tests/expected/<version>/ (écarts voulus, expliqués dans CLAUDE.md).
 set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-BIN=$(mktemp -d)/pl-v12
-cc -g -fno-stack-protector -o "$BIN" "$ROOT/src/pl-v12.c" "$ROOT/src/schedule.c" || exit 2
+VER=${1:-pl-v12}
+TMP=$(mktemp -d)
+BIN=$TMP/$VER
+case $VER in
+  pl-v12|pl-v13)
+    cc -g -fno-stack-protector -o "$BIN" "$ROOT/src/$VER.c" "$ROOT/src/schedule.c" || exit 2 ;;
+  pl-v14)
+    cc -g -O2 -DGLOBAL -o "$BIN" "$ROOT/src/$VER.c" || exit 2 ;;
+  *)
+    echo "Version inconnue : $VER (pl-v12, pl-v13 ou pl-v14)"; exit 2 ;;
+esac
+echo "Tests de $VER"
 fail=0
 cd "$ROOT/scripts"
 check () { # nom option script fichier_attendu
-  "$BIN" "$2" "$3" > /tmp/pl_out.$$ 2>&1
-  if cmp -s /tmp/pl_out.$$ "$ROOT/tests/expected/$4"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi
+  exp="$ROOT/tests/expected/$VER/$4"
+  [ -f "$exp" ] || exp="$ROOT/tests/expected/$4"
+  "$BIN" "$2" "$3" > "$TMP/out" 2>&1
+  if cmp -s "$TMP/out" "$exp"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi
 }
 for s in deriv32 neg1 neg2 preuve_imp_p1_p1_court; do
   check "$s (défaut)" -Q $s.prf $s.default.txt
@@ -16,11 +33,15 @@ for s in deriv32 neg1 neg2 preuve_imp_p1_p1_court; do
 done
 check "contrad_sans_barres (défaut)" -Q contrad_sans_barres.prf contrad_sans_barres.default.txt
 check "eval_preuves (-f)" -Qf eval_preuves.prf eval_preuves.f.txt
+# Option -p (depuis pl-v13) : même résultat que -f sur eval_preuves, mais termine toujours
+if [ "$VER" != pl-v12 ]; then
+  check "eval_preuves (-p)" -Qp eval_preuves.prf eval_preuves.f.txt
+fi
 # Avec -f, contrad_sans_barres ne termine pas (comportement attendu, section 7 du rapport)
 timeout 10 "$BIN" -Qf contrad_sans_barres.prf >/dev/null 2>&1
 [ $? -eq 124 ] && echo "ok   contrad_sans_barres (-f ne termine pas)" || { echo "FAIL contrad_sans_barres -f"; fail=1; }
 # Réimplémentation Python
 cd "$ROOT/python"
 python3 lemma_check.py 2>&1 | tail -1
-rm -f /tmp/pl_out.$$
+rm -rf "$TMP"
 exit $fail
