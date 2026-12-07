@@ -31,6 +31,7 @@ int print_help (char *progname) {
 	printf(" -u : display only value of unknown\n");
 	printf(" -U : use coroutines when matching \"_\" with 2 possibilities : it matches or it does not match \n");
 	printf(" -R : elementary reduction may reduce both subproofs of a proof\n");
+	printf(" -pN : stop reduction on a resemblance only if it persists N consecutive steps (default N = 5)\n");
 	printf("\n");
 	printf("After starting the program, a prompt \"?\" is displayed. Type a proof ended by \".\", or just \".\" to quit. The reduction and the conclusion of this proof is displayed. \n");
 	printf("\n");
@@ -132,6 +133,9 @@ int gtr_alt;
 int unknown_alt;
 int use_sides;
 int orig_reduce1 = 0;
+// persist > 0 : reduce2 stops on a resemblance (contsp without cont)
+// only if it occurs persist consecutive steps
+int persist = 0;
 
 struct reader {
 	char (*getchar)(struct reader *);
@@ -620,6 +624,7 @@ proof reduce2 (proof x) {
 	proof y, z;
 	proof a[MAX];
 	int n, i, found;
+	int hits = 0;
 	if (x == NULL) return x;
 	n = 0;
 	y = x;
@@ -629,10 +634,35 @@ proof reduce2 (proof x) {
 		z = reduce1(y);
 		if (n >= MAX) break;
 		found = 0;
-		for (i=0; i<n; i++) {
-			if (contsp(z,a[i])) {
-				found = 1;
-				break;
+		if (!persist) {
+			for (i=0; i<n; i++) {
+				if (contsp(z,a[i])) {
+					found = 1;
+					break;
+				}
+			}
+		} else {
+			// exact containment : stop at once
+			for (i=0; i<n; i++) {
+				if (cont(z,a[i])) {
+					found = 2;
+					break;
+				}
+			}
+			// resemblance : stop only if it persists
+			if (!found) {
+				for (i=0; i<n; i++) {
+					if (contsp(z,a[i])) {
+						found = 1;
+						break;
+					}
+				}
+			}
+			if (found == 1) {
+				hits++;
+				if (hits < persist) found = 0;
+			} else {
+				hits = 0;
 			}
 		}
 		if (found) return y;
@@ -1582,6 +1612,10 @@ void init_args (int argc, char *argv[]) {
 			if (strchr(argv[1],'U')) unknown_alt = 1;
 			if (strchr(argv[1],'s')) use_sides = 0;
 			if (strchr(argv[1],'R')) orig_reduce1 = 1;
+			if (strchr(argv[1],'p')) {
+				persist = atoi(strchr(argv[1],'p')+1);
+				if (persist <= 0) persist = 5;
+			}
 		} else {
 			strcpy(filename, argv[1]);
 		}
