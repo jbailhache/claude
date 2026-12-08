@@ -37,8 +37,8 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
 - `python/` : réimplémentation (`faith.py`, noyau 72 lignes), génération de dérivations (`deriv*.py`),
   vérifications (`lemma_check.py`, `modele_fini.py`, `hilb.py`, `curry.py`), prototype de recherche
   de preuve (`recherche.py`). Python 3 sans dépendance ; lancer depuis `python/`.
-  `prouve.py` : prototype de recherche automatique par chaînage arrière avec tabulation (clauses de Horn
-  `^x… (P1 (… C)) = [*]`, but `l = [*]`) ; `python3 prouve.py FICHIER.prf "l" [--pl ../src/pl-v15]` ;
+  `backward_chaining.py` : prototype de recherche automatique par chaînage arrière avec tabulation (clauses de Horn
+  `^x… (P1 (… C)) = [*]`, but `l = [*]`) ; `python3 backward_chaining.py FICHIER.prf "l" [--pl ../src/pl-v15]` ;
   preuve `$(Q1 (… G) ; A t…)` revérifiée par `faith` et `pl-v15` ; exemple `famille.prf`. Sans symbole
   de fonction (Datalog), termine toujours et « pas de preuve (tabulation complete …) » est un non définitif,
   même avec récursion ; sinon arrêt à `--max N` appels + réponses (défaut 100000). `--id` : ancienne

@@ -10,8 +10,8 @@
 # et, avec --pl, par pl-v15.
 #
 # Utilisation (depuis python/) :
-#   python3 prouve.py FICHIER.prf "l" ["r"] [--prof N] [--pl CHEMIN_DE_PL] [--trace]
-#   exemple : python3 prouve.py ../scripts/grandparent-v9a.prf "grandparent allan charles"
+#   python3 backward_chaining.py FICHIER.prf "l" ["r"] [--pl CHEMIN_DE_PL] [--trace] [--max N] [--id [--prof N]]
+#   exemple : python3 backward_chaining.py ../scripts/grandparent-v9a.prf "grandparent allan charles"
 import sys, re, subprocess, tempfile, os
 import faith
 from faith import parse, concl, equiv, nf, show
@@ -350,7 +350,7 @@ def main(argv):
         elif argv[i] == '--trace': opts['trace'] = True; i += 1
         else: args.append(argv[i]); i += 1
     if len(args) < 2:
-        print('usage : python3 prouve.py FICHIER.prf "l" ["r"] [--pl CHEMIN_DE_PL] [--trace] [--max N] [--id [--prof N]]'); return 2
+        print('usage : python3 backward_chaining.py FICHIER.prf "l" ["r"] [--pl CHEMIN_DE_PL] [--trace] [--max N] [--id [--prof N]]'); return 2
     fichier, l_txt = args[0], args[1]
     r_txt = args[2] if len(args) > 2 else '[*]'
     with open(fichier) as f:
