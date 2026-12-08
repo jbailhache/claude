@@ -10,7 +10,7 @@
 # and, with --pl, by pl-v15.
 #
 # Usage (from python/):
-#   python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--share] [--write OUT.prf] [--id [--prof N]]
+#   python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--share] [--write OUT.prf] [--id [--depth N]]
 #   example: python3 backward_chaining.py ../scripts/grandparent-v9a.prf "grandparent allan charles"
 # A goal may contain variables ?x: all answers are then listed, each with its proof
 #   example: python3 backward_chaining.py famille.prf "ancestor allan ?x"
@@ -32,7 +32,7 @@
 # et, avec --pl, par pl-v15.
 #
 # Utilisation (depuis python/) :
-#   python3 backward_chaining.py FICHIER.prf "l" ["r"] [--pl CHEMIN_DE_PL] [--trace] [--max N] [--shortest] [--share] [--write SORTIE.prf] [--id [--prof N]]
+#   python3 backward_chaining.py FICHIER.prf "l" ["r"] [--pl CHEMIN_DE_PL] [--trace] [--max N] [--shortest] [--share] [--write SORTIE.prf] [--id [--depth N]]
 #   exemple : python3 backward_chaining.py ../scripts/grandparent-v9a.prf "grandparent allan charles"
 # Un but peut contenir des variables ?x : toutes les reponses sont alors listees, chacune avec sa preuve
 #   exemple : python3 backward_chaining.py famille.prf "ancestor allan ?x"
@@ -603,7 +603,7 @@ def main(argv):
     args, opts, i = [], {'prof': 20, 'pl': None, 'trace': False, 'id': False, 'max': 100000, 'court': False,
                        'write': None, 'ecrits': [], 'share': False, 'lemmes': ''}, 0
     while i < len(argv):
-        if argv[i] == '--prof': opts['prof'] = int(argv[i + 1]); i += 2
+        if argv[i] == '--depth': opts['prof'] = int(argv[i + 1]); i += 2
         elif argv[i] == '--max': opts['max'] = int(argv[i + 1]); i += 2
         elif argv[i] == '--id': opts['id'] = True; i += 1
         elif argv[i] == '--shortest': opts['court'] = True; i += 1
@@ -613,7 +613,7 @@ def main(argv):
         elif argv[i] == '--trace': opts['trace'] = True; i += 1
         else: args.append(argv[i]); i += 1
     if len(args) < 2:
-        print('usage: python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--share] [--write OUT.prf] [--id [--prof N]]'); return 2
+        print('usage: python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--share] [--write OUT.prf] [--id [--depth N]]'); return 2
     fichier, l_txt = args[0], args[1]
     if opts['write'] and os.path.exists(opts['write']) and os.path.samefile(opts['write'], fichier):
         print('--write: the output file must differ from the input script'); return 2

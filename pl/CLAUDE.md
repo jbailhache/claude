@@ -42,7 +42,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   preuve `$(Q1 (… G) ; A t…)` revérifiée par `faith` et `pl-v15` ; exemple `famille.prf`. Sans symbole
   de fonction (Datalog), termine toujours et « no proof (tabling complete …) » est un non définitif,
   même avec récursion ; sinon arrêt à `--max N` appels + réponses (défaut 100000). `--id` : ancienne
-  méthode (approfondissement itératif, `--prof N`). Premier ordre seulement. Variables dans le but : `?x`
+  méthode (approfondissement itératif, `--depth N`). Premier ordre seulement. Variables dans le but : `?x`
   (`"ancestor allan ?x"`) → toutes les réponses, chacune avec sa preuve vérifiée. `--shortest` : preuve la plus
   courte (moins d'axiomes, puis moins profonde ; point fixe complet). `--write SORTIE.prf` : écrit le script
   d'entrée suivi de chaque but et de sa preuve (relu par `--pl`). `--share` : sous-preuves répétées définies
