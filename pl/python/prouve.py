@@ -1,0 +1,255 @@
+# Prototype : recherche automatique de preuve par chainage arriere (approche 1).
+#
+# Axiomes acceptes (definitions "& nom expr." d'un script) : expressions dont la conclusion est
+#     ^x1 ... ^xn (P1 (P2 (... (Pk C)))) = [*]
+# (clauses de Horn : prouver C demande de prouver P1, ..., Pk ; un fait est le cas n = k = 0).
+# But accepte : l = r avec r equivalent a [*].
+# La preuve construite a la forme  $(Q1 (Q2 (... (Qk l))) ; A t1 ... tn)  ou Qi prouve Pi = [*]
+# (ou A seul / $(A t1 ... tn) quand k = 0). Elle ne contient pas d'autre "=" que ceux des axiomes.
+# La recherche est EXTERIEURE au noyau : la preuve trouvee est reverifiee par faith.concl
+# et, avec --pl, par pl-v15.
+#
+# Utilisation (depuis python/) :
+#   python3 prouve.py FICHIER.prf "l" ["r"] [--prof N] [--pl CHEMIN_DE_PL] [--trace]
+#   exemple : python3 prouve.py ../scripts/grandparent-v9a.prf "grandparent allan charles"
+import sys, re, subprocess, tempfile, os
+import faith
+from faith import parse, concl, equiv, nf, show
+
+IDENT = ('l', ('v', 1))     # [*]
+
+# ---------------------------------------------------------------- lecture des axiomes
+def lire_axiomes(texte):
+    """Lit les definitions '& nom expr.' ; renvoie la liste (nom, terme)."""
+    texte = re.sub(r'#[^\n]*', '', texte)
+    axiomes = []
+    for enonce in texte.split('.'):
+        enonce = enonce.strip()
+        m = re.match(r'[&{]\s*([A-Za-z_][A-Za-z0-9_]*)\s+(.*)$', enonce, re.S)
+        if not m:
+            continue
+        nom, corps = m.group(1), m.group(2)
+        t = parse(corps)
+        faith.macros[nom] = t
+        axiomes.append((nom, t))
+    return axiomes
+
+def en_clause(nom, t):
+    """Transforme un axiome en clause (nom, n, corps) ou renvoie None s'il n'a pas la forme voulue.
+    Les variables liees par les n lambdas de tete deviennent ('?', i) (x1 -> 0, ..., xn -> n-1)."""
+    L, R = concl(t)
+    L, R = nf(L), nf(R)
+    n = 0
+    while L[0] == 'l' and R[0] == 'l' and R != IDENT:
+        L, R, n = L[1], R[1], n + 1
+    if R != IDENT:
+        return None
+    return (nom, n, vers_logique(L, n, 0))
+
+def vers_logique(t, n, prof):
+    """Remplace les indices de De Bruijn des n variables de tete par des variables logiques."""
+    if t[0] == 'v':
+        k = t[1] - prof
+        return ('?', n - k) if 1 <= k <= n else t
+    if t[0] == 's':
+        return t
+    if t[0] == 'l':
+        return ('l', vers_logique(t[1], n, prof + 1))
+    return (t[0],) + tuple(vers_logique(u, n, prof) for u in t[1:])
+
+def queues(corps):
+    """Decompositions corps = P1 (P2 (... (Pk C))) : liste de ([P1..Pk], C), C n'etant pas une variable seule."""
+    res, premisses, t = [], [], corps
+    while True:
+        if t[0] != '?':
+            res.append((list(premisses), t))
+        if t[0] != 'a':
+            return res
+        premisses.append(t[1])
+        t = t[2]
+
+# ---------------------------------------------------------------- unification (premier ordre)
+def renomme(t, base):
+    if t[0] == '?':
+        return ('?', t[1] + base)
+    if t[0] in ('v', 's'):
+        return t
+    return (t[0],) + tuple(renomme(u, base) for u in t[1:])
+
+def marche(t, s):
+    while t[0] == '?' and t[1] in s:
+        t = s[t[1]]
+    return t
+
+def apparait(v, t, s):
+    t = marche(t, s)
+    if t[0] == '?':
+        return t[1] == v
+    if t[0] in ('v', 's'):
+        return False
+    return any(apparait(v, u, s) for u in t[1:])
+
+def unifie(a, b, s):
+    """Renvoie la substitution etendue (nouveau dictionnaire) ou None."""
+    a, b = marche(a, s), marche(b, s)
+    if a == b:
+        return s
+    if a[0] == '?':
+        if apparait(a[1], b, s):
+            return None
+        s2 = dict(s); s2[a[1]] = b; return s2
+    if b[0] == '?':
+        return unifie(b, a, s)
+    if a[0] != b[0] or a[0] in ('v', 's'):
+        return None
+    for u, v in zip(a[1:], b[1:]):
+        s = unifie(u, v, s)
+        if s is None:
+            return None
+    return s
+
+def resout(t, s):
+    t = marche(t, s)
+    if t[0] in ('?', 'v', 's'):
+        return t
+    return (t[0],) + tuple(resout(u, s) for u in t[1:])
+
+# ---------------------------------------------------------------- chainage arriere
+class Recherche:
+    def __init__(self, clauses, trace=False):
+        self.clauses = clauses
+        self.trace = trace
+        self.compteur = 0          # pour renommer les variables des clauses
+        self.limite_atteinte = False
+        self.noeuds = 0
+
+    def prouve(self, but, s, prof, ancetres):
+        """Generateur de (substitution, arbre de preuve) pour le but (terme sans '=')."""
+        self.noeuds += 1
+        b = resout(but, s)
+        # Boucle : le meme but (identique, variables comprises) est deja en cours de preuve.
+        # On ne coupe PAS les buts egaux seulement au renommage des variables pres :
+        # avec une regle recursive a gauche, cela perdrait des preuves.
+        if b in ancetres:
+            return
+        if prof == 0:
+            self.limite_atteinte = True
+            return
+        if self.trace:
+            print('  ' * len(ancetres) + 'but : ' + show(b))
+        for nom, n, corps in self.clauses:
+            base = self.compteur; self.compteur += n
+            c = renomme(corps, base)
+            for premisses, concl_c in queues(c):
+                s1 = unifie(concl_c, b, s)
+                if s1 is None:
+                    continue
+                for s2, preuves in self.prouve_tout(premisses, s1, prof - 1, ancetres + [b]):
+                    yield s2, (nom, [('?', base + i) for i in range(n)], preuves, but)
+
+    def prouve_tout(self, buts, s, prof, ancetres):
+        if not buts:
+            yield s, []
+            return
+        for s1, p in self.prouve(buts[0], s, prof, ancetres):
+            for s2, ps in self.prouve_tout(buts[1:], s1, prof, ancetres):
+                yield s2, [p] + ps
+
+def texte_preuve(arbre, s):
+    """Ecrit la preuve dans la syntaxe des scripts."""
+    nom, args, preuves, but = arbre
+    args = [resout(a, s) for a in args]
+    # une variable restee libre peut recevoir n'importe quel terme : on prend [*]
+    args = [IDENT if a[0] == '?' else a for a in args]
+    inst = nom + ''.join(' ' + parenthese(show(a)) for a in args)
+    if not preuves:
+        return inst if not args else '$(' + inst + ')'
+    g = show(resout(but, s))
+    for p in reversed(preuves):
+        g = parenthese(texte_preuve(p, s)) + ' ' + parenthese(g)
+    return '$(' + g + ' ; ' + inst + ')'
+
+def parenthese(x):
+    """Ajoute des parentheses sauf si x est un nom ou un seul bloc [..], (..) ou $(..)."""
+    if re.fullmatch(r"[A-Za-z0-9_'*]+", x):
+        return x
+    debut = 2 if x.startswith('$(') else 1 if x[:1] in '([' else 0
+    if debut:
+        niveau = 0
+        for i, c in enumerate(x[debut - 1:], debut - 1):
+            niveau += c in '([' and 1 or c in ')]' and -1 or 0
+            if niveau == 0:
+                if i == len(x) - 1:
+                    return x
+                break
+    return '(' + x + ')'
+
+def cherche(clauses, l, prof_max=20, trace=False):
+    """Approfondissement iteratif. Renvoie (texte de preuve, profondeur) ou (None, raison)."""
+    for prof in range(1, prof_max + 1):
+        r = Recherche(clauses, trace)
+        for s, arbre in r.prouve(l, {}, prof, []):
+            return texte_preuve(arbre, s), prof
+        if not r.limite_atteinte:
+            return None, 'pas de preuve (espace de recherche epuise a la profondeur %d)' % prof
+    return None, 'pas de preuve trouvee jusqu\'a la profondeur %d' % prof_max
+
+# ---------------------------------------------------------------- verification
+def verifie_faith(preuve, l, r):
+    L, R = concl(parse(preuve))
+    return equiv(L, l) and equiv(R, r)
+
+def verifie_pl(pl, fichier, preuve, l_txt, r_txt):
+    """Fait verifier la preuve par pl : sa conclusion doit s'afficher comme celle de (l) = (r)."""
+    with open(fichier) as f:
+        script = f.read()
+    script += '\n$((%s) = (%s)).\n%s.\n' % (l_txt, r_txt, preuve)
+    with tempfile.NamedTemporaryFile('w', suffix='.prf', delete=False) as f:
+        f.write(script); nom = f.name
+    try:
+        out = subprocess.run([pl, '-Q', nom], capture_output=True, text=True, timeout=60).stdout
+    finally:
+        os.unlink(nom)
+    concls = re.findall(r'proves\s*:\s*(.*)\nequals\s*:\s*(.*)', out)
+    return len(concls) >= 2 and concls[-1] == concls[-2], concls[-1] if concls else None
+
+# ---------------------------------------------------------------- programme principal
+def main(argv):
+    args, opts, i = [], {'prof': 20, 'pl': None, 'trace': False}, 0
+    while i < len(argv):
+        if argv[i] == '--prof': opts['prof'] = int(argv[i + 1]); i += 2
+        elif argv[i] == '--pl': opts['pl'] = argv[i + 1]; i += 2
+        elif argv[i] == '--trace': opts['trace'] = True; i += 1
+        else: args.append(argv[i]); i += 1
+    if len(args) < 2:
+        print(__doc__ if __doc__ else 'usage : prouve.py FICHIER.prf "l" ["r"]'); return 2
+    fichier, l_txt = args[0], args[1]
+    r_txt = args[2] if len(args) > 2 else '[*]'
+    with open(fichier) as f:
+        axiomes = lire_axiomes(f.read())
+    clauses = []
+    for nom, t in axiomes:
+        c = en_clause(nom, t)
+        if c is None:
+            print('axiome ignore (pas de la forme ... = [*]) : ' + nom)
+        else:
+            clauses.append(c)
+    l, r = nf(parse(l_txt)), nf(parse(r_txt))
+    if r != IDENT:
+        print('but non traite : le membre droit doit etre [*]'); return 2
+    preuve, info = cherche(clauses, l, opts['prof'], opts['trace'])
+    if preuve is None:
+        print(info); return 1
+    print('preuve (profondeur %d) : %s' % (info, preuve))
+    if '=' in preuve:
+        print('ERREUR : la preuve introduit un "="'); return 3
+    ok = verifie_faith(preuve, l, r)
+    print('verification faith : ' + ('ok' if ok else 'ECHEC'))
+    if opts['pl']:
+        ok_pl, c = verifie_pl(opts['pl'], fichier, preuve, l_txt, r_txt)
+        print('verification %s : %s' % (os.path.basename(opts['pl']), 'ok' if ok_pl else 'ECHEC %s' % (c,)))
+        ok = ok and ok_pl
+    return 0 if ok else 3
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
