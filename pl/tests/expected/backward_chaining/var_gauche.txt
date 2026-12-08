@@ -1,14 +1,14 @@
-reponse 1 : ancestor gina hugo   (x = gina)
-preuve (profondeur 2) : $(f7 (ancestor gina hugo) ; anc1 gina hugo)
-verification faith : ok
-verification pl : ok
-reponse 2 : ancestor frank hugo   (x = frank)
-preuve (profondeur 3) : $($(f6 (ancestor frank gina) ; anc1 frank gina) (f7 (ancestor frank hugo)) ; anc3 frank gina hugo)
-verification faith : ok
-verification pl : ok
-reponse 3 : ancestor allan hugo   (x = allan)
-preuve (profondeur 4) : $($($(f5 (ancestor allan frank) ; anc1 allan frank) (f6 (ancestor allan gina)) ; anc3 allan frank gina) (f7 (ancestor allan hugo)) ; anc3 allan gina hugo)
-verification faith : ok
-verification pl : ok
-3 reponse(s), liste complete (tabulation complete : 18 appels, 33 reponses, 4 passes)
-code de retour : 0
+answer 1: ancestor gina hugo   (x = gina)
+proof (depth 2): $(f7 (ancestor gina hugo) ; anc1 gina hugo)
+faith check: ok
+pl check: ok
+answer 2: ancestor frank hugo   (x = frank)
+proof (depth 3): $($(f6 (ancestor frank gina) ; anc1 frank gina) (f7 (ancestor frank hugo)) ; anc3 frank gina hugo)
+faith check: ok
+pl check: ok
+answer 3: ancestor allan hugo   (x = allan)
+proof (depth 4): $($($(f5 (ancestor allan frank) ; anc1 allan frank) (f6 (ancestor allan gina)) ; anc3 allan frank gina) (f7 (ancestor allan hugo)) ; anc3 allan gina hugo)
+faith check: ok
+pl check: ok
+3 answer(s), full list (tabling complete: 18 calls, 33 answers, 4 passes)
+exit code: 0

@@ -1,2 +1,2 @@
-pas de preuve trouvee (limite de 200 appels + reponses atteinte)
-code de retour : 1
+no proof found (limit of 200 calls + answers reached)
+exit code: 1

@@ -1,46 +1,46 @@
-reponse 1 : nat zero   (n = zero)
-preuve (profondeur 1) : z0
-verification faith : ok
-verification pl : ok
-reponse 2 : nat (s zero)   (n = s zero)
-preuve (profondeur 2) : $(z0 (nat (s zero)) ; zs zero)
-verification faith : ok
-verification pl : ok
-reponse 3 : nat (s (s zero))   (n = s (s zero))
-preuve (profondeur 3) : $($(z0 (nat (s zero)) ; zs zero) (nat (s (s zero))) ; zs (s zero))
-verification faith : ok
-verification pl : ok
-reponse 4 : nat (s (s (s zero)))   (n = s (s (s zero)))
-preuve (profondeur 4) : $($($(z0 (nat (s zero)) ; zs zero) (nat (s (s zero))) ; zs (s zero)) (nat (s (s (s zero)))) ; zs (s (s zero)))
-verification faith : ok
-verification pl : ok
-reponse 5 : nat (s (s (s (s zero))))   (n = s (s (s (s zero))))
-preuve (profondeur 5) : $($($($(z0 (nat (s zero)) ; zs zero) (nat (s (s zero))) ; zs (s zero)) (nat (s (s (s zero)))) ; zs (s (s zero))) (nat (s (s (s (s zero))))) ; zs (s (s (s zero))))
-verification faith : ok
-verification pl : ok
-reponse 6 : nat (s (s (s (s (s zero)))))   (n = s (s (s (s (s zero)))))
-preuve (profondeur 6) : $($($($($(z0 (nat (s zero)) ; zs zero) (nat (s (s zero))) ; zs (s zero)) (nat (s (s (s zero)))) ; zs (s (s zero))) (nat (s (s (s (s zero))))) ; zs (s (s (s zero)))) (nat (s (s (s (s (s zero)))))) ; zs (s (s (s (s zero)))))
-verification faith : ok
-verification pl : ok
-reponse 7 : nat (s (s (s (s (s (s zero))))))   (n = s (s (s (s (s (s zero))))))
-preuve (profondeur 7) : $($($($($($(z0 (nat (s zero)) ; zs zero) (nat (s (s zero))) ; zs (s zero)) (nat (s (s (s zero)))) ; zs (s (s zero))) (nat (s (s (s (s zero))))) ; zs (s (s (s zero)))) (nat (s (s (s (s (s zero)))))) ; zs (s (s (s (s zero))))) (nat (s (s (s (s (s (s zero))))))) ; zs (s (s (s (s (s zero))))))
-verification faith : ok
-verification pl : ok
-reponse 8 : nat (s (s (s (s (s (s (s zero)))))))   (n = s (s (s (s (s (s (s zero)))))))
-preuve (profondeur 8) : $($($($($($($(z0 (nat (s zero)) ; zs zero) (nat (s (s zero))) ; zs (s zero)) (nat (s (s (s zero)))) ; zs (s (s zero))) (nat (s (s (s (s zero))))) ; zs (s (s (s zero)))) (nat (s (s (s (s (s zero)))))) ; zs (s (s (s (s zero))))) (nat (s (s (s (s (s (s zero))))))) ; zs (s (s (s (s (s zero)))))) (nat (s (s (s (s (s (s (s zero)))))))) ; zs (s (s (s (s (s (s zero)))))))
-verification faith : ok
-verification pl : ok
-reponse 9 : nat (s (s (s (s (s (s (s (s zero))))))))   (n = s (s (s (s (s (s (s (s zero))))))))
-preuve (profondeur 9) : $($($($($($($($(z0 (nat (s zero)) ; zs zero) (nat (s (s zero))) ; zs (s zero)) (nat (s (s (s zero)))) ; zs (s (s zero))) (nat (s (s (s (s zero))))) ; zs (s (s (s zero)))) (nat (s (s (s (s (s zero)))))) ; zs (s (s (s (s zero))))) (nat (s (s (s (s (s (s zero))))))) ; zs (s (s (s (s (s zero)))))) (nat (s (s (s (s (s (s (s zero)))))))) ; zs (s (s (s (s (s (s zero))))))) (nat (s (s (s (s (s (s (s (s zero))))))))) ; zs (s (s (s (s (s (s (s zero))))))))
-verification faith : ok
-verification pl : ok
-reponse 10 : nat (s (s (s (s (s (s (s (s (s zero)))))))))   (n = s (s (s (s (s (s (s (s (s zero)))))))))
-preuve (profondeur 10) : $($($($($($($($($(z0 (nat (s zero)) ; zs zero) (nat (s (s zero))) ; zs (s zero)) (nat (s (s (s zero)))) ; zs (s (s zero))) (nat (s (s (s (s zero))))) ; zs (s (s (s zero)))) (nat (s (s (s (s (s zero)))))) ; zs (s (s (s (s zero))))) (nat (s (s (s (s (s (s zero))))))) ; zs (s (s (s (s (s zero)))))) (nat (s (s (s (s (s (s (s zero)))))))) ; zs (s (s (s (s (s (s zero))))))) (nat (s (s (s (s (s (s (s (s zero))))))))) ; zs (s (s (s (s (s (s (s zero)))))))) (nat (s (s (s (s (s (s (s (s (s zero)))))))))) ; zs (s (s (s (s (s (s (s (s zero)))))))))
-verification faith : ok
-verification pl : ok
-reponse 11 : nat (s (s (s (s (s (s (s (s (s (s zero))))))))))   (n = s (s (s (s (s (s (s (s (s (s zero))))))))))
-preuve (profondeur 11) : $($($($($($($($($($(z0 (nat (s zero)) ; zs zero) (nat (s (s zero))) ; zs (s zero)) (nat (s (s (s zero)))) ; zs (s (s zero))) (nat (s (s (s (s zero))))) ; zs (s (s (s zero)))) (nat (s (s (s (s (s zero)))))) ; zs (s (s (s (s zero))))) (nat (s (s (s (s (s (s zero))))))) ; zs (s (s (s (s (s zero)))))) (nat (s (s (s (s (s (s (s zero)))))))) ; zs (s (s (s (s (s (s zero))))))) (nat (s (s (s (s (s (s (s (s zero))))))))) ; zs (s (s (s (s (s (s (s zero)))))))) (nat (s (s (s (s (s (s (s (s (s zero)))))))))) ; zs (s (s (s (s (s (s (s (s zero))))))))) (nat (s (s (s (s (s (s (s (s (s (s zero))))))))))) ; zs (s (s (s (s (s (s (s (s (s zero))))))))))
-verification faith : ok
-verification pl : ok
-11 reponse(s), liste peut-etre incomplete (limite de 12 appels + reponses atteinte)
-code de retour : 0
+answer 1: nat zero   (n = zero)
+proof (depth 1): z0
+faith check: ok
+pl check: ok
+answer 2: nat (s zero)   (n = s zero)
+proof (depth 2): $(z0 (nat (s zero)) ; zs zero)
+faith check: ok
+pl check: ok
+answer 3: nat (s (s zero))   (n = s (s zero))
+proof (depth 3): $($(z0 (nat (s zero)) ; zs zero) (nat (s (s zero))) ; zs (s zero))
+faith check: ok
+pl check: ok
+answer 4: nat (s (s (s zero)))   (n = s (s (s zero)))
+proof (depth 4): $($($(z0 (nat (s zero)) ; zs zero) (nat (s (s zero))) ; zs (s zero)) (nat (s (s (s zero)))) ; zs (s (s zero)))
+faith check: ok
+pl check: ok
+answer 5: nat (s (s (s (s zero))))   (n = s (s (s (s zero))))
+proof (depth 5): $($($($(z0 (nat (s zero)) ; zs zero) (nat (s (s zero))) ; zs (s zero)) (nat (s (s (s zero)))) ; zs (s (s zero))) (nat (s (s (s (s zero))))) ; zs (s (s (s zero))))
+faith check: ok
+pl check: ok
+answer 6: nat (s (s (s (s (s zero)))))   (n = s (s (s (s (s zero)))))
+proof (depth 6): $($($($($(z0 (nat (s zero)) ; zs zero) (nat (s (s zero))) ; zs (s zero)) (nat (s (s (s zero)))) ; zs (s (s zero))) (nat (s (s (s (s zero))))) ; zs (s (s (s zero)))) (nat (s (s (s (s (s zero)))))) ; zs (s (s (s (s zero)))))
+faith check: ok
+pl check: ok
+answer 7: nat (s (s (s (s (s (s zero))))))   (n = s (s (s (s (s (s zero))))))
+proof (depth 7): $($($($($($(z0 (nat (s zero)) ; zs zero) (nat (s (s zero))) ; zs (s zero)) (nat (s (s (s zero)))) ; zs (s (s zero))) (nat (s (s (s (s zero))))) ; zs (s (s (s zero)))) (nat (s (s (s (s (s zero)))))) ; zs (s (s (s (s zero))))) (nat (s (s (s (s (s (s zero))))))) ; zs (s (s (s (s (s zero))))))
+faith check: ok
+pl check: ok
+answer 8: nat (s (s (s (s (s (s (s zero)))))))   (n = s (s (s (s (s (s (s zero)))))))
+proof (depth 8): $($($($($($($(z0 (nat (s zero)) ; zs zero) (nat (s (s zero))) ; zs (s zero)) (nat (s (s (s zero)))) ; zs (s (s zero))) (nat (s (s (s (s zero))))) ; zs (s (s (s zero)))) (nat (s (s (s (s (s zero)))))) ; zs (s (s (s (s zero))))) (nat (s (s (s (s (s (s zero))))))) ; zs (s (s (s (s (s zero)))))) (nat (s (s (s (s (s (s (s zero)))))))) ; zs (s (s (s (s (s (s zero)))))))
+faith check: ok
+pl check: ok
+answer 9: nat (s (s (s (s (s (s (s (s zero))))))))   (n = s (s (s (s (s (s (s (s zero))))))))
+proof (depth 9): $($($($($($($($(z0 (nat (s zero)) ; zs zero) (nat (s (s zero))) ; zs (s zero)) (nat (s (s (s zero)))) ; zs (s (s zero))) (nat (s (s (s (s zero))))) ; zs (s (s (s zero)))) (nat (s (s (s (s (s zero)))))) ; zs (s (s (s (s zero))))) (nat (s (s (s (s (s (s zero))))))) ; zs (s (s (s (s (s zero)))))) (nat (s (s (s (s (s (s (s zero)))))))) ; zs (s (s (s (s (s (s zero))))))) (nat (s (s (s (s (s (s (s (s zero))))))))) ; zs (s (s (s (s (s (s (s zero))))))))
+faith check: ok
+pl check: ok
+answer 10: nat (s (s (s (s (s (s (s (s (s zero)))))))))   (n = s (s (s (s (s (s (s (s (s zero)))))))))
+proof (depth 10): $($($($($($($($($(z0 (nat (s zero)) ; zs zero) (nat (s (s zero))) ; zs (s zero)) (nat (s (s (s zero)))) ; zs (s (s zero))) (nat (s (s (s (s zero))))) ; zs (s (s (s zero)))) (nat (s (s (s (s (s zero)))))) ; zs (s (s (s (s zero))))) (nat (s (s (s (s (s (s zero))))))) ; zs (s (s (s (s (s zero)))))) (nat (s (s (s (s (s (s (s zero)))))))) ; zs (s (s (s (s (s (s zero))))))) (nat (s (s (s (s (s (s (s (s zero))))))))) ; zs (s (s (s (s (s (s (s zero)))))))) (nat (s (s (s (s (s (s (s (s (s zero)))))))))) ; zs (s (s (s (s (s (s (s (s zero)))))))))
+faith check: ok
+pl check: ok
+answer 11: nat (s (s (s (s (s (s (s (s (s (s zero))))))))))   (n = s (s (s (s (s (s (s (s (s (s zero))))))))))
+proof (depth 11): $($($($($($($($($($(z0 (nat (s zero)) ; zs zero) (nat (s (s zero))) ; zs (s zero)) (nat (s (s (s zero)))) ; zs (s (s zero))) (nat (s (s (s (s zero))))) ; zs (s (s (s zero)))) (nat (s (s (s (s (s zero)))))) ; zs (s (s (s (s zero))))) (nat (s (s (s (s (s (s zero))))))) ; zs (s (s (s (s (s zero)))))) (nat (s (s (s (s (s (s (s zero)))))))) ; zs (s (s (s (s (s (s zero))))))) (nat (s (s (s (s (s (s (s (s zero))))))))) ; zs (s (s (s (s (s (s (s zero)))))))) (nat (s (s (s (s (s (s (s (s (s zero)))))))))) ; zs (s (s (s (s (s (s (s (s zero))))))))) (nat (s (s (s (s (s (s (s (s (s (s zero))))))))))) ; zs (s (s (s (s (s (s (s (s (s zero))))))))))
+faith check: ok
+pl check: ok
+11 answer(s), list possibly incomplete (limit of 12 calls + answers reached)
+exit code: 0

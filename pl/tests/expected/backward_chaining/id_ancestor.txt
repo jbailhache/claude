@@ -1,4 +1,4 @@
-preuve (profondeur 5) : $(f1 ($(f2 ($(f3 ($(f4 (ancestor dave eve) ; anc1 dave eve) (ancestor charles eve)) ; anc2 charles dave eve) (ancestor brenda eve)) ; anc2 brenda charles eve) (ancestor allan eve)) ; anc2 allan brenda eve)
-verification faith : ok
-verification pl : ok
-code de retour : 0
+proof (depth 5): $(f1 ($(f2 ($(f3 ($(f4 (ancestor dave eve) ; anc1 dave eve) (ancestor charles eve)) ; anc2 charles dave eve) (ancestor brenda eve)) ; anc2 brenda charles eve) (ancestor allan eve)) ; anc2 allan brenda eve)
+faith check: ok
+pl check: ok
+exit code: 0

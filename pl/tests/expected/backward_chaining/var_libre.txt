@@ -1,7 +1,7 @@
-reponse 1 : egal _1 _1   (a = _1, b = _1)
-(_1 : valeur quelconque ; preuve donnee pour [*])
-preuve (profondeur 1) : $(e [*])
-verification faith : ok
-verification pl : ok
-1 reponse(s), liste complete (tabulation complete : 1 appels, 1 reponses, 2 passes)
-code de retour : 0
+answer 1: egal _1 _1   (a = _1, b = _1)
+(_1: any value; proof given for [*])
+proof (depth 1): $(e [*])
+faith check: ok
+pl check: ok
+1 answer(s), full list (tabling complete: 1 calls, 1 answers, 2 passes)
+exit code: 0

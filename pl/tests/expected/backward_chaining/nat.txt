@@ -1,4 +1,4 @@
-preuve (profondeur 3, 1 passes) : $($(z0 (nat (s zero)) ; zs zero) (nat (s (s zero))) ; zs (s zero))
-verification faith : ok
-verification pl : ok
-code de retour : 0
+proof (depth 3, 1 passes): $($(z0 (nat (s zero)) ; zs zero) (nat (s (s zero))) ; zs (s zero))
+faith check: ok
+pl check: ok
+exit code: 0

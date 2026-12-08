@@ -40,7 +40,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `backward_chaining.py` : prototype de recherche automatique par chaînage arrière avec tabulation (clauses de Horn
   `^x… (P1 (… C)) = [*]`, but `l = [*]`) ; `python3 backward_chaining.py FICHIER.prf "l" [--pl ../src/pl-v15]` ;
   preuve `$(Q1 (… G) ; A t…)` revérifiée par `faith` et `pl-v15` ; exemple `famille.prf`. Sans symbole
-  de fonction (Datalog), termine toujours et « pas de preuve (tabulation complete …) » est un non définitif,
+  de fonction (Datalog), termine toujours et « no proof (tabling complete …) » est un non définitif,
   même avec récursion ; sinon arrêt à `--max N` appels + réponses (défaut 100000). `--id` : ancienne
   méthode (approfondissement itératif, `--prof N`). Premier ordre seulement. Variables dans le but : `?x`
   (`"ancestor allan ?x"`) → toutes les réponses, chacune avec sa preuve vérifiée. Testé par `tests/run_tests.sh`

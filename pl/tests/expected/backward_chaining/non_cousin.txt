@@ -1,2 +1,2 @@
-pas de preuve (tabulation complete : 16 appels, 15 reponses, 2 passes)
-code de retour : 1
+no proof (tabling complete: 16 calls, 15 answers, 2 passes)
+exit code: 1

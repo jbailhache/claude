@@ -1,2 +1,2 @@
-0 reponse(s), liste complete (tabulation complete : 50 appels, 37 reponses, 2 passes)
-code de retour : 1
+0 answer(s), full list (tabling complete: 50 calls, 37 answers, 2 passes)
+exit code: 1

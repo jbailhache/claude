@@ -1,30 +1,30 @@
-reponse 1 : cousin charles charles   (a = charles, b = charles)
-preuve (profondeur 2) : $(f1 (f1 (f2 (f2 (cousin charles charles)))) ; cous charles charles brenda brenda allan)
-verification faith : ok
-verification pl : ok
-reponse 2 : cousin charles gina   (a = charles, b = gina)
-preuve (profondeur 2) : $(f1 (f5 (f2 (f6 (cousin charles gina)))) ; cous charles gina brenda frank allan)
-verification faith : ok
-verification pl : ok
-reponse 3 : cousin dave dave   (a = dave, b = dave)
-preuve (profondeur 2) : $(f2 (f2 (f3 (f3 (cousin dave dave)))) ; cous dave dave charles charles brenda)
-verification faith : ok
-verification pl : ok
-reponse 4 : cousin eve eve   (a = eve, b = eve)
-preuve (profondeur 2) : $(f3 (f3 (f4 (f4 (cousin eve eve)))) ; cous eve eve dave dave charles)
-verification faith : ok
-verification pl : ok
-reponse 5 : cousin gina charles   (a = gina, b = charles)
-preuve (profondeur 2) : $(f5 (f1 (f6 (f2 (cousin gina charles)))) ; cous gina charles frank brenda allan)
-verification faith : ok
-verification pl : ok
-reponse 6 : cousin gina gina   (a = gina, b = gina)
-preuve (profondeur 2) : $(f5 (f5 (f6 (f6 (cousin gina gina)))) ; cous gina gina frank frank allan)
-verification faith : ok
-verification pl : ok
-reponse 7 : cousin hugo hugo   (a = hugo, b = hugo)
-preuve (profondeur 2) : $(f6 (f6 (f7 (f7 (cousin hugo hugo)))) ; cous hugo hugo gina gina frank)
-verification faith : ok
-verification pl : ok
-7 reponse(s), liste complete (tabulation complete : 10 appels, 21 reponses, 2 passes)
-code de retour : 0
+answer 1: cousin charles charles   (a = charles, b = charles)
+proof (depth 2): $(f1 (f1 (f2 (f2 (cousin charles charles)))) ; cous charles charles brenda brenda allan)
+faith check: ok
+pl check: ok
+answer 2: cousin charles gina   (a = charles, b = gina)
+proof (depth 2): $(f1 (f5 (f2 (f6 (cousin charles gina)))) ; cous charles gina brenda frank allan)
+faith check: ok
+pl check: ok
+answer 3: cousin dave dave   (a = dave, b = dave)
+proof (depth 2): $(f2 (f2 (f3 (f3 (cousin dave dave)))) ; cous dave dave charles charles brenda)
+faith check: ok
+pl check: ok
+answer 4: cousin eve eve   (a = eve, b = eve)
+proof (depth 2): $(f3 (f3 (f4 (f4 (cousin eve eve)))) ; cous eve eve dave dave charles)
+faith check: ok
+pl check: ok
+answer 5: cousin gina charles   (a = gina, b = charles)
+proof (depth 2): $(f5 (f1 (f6 (f2 (cousin gina charles)))) ; cous gina charles frank brenda allan)
+faith check: ok
+pl check: ok
+answer 6: cousin gina gina   (a = gina, b = gina)
+proof (depth 2): $(f5 (f5 (f6 (f6 (cousin gina gina)))) ; cous gina gina frank frank allan)
+faith check: ok
+pl check: ok
+answer 7: cousin hugo hugo   (a = hugo, b = hugo)
+proof (depth 2): $(f6 (f6 (f7 (f7 (cousin hugo hugo)))) ; cous hugo hugo gina gina frank)
+faith check: ok
+pl check: ok
+7 answer(s), full list (tabling complete: 10 calls, 21 answers, 2 passes)
+exit code: 0

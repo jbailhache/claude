@@ -1,2 +1,2 @@
-pas de preuve trouvee jusqu'a la profondeur 20
-code de retour : 1
+no proof found up to depth 20
+exit code: 1

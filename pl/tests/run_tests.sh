@@ -58,8 +58,8 @@ bc () { # nom script but [options...]
   nom=$1; f=$2; but=$3; shift 3
   exp="$ROOT/tests/expected/backward_chaining/$nom.txt"
   python3 backward_chaining.py "$f" "$but" --pl "$BIN" "$@" > "$TMP/bc" 2>&1
-  echo "code de retour : $?" >> "$TMP/bc"
-  sed "s/^verification $VER :/verification pl :/" "$TMP/bc" > "$TMP/out"   # même attendu pour toutes les versions
+  echo "exit code: $?" >> "$TMP/bc"
+  sed "s/^$VER check:/pl check:/" "$TMP/bc" > "$TMP/out"   # même attendu pour toutes les versions
   if cmp -s "$TMP/out" "$exp"; then echo "ok   backward_chaining $nom"; else echo "FAIL backward_chaining $nom"; fail=1; fi
 }
 T=$ROOT/tests/scripts

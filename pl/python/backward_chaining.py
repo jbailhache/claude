@@ -155,7 +155,7 @@ class Recherche:
             self.limite_atteinte = True
             return
         if self.trace:
-            print('  ' * len(ancetres) + 'but : ' + show(sans_variables(b, None)))
+            print('  ' * len(ancetres) + 'goal: ' + show(sans_variables(b, None)))
         for nom, n, corps in self.clauses:
             base = self.compteur; self.compteur += n
             c = renomme(corps, base)
@@ -223,7 +223,7 @@ class Tabulation:
                 return []
             self.table[k] = []; self.vues[k] = set(); self.change = True
             if self.trace:
-                print('appel : ' + show(sans_variables(but, None)))
+                print('call: ' + show(sans_variables(but, None)))
         if k not in self.evalues:
             self.evalues.add(k)
             self.evalue(but, k)
@@ -249,7 +249,7 @@ class Tabulation:
                     self.table[k].append((rep, arbre, len(noms)))
                     self.nb_reponses += 1; self.change = True
                     if self.trace:
-                        print('reponse : ' + show(sans_variables(rep, None)))
+                        print('answer: ' + show(sans_variables(rep, None)))
                     if len(self.table) + self.nb_reponses >= self.max_reponses:
                         self.limite_atteinte = True
                 if self.limite_atteinte:
@@ -283,11 +283,11 @@ class Tabulation:
             try:
                 reps = self.reponses(l)
             except RecursionError:
-                return self.table.get(canonique(l, {}), []), False, 'appels imbriques trop profondement'
+                return self.table.get(canonique(l, {}), []), False, 'calls nested too deeply'
             if self.limite_atteinte:
-                return reps, False, 'limite de %d appels + reponses atteinte' % self.max_reponses
+                return reps, False, 'limit of %d calls + answers reached' % self.max_reponses
             if not self.change:
-                return reps, True, ('tabulation complete : %d appels, %d reponses, %d passes'
+                return reps, True, ('tabling complete: %d calls, %d answers, %d passes'
                                     % (len(self.table), self.nb_reponses, passes))
 
     def cherche(self, l):
@@ -301,13 +301,13 @@ class Tabulation:
             try:
                 reps = self.reponses(l)
             except RecursionError:
-                return None, 'pas de preuve trouvee (appels imbriques trop profondement)'
+                return None, 'no proof found (calls nested too deeply)'
             if reps:
                 return reps[0][1], passes
             if self.limite_atteinte:
-                return None, 'pas de preuve trouvee (limite de %d appels + reponses atteinte)' % self.max_reponses
+                return None, 'no proof found (limit of %d calls + answers reached)' % self.max_reponses
             if not self.change:
-                return None, ('pas de preuve (tabulation complete : %d appels, %d reponses, %d passes)'
+                return None, ('no proof (tabling complete: %d calls, %d answers, %d passes)'
                               % (len(self.table), self.nb_reponses, passes))
 
 def profondeur(arbre):
@@ -349,8 +349,8 @@ def cherche(clauses, l, prof_max=20, trace=False):
         for s, arbre in r.prouve(l, {}, prof, []):
             return texte_preuve(arbre, s), prof
         if not r.limite_atteinte:
-            return None, 'pas de preuve (espace de recherche epuise a la profondeur %d)' % prof
-    return None, 'pas de preuve trouvee jusqu\'a la profondeur %d' % prof_max
+            return None, 'no proof (search space exhausted at depth %d)' % prof
+    return None, 'no proof found up to depth %d' % prof_max
 
 # ---------------------------------------------------------------- buts avec variables
 def lire_but(l_txt):
@@ -380,12 +380,12 @@ def nomme_libres(t):
 def verifie(preuve, l, r, l_txt, r_txt, fichier, pl):
     """Verifie la preuve par faith et, si pl est donne, par pl ; affiche le resultat."""
     if '=' in preuve:
-        print('ERREUR : la preuve introduit un "="'); return False
+        print('ERROR: the proof introduces an "="'); return False
     ok = verifie_faith(preuve, l, r)
-    print('verification faith : ' + ('ok' if ok else 'ECHEC'))
+    print('faith check: ' + ('ok' if ok else 'FAILED'))
     if pl:
         ok_pl, c = verifie_pl(pl, fichier, preuve, l_txt, r_txt)
-        print('verification %s : %s' % (os.path.basename(pl), 'ok' if ok_pl else 'ECHEC %s' % (c,)))
+        print('%s check: %s' % (os.path.basename(pl), 'ok' if ok_pl else 'FAILED %s' % (c,)))
         ok = ok and ok_pl
     return ok
 
@@ -403,15 +403,15 @@ def toutes_reponses(clauses, l, noms, r, r_txt, fichier, opts):
         inst = sans_variables(rep, IDENT)   # dans la preuve, une variable restee libre est remplacee par [*]
         inst_txt = show(inst)
         preuve = texte_preuve(arbre, {})
-        print('reponse %d : %s   (%s)' % (i, general, valeurs))
+        print('answer %d: %s   (%s)' % (i, general, valeurs))
         if libres:
-            print('(%s : valeur quelconque ; preuve donnee pour [*])' % ', '.join('_%d' % (k + 1) for k in range(len(libres))))
-        print('preuve (profondeur %d) : %s' % (profondeur(arbre), preuve))
+            print('(%s: any value; proof given for [*])' % ', '.join('_%d' % (k + 1) for k in range(len(libres))))
+        print('proof (depth %d): %s' % (profondeur(arbre), preuve))
         ok = verifie(preuve, inst, r, inst_txt, r_txt, fichier, opts['pl']) and ok
     if complet:
-        print('%d reponse(s), liste complete (%s)' % (len(reps), info))
+        print('%d answer(s), full list (%s)' % (len(reps), info))
     else:
-        print('%d reponse(s), liste peut-etre incomplete (%s)' % (len(reps), info))
+        print('%d answer(s), list possibly incomplete (%s)' % (len(reps), info))
     if not reps:
         return 1
     return 0 if ok else 3
@@ -446,7 +446,7 @@ def main(argv):
         elif argv[i] == '--trace': opts['trace'] = True; i += 1
         else: args.append(argv[i]); i += 1
     if len(args) < 2:
-        print('usage : python3 backward_chaining.py FICHIER.prf "l" ["r"] [--pl CHEMIN_DE_PL] [--trace] [--max N] [--id [--prof N]]'); return 2
+        print('usage: python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--id [--prof N]]'); return 2
     fichier, l_txt = args[0], args[1]
     r_txt = args[2] if len(args) > 2 else '[*]'
     with open(fichier) as f:
@@ -455,29 +455,29 @@ def main(argv):
     for nom, t in axiomes:
         c = en_clause(nom, t)
         if c is None:
-            print('axiome ignore (pas de la forme ... = [*]) : ' + nom)
+            print('axiom ignored (not of the form ... = [*]): ' + nom)
         else:
             clauses.append(c)
     l, noms = lire_but(l_txt)
     r = nf(parse(r_txt))
     if r != IDENT:
-        print('but non traite : le membre droit doit etre [*]'); return 2
+        print('goal not handled: the right-hand side must be [*]'); return 2
     if noms:
         if opts['id']:
-            print('les variables du but (?x) demandent la tabulation (sans --id)'); return 2
+            print('goal variables (?x) require tabling (without --id)'); return 2
         return toutes_reponses(clauses, l, noms, r, r_txt, fichier, opts)
     if opts['id']:
         # ancienne methode : approfondissement iteratif sans tabulation
         preuve, info = cherche(clauses, l, opts['prof'], opts['trace'])
         if preuve is None:
             print(info); return 1
-        print('preuve (profondeur %d) : %s' % (info, preuve))
+        print('proof (depth %d): %s' % (info, preuve))
     else:
         arbre, info = Tabulation(clauses, opts['max'], opts['trace']).cherche(l)
         if arbre is None:
             print(info); return 1
         preuve = texte_preuve(arbre, {})
-        print('preuve (profondeur %d, %d passes) : %s' % (profondeur(arbre), info, preuve))
+        print('proof (depth %d, %d passes): %s' % (profondeur(arbre), info, preuve))
     return 0 if verifie(preuve, l, r, l_txt, r_txt, fichier, opts['pl']) else 3
 
 if __name__ == '__main__':
