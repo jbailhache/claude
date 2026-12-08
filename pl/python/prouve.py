@@ -114,6 +114,14 @@ def resout(t, s):
         return t
     return (t[0],) + tuple(resout(u, s) for u in t[1:])
 
+def sans_variables(t, libre):
+    """Remplace les variables logiques : par le symbole ?n si libre is None, sinon par le terme libre."""
+    if t[0] == '?':
+        return ('s', '?%d' % t[1]) if libre is None else libre
+    if t[0] in ('v', 's'):
+        return t
+    return (t[0],) + tuple(sans_variables(u, libre) for u in t[1:])
+
 # ---------------------------------------------------------------- chainage arriere
 class Recherche:
     def __init__(self, clauses, trace=False):
@@ -136,7 +144,7 @@ class Recherche:
             self.limite_atteinte = True
             return
         if self.trace:
-            print('  ' * len(ancetres) + 'but : ' + show(b))
+            print('  ' * len(ancetres) + 'but : ' + show(sans_variables(b, None)))
         for nom, n, corps in self.clauses:
             base = self.compteur; self.compteur += n
             c = renomme(corps, base)
@@ -160,11 +168,11 @@ def texte_preuve(arbre, s):
     nom, args, preuves, but = arbre
     args = [resout(a, s) for a in args]
     # une variable restee libre peut recevoir n'importe quel terme : on prend [*]
-    args = [IDENT if a[0] == '?' else a for a in args]
+    args = [sans_variables(a, IDENT) for a in args]
     inst = nom + ''.join(' ' + parenthese(show(a)) for a in args)
     if not preuves:
         return inst if not args else '$(' + inst + ')'
-    g = show(resout(but, s))
+    g = show(sans_variables(resout(but, s), IDENT))
     for p in reversed(preuves):
         g = parenthese(texte_preuve(p, s)) + ' ' + parenthese(g)
     return '$(' + g + ' ; ' + inst + ')'
@@ -222,7 +230,7 @@ def main(argv):
         elif argv[i] == '--trace': opts['trace'] = True; i += 1
         else: args.append(argv[i]); i += 1
     if len(args) < 2:
-        print(__doc__ if __doc__ else 'usage : prouve.py FICHIER.prf "l" ["r"]'); return 2
+        print('usage : python3 prouve.py FICHIER.prf "l" ["r"] [--prof N] [--pl CHEMIN_DE_PL] [--trace]'); return 2
     fichier, l_txt = args[0], args[1]
     r_txt = args[2] if len(args) > 2 else '[*]'
     with open(fichier) as f:
