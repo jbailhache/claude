@@ -1,0 +1,21 @@
+# famille.prf sans anc2 : ancestor n'est defini que par la regle recursive a gauche anc3
+# Exemple pour backward_chaining.py : genealogie avec regles recursives.
+# Faits : parent x y = [*] (x est parent de y).
+& f1 (parent allan brenda = [*]).
+& f2 (parent brenda charles = [*]).
+& f3 (parent charles dave = [*]).
+& f4 (parent dave eve = [*]).
+& f5 (parent allan frank = [*]).
+& f6 (parent frank gina = [*]).
+& f7 (parent gina hugo = [*]).
+
+# grandparent x z si parent x y et parent y z.
+& gp ^x ^y ^z (parent x y (parent y z (grandparent x z)) = [*]).
+
+# ancestor x y si parent x y ; ancestor x z si parent x y et ancestor y z.
+& anc1 ^x ^y (parent x y (ancestor x y) = [*]).
+# Variante recursive a gauche (piege classique de Prolog) : ancestor x z si ancestor x y et parent y z.
+& anc3 ^x ^y ^z (ancestor x y (parent y z (ancestor x z)) = [*]).
+
+# cousin x y si leurs parents sont freres et soeurs (meme parent).
+& cous ^x ^y ^px ^py ^g (parent g px (parent g py (parent px x (parent py y (cousin x y)))) = [*]).

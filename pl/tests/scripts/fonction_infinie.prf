@@ -1,0 +1,3 @@
+# Symbole de fonction : le but p zero appelle p (s zero), p (s (s zero)), ... sans fin.
+# La tabulation ne termine pas seule : elle doit s'arreter sur la limite --max.
+& r ^x (p (s x) (p x) = [*]).

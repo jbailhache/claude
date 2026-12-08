@@ -1,4 +1,4 @@
-# Exemple pour prouve.py : genealogie avec regles recursives.
+# Exemple pour backward_chaining.py : genealogie avec regles recursives.
 # Faits : parent x y = [*] (x est parent de y).
 & f1 (parent allan brenda = [*]).
 & f2 (parent brenda charles = [*]).

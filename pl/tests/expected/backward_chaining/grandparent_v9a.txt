@@ -1,0 +1,4 @@
+preuve (profondeur 2, 1 passes) : $(gpAxiom1 (gpAxiom2 (grandparent allan charles)) ; gpRule1 allan brenda charles)
+verification faith : ok
+verification pl : ok
+code de retour : 0

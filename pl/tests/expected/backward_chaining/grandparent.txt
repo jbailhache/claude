@@ -1,0 +1,4 @@
+preuve (profondeur 2, 1 passes) : $(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles)
+verification faith : ok
+verification pl : ok
+code de retour : 0

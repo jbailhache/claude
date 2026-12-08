@@ -52,5 +52,30 @@ timeout 10 "$BIN" -Qf contrad_sans_barres.prf >/dev/null 2>&1
 # Réimplémentation Python
 cd "$ROOT/python"
 python3 lemma_check.py 2>&1 | tail -1
+# Recherche de preuve par chaînage arrière (python/backward_chaining.py), preuves reverifiees par
+# faith et par la version testée. Sortie et code de retour comparés à tests/expected/backward_chaining/.
+bc () { # nom script but [options...]
+  nom=$1; f=$2; but=$3; shift 3
+  exp="$ROOT/tests/expected/backward_chaining/$nom.txt"
+  python3 backward_chaining.py "$f" "$but" --pl "$BIN" "$@" > "$TMP/bc" 2>&1
+  echo "code de retour : $?" >> "$TMP/bc"
+  sed "s/^verification $VER :/verification pl :/" "$TMP/bc" > "$TMP/out"   # même attendu pour toutes les versions
+  if cmp -s "$TMP/out" "$exp"; then echo "ok   backward_chaining $nom"; else echo "FAIL backward_chaining $nom"; fail=1; fi
+}
+T=$ROOT/tests/scripts
+bc grandparent      famille.prf "grandparent allan charles"
+bc ancestor_droite  famille.prf "ancestor allan eve"
+bc cousin           famille.prf "cousin charles gina"
+bc non_grandparent  famille.prf "grandparent brenda eve"
+bc non_cousin       famille.prf "cousin dave hugo"
+bc non_ancestor     famille.prf "ancestor eve allan"
+bc ancestor_gauche  "$T/famille_gauche.prf" "ancestor allan eve"
+bc non_ancestor_gauche "$T/famille_gauche.prf" "ancestor eve allan"
+bc grandparent_v9a  ../scripts/grandparent-v9a.prf "grandparent allan charles"
+bc nat              "$T/nat.prf" "nat (s (s zero))"
+bc non_nat          "$T/nat.prf" "nat foo"
+bc limite           "$T/fonction_infinie.prf" "p zero" --max 200
+bc id_ancestor      famille.prf "ancestor allan eve" --id
+bc id_non_ancestor  famille.prf "ancestor eve allan" --id
 rm -rf "$TMP"
 exit $fail

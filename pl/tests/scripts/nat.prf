@@ -1,0 +1,3 @@
+# Entiers de Peano : recursion avec symbole de fonction, but clos.
+& z0 (nat zero = [*]).
+& zs ^x (nat x (nat (s x)) = [*]).
