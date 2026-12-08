@@ -1,0 +1,8 @@
+proof (3 rewriting steps, 5 terms explored): $((((b ; neutre_g b) ; mul (inv_g a) b) ; assoc (inv a) a b))
+  b
+  = mul e b   [neutre_g <-]
+  = mul (mul (inv a) a) b   [inv_g <-]
+  = mul (inv a) (mul a b)   [assoc ->]
+faith check: ok
+pl check: ok
+exit code: 0

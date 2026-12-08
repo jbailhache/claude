@@ -779,7 +779,7 @@ def verifie_pl(pl, fichier, preuve, l_txt, r_txt, lemmes_txt=''):
     return len(concls) >= 2 and concls[-1] == concls[-2], concls[-1] if concls else None
 
 # ---------------------------------------------------------------- ecriture du resultat (--write)
-def ecrit_script(fichier, sortie, but_txt, ecrits, pl, lemmes_txt=''):
+def ecrit_script(fichier, sortie, but_txt, ecrits, pl, lemmes_txt='', programme='backward_chaining.py'):
     """Ecrit dans sortie le script d'origine suivi, pour chaque preuve, du but et de la preuve.
     ecrits : liste de (commentaire, l, r, preuve). Avec pl, le script ecrit est execute et chaque
     preuve doit avoir la meme conclusion que le but qui la precede."""
@@ -787,7 +787,7 @@ def ecrit_script(fichier, sortie, but_txt, ecrits, pl, lemmes_txt=''):
         script = f.read()
     if not script.endswith('\n'):
         script += '\n'
-    script += '\n# ---- Proofs found by backward_chaining.py, goal: %s ----\n' % but_txt
+    script += '\n# ---- Proofs found by %s, goal: %s ----\n' % (programme, but_txt)
     if lemmes_txt:
         script += '# shared sub-proofs\n' + lemmes_txt
     for commentaire, l_txt, r_txt, preuve in ecrits:

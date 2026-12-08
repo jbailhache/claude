@@ -1,0 +1,2 @@
+no proof found (search space exhausted: 2 terms of at most 9 nodes reachable from l and r)
+exit code: 1

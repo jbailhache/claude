@@ -1,0 +1,8 @@
+# Recherche equationnelle (equational_search.py) : combinateurs K et S, addition de Peano,
+# et une egalite dont le membre droit est [*].
+& ks ^x ^y (k x y = x).
+& ss ^x ^y ^z (s x y z = x z (y z)).
+& add0 ^y (add zero y = y).
+& adds ^x ^y (add (suc x) y = suc (add x y)).
+& eq1 (f a = g b).
+& eq2 (g b = [*]).

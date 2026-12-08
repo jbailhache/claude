@@ -50,6 +50,14 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   axiome ne conclut (200 lignes au plus). `--term-depth N` : symboles de fonction ; appels plus profonds que N
   généralisés, réponses plus profondes écartées (termine toujours ; « non » définitif si rien n'est écarté).
   Testé par `tests/run_tests.sh` (48 cas, attendus dans `tests/expected/backward_chaining/`, scripts `famille.prf` et `tests/scripts/`).
+  `equational_search.py` : buts `l = r` quelconques par réécriture (point 9) ; `python3 equational_search.py
+  FICHIER.prf "l" "r" [--pl ../src/pl-v15] [--max N] [--max-size N] [--trace] [--write SORTIE.prf]`. Axiomes
+  `^x… (L = R)` utilisés dans les deux sens (source non réduite à une variable, variables de la cible dans la
+  source), réécriture d'un sous-terme (aussi sous lambda), termes en forme normale β (identifiés à βη près),
+  recherche en largeur bidirectionnelle ; preuve `$(l ; C1[A t…] ; … )` revérifiée par `faith` et `pl`. Si
+  `r` est `[*]`, chaînage arrière d'abord. « no proof found » n'est jamais définitif. Exemples
+  `tests/scripts/groupe.prf`, `combinateurs.prf` ; 13 cas dans `tests/expected/equational_search/` (`lambda` :
+  pas avec `pl-v12`, qui ne calcule pas la conclusion d'une instance d'axiome sous deux lambdas).
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
   (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` / `pl-v15` (ajoute un test de `-p`). Sorties
   attendues dans `tests/expected/`, remplacées par `tests/expected/<version>/` quand il existe (`pl-v15`

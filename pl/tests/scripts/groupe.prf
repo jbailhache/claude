@@ -1,0 +1,6 @@
+# Recherche equationnelle (equational_search.py) : axiomes de groupe.
+& assoc ^x ^y ^z (mul (mul x y) z = mul x (mul y z)).
+& neutre_g ^x (mul e x = x).
+& neutre_d ^x (mul x e = x).
+& inv_g ^x (mul (inv x) x = e).
+& inv_d ^x (mul x (inv x) = e).

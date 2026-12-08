@@ -1,0 +1,5 @@
+proof (0 rewriting steps, 1 terms explored): $(a)
+  a
+faith check: ok
+pl check: ok
+exit code: 0

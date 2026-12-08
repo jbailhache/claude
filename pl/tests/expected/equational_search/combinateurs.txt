@@ -1,0 +1,7 @@
+proof (2 rewriting steps, 4 terms explored): $(((s k k a ; ss k k a) ; ks a (k a)))
+  s k k a
+  = k a (k a)   [ss ->]
+  = a   [ks ->]
+faith check: ok
+pl check: ok
+exit code: 0

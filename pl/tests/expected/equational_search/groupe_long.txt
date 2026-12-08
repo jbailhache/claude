@@ -1,0 +1,10 @@
+proof (5 rewriting steps, 10 terms explored): $((((((mul (mul a b) (mul (inv b) (inv a)) ; assoc a b (mul (inv b) (inv a))) ; mul a (assoc b (inv b) (inv a))) ; mul a (mul (inv_d b) (inv a))) ; mul a (neutre_g (inv a))) ; inv_d a))
+  mul (mul a b) (mul (inv b) (inv a))
+  = mul a (mul b (mul (inv b) (inv a)))   [assoc ->]
+  = mul a (mul (mul b (inv b)) (inv a))   [assoc <-]
+  = mul a (mul e (inv a))   [inv_d ->]
+  = mul a (inv a)   [neutre_g ->]
+  = e   [inv_d ->]
+faith check: ok
+pl check: ok
+exit code: 0

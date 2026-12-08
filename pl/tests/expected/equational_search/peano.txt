@@ -1,0 +1,8 @@
+proof (3 rewriting steps, 6 terms explored): $((((add (suc (suc zero)) (suc zero) ; adds (suc zero) (suc zero)) ; suc (adds zero (suc zero))) ; suc (suc (add0 (suc zero)))))
+  add (suc (suc zero)) (suc zero)
+  = suc (add (suc zero) (suc zero))   [adds ->]
+  = suc (suc (add zero (suc zero)))   [adds ->]
+  = suc (suc (suc zero))   [add0 ->]
+faith check: ok
+pl check: ok
+exit code: 0

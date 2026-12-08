@@ -124,5 +124,34 @@ bc td_but           "$T/nat.prf" "nat (s (s (s zero)))" --term-depth 1
 bc td_peano         "$T/peano.prf" "plus ?a ?b (s (s zero))" --term-depth 2
 bc td_peano_inf     "$T/peano.prf" "plus ?a (s zero) ?c" --term-depth 3
 bc td_id            "$T/nat.prf" "nat zero" --term-depth 3 --id
+# Recherche équationnelle (python/equational_search.py) : buts l = r par réécriture
+eqs () { # nom script l r [options...] : comme bc, attendu dans tests/expected/equational_search/
+  nom=$1; f=$2; l=$3; r=$4; shift 4
+  exp="$ROOT/tests/expected/equational_search/$nom.txt"
+  python3 equational_search.py "$f" "$l" "$r" --pl "$BIN" "$@" > "$TMP/bc" 2>&1
+  echo "exit code: $?" >> "$TMP/bc"
+  sed -e "s/^$VER check/pl check/" -e "s#$TMP/##" "$TMP/bc" > "$TMP/out"
+  if cmp -s "$TMP/out" "$exp"; then echo "ok   equational_search $nom"; else echo "FAIL equational_search $nom"; fail=1; fi
+}
+eqs groupe          "$T/groupe.prf" "mul (inv a) (mul a b)" "b"
+eqs groupe_long     "$T/groupe.prf" "mul (mul a b) (mul (inv b) (inv a))" "e"
+eqs cote_droit      "$T/groupe.prf" "b" "mul (inv a) (mul a b)"
+# Réécriture sous des lambdas : pl-v12 ne calcule pas la conclusion d'une instance d'axiome placée
+# sous deux lambdas ([[assoc (inv '*) '* *]]) et bloque la chaîne ; accepté depuis pl-v13 (et par faith)
+if [ "$VER" != pl-v12 ]; then
+  eqs lambda        "$T/groupe.prf" "^y ^w (mul (inv y) (mul y w))" "^y ^w w"
+fi
+eqs trivial         "$T/groupe.prf" "[*] a" "a"
+eqs non             "$T/groupe.prf" "mul a b" "mul b a" --max-size 9
+eqs limite          "$T/groupe.prf" "mul (inv a) (mul a b)" "b" --max 3
+eqs combinateurs    "$T/combinateurs.prf" "s k k a" "a"
+eqs peano           "$T/combinateurs.prf" "add (suc (suc zero)) (suc zero)" "suc (suc (suc zero))"
+eqs etoile          "$T/combinateurs.prf" "f a" "[*]"
+eqs horn            famille.prf "grandparent allan charles" "[*]"
+eqs variables       "$T/groupe.prf" "mul a ?x" "a"
+rm -f "$TMP/ecrit.prf"
+eqs ecrit           "$T/groupe.prf" "mul (inv a) (mul a b)" "b" --write "$TMP/ecrit.prf"
+if cmp -s "$TMP/ecrit.prf" "$ROOT/tests/expected/equational_search/ecrit.prf"; then echo "ok   equational_search ecrit (script écrit)"
+else echo "FAIL equational_search ecrit (script écrit)"; fail=1; fi
 rm -rf "$TMP"
 exit $fail

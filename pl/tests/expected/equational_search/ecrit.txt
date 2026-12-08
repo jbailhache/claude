@@ -1,0 +1,10 @@
+proof (3 rewriting steps, 5 terms explored): $((((mul (inv a) (mul a b) ; assoc (inv a) a b) ; mul (inv_g a) b) ; neutre_g b))
+  mul (inv a) (mul a b)
+  = mul (mul (inv a) a) b   [assoc <-]
+  = mul e b   [inv_g ->]
+  = b   [neutre_g ->]
+faith check: ok
+pl check: ok
+script written: ecrit.prf (1 proof(s))
+pl check of ecrit.prf: ok
+exit code: 0

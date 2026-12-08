@@ -1,0 +1,8 @@
+proof (3 rewriting steps, 5 terms explored): $(((([[mul (inv '*) (mul '* *)]] ; [[assoc (inv '*) '* *]]) ; [[mul (inv_g '*) *]]) ; [[neutre_g *]]))
+  [[mul (inv '*) (mul '* *)]]
+  = [[mul (mul (inv '*) '*) *]]   [assoc <-]
+  = [[mul e *]]   [inv_g ->]
+  = [[*]]   [neutre_g ->]
+faith check: ok
+pl check: ok
+exit code: 0

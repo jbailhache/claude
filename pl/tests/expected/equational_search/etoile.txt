@@ -1,0 +1,8 @@
+backward chaining: no proof (tabling complete: 1 calls, 0 answers, 2 passes)
+proof (2 rewriting steps, 4 terms explored): $(((f a ; eq1) ; eq2))
+  f a
+  = g b   [eq1 ->]
+  = [*]   [eq2 ->]
+faith check: ok
+pl check: ok
+exit code: 0

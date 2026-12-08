@@ -1,0 +1,2 @@
+goal variables (?x) are not handled by equational_search.py
+exit code: 2
