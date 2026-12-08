@@ -37,10 +37,12 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
 - `python/` : réimplémentation (`faith.py`, noyau 72 lignes), génération de dérivations (`deriv*.py`),
   vérifications (`lemma_check.py`, `modele_fini.py`, `hilb.py`, `curry.py`), prototype de recherche
   de preuve (`recherche.py`). Python 3 sans dépendance ; lancer depuis `python/`.
-  `prouve.py` : prototype de recherche automatique par chaînage arrière (clauses de Horn
+  `prouve.py` : prototype de recherche automatique par chaînage arrière avec tabulation (clauses de Horn
   `^x… (P1 (… C)) = [*]`, but `l = [*]`) ; `python3 prouve.py FICHIER.prf "l" [--pl ../src/pl-v15]` ;
-  preuve `$(Q1 (… G) ; A t…)` revérifiée par `faith` et `pl-v15` ; exemple `famille.prf`. Limites :
-  premier ordre, « non » définitif seulement sans récursion (sinon « rien trouvé jusqu'à N »).
+  preuve `$(Q1 (… G) ; A t…)` revérifiée par `faith` et `pl-v15` ; exemple `famille.prf`. Sans symbole
+  de fonction (Datalog), termine toujours et « pas de preuve (tabulation complete …) » est un non définitif,
+  même avec récursion ; sinon arrêt à `--max N` appels + réponses (défaut 100000). `--id` : ancienne
+  méthode (approfondissement itératif, `--prof N`). Premier ordre seulement.
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
   (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` / `pl-v15` (ajoute un test de `-p`). Sorties
   attendues dans `tests/expected/`, remplacées par `tests/expected/<version>/` quand il existe (`pl-v15`

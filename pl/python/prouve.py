@@ -114,6 +114,15 @@ def resout(t, s):
         return t
     return (t[0],) + tuple(resout(u, s) for u in t[1:])
 
+def canonique(t, noms):
+    """Renomme les variables dans l'ordre d'apparition (0, 1, ...) en completant le dictionnaire noms :
+    deux termes egaux au renommage pres ont la meme forme canonique."""
+    if t[0] == '?':
+        return ('?', noms.setdefault(t[1], len(noms)))
+    if t[0] in ('v', 's'):
+        return t
+    return (t[0],) + tuple(canonique(u, noms) for u in t[1:])
+
 def sans_variables(t, libre):
     """Remplace les variables logiques : par le symbole ?n si libre is None, sinon par le terme libre."""
     if t[0] == '?':
@@ -162,6 +171,115 @@ class Recherche:
         for s1, p in self.prouve(buts[0], s, prof, ancetres):
             for s2, ps in self.prouve_tout(buts[1:], s1, prof, ancetres):
                 yield s2, [p] + ps
+
+# ---------------------------------------------------------------- tabulation
+def map_arbre(f, arbre):
+    """Applique f a tous les termes d'un arbre de preuve (nom, arguments, sous-preuves, but)."""
+    nom, args, preuves, but = arbre
+    return (nom, [f(a) for a in args], [map_arbre(f, p) for p in preuves], f(but))
+
+class Tabulation:
+    """Chainage arriere avec tabulation (calcul de point fixe par passes successives).
+    Chaque appel (sous-but, au renommage des variables pres) a une table de reponses, chacune avec
+    sa preuve. Un appel deja evalue pendant la passe en cours renvoie les reponses deja connues au
+    lieu d'etre relance : il n'y a donc pas de boucle infinie. On recommence des passes tant qu'une
+    nouvelle reponse ou un nouvel appel apparait. Sans symbole de fonction, le nombre d'appels et de
+    reponses est fini : la recherche termine toujours, et l'absence de reponse est un "non" definitif."""
+    def __init__(self, clauses, max_reponses=100000, trace=False):
+        self.clauses = clauses
+        self.max_reponses = max_reponses
+        self.trace = trace
+        self.table = {}        # appel canonique -> liste de (reponse canonique, arbre canonique, nb de variables)
+        self.vues = {}         # appel canonique -> ensemble des reponses canoniques
+        self.nb_reponses = 0
+        self.compteur = 0      # variables "vivantes" : numeros superieurs a tous ceux deja utilises
+        self.change = False
+        self.evalues = set()
+        self.limite_atteinte = False
+
+    def frais(self, n):
+        base = self.compteur; self.compteur += n; return base
+
+    def reponses(self, but):
+        """Reponses connues pour le but (en l'evaluant s'il ne l'a pas encore ete pendant cette passe)."""
+        k = canonique(but, {})
+        if self.limite_atteinte:
+            return list(self.table.get(k, []))
+        if k not in self.table:
+            if len(self.table) + self.nb_reponses >= self.max_reponses:
+                self.limite_atteinte = True
+                return []
+            self.table[k] = []; self.vues[k] = set(); self.change = True
+            if self.trace:
+                print('appel : ' + show(sans_variables(but, None)))
+        if k not in self.evalues:
+            self.evalues.add(k)
+            self.evalue(but, k)
+        return list(self.table[k])
+
+    def evalue(self, but, k):
+        for nom, n, corps in self.clauses:
+            base = self.frais(n)
+            c = renomme(corps, base)
+            for premisses, concl_c in queues(c):
+                s1 = unifie(concl_c, but, {})
+                if s1 is None:
+                    continue
+                for s2, preuves in self.premisses(premisses, s1):
+                    arbre = (nom, [('?', base + i) for i in range(n)], preuves, but)
+                    arbre = map_arbre(lambda t: resout(t, s2), arbre)
+                    noms = {}
+                    rep = canonique(arbre[3], noms)
+                    if rep in self.vues[k]:
+                        continue
+                    arbre = map_arbre(lambda t: canonique(t, noms), arbre)
+                    self.vues[k].add(rep)
+                    self.table[k].append((rep, arbre, len(noms)))
+                    self.nb_reponses += 1; self.change = True
+                    if self.trace:
+                        print('reponse : ' + show(sans_variables(rep, None)))
+                    if len(self.table) + self.nb_reponses >= self.max_reponses:
+                        self.limite_atteinte = True
+                if self.limite_atteinte:
+                    return
+
+    def premisses(self, buts, s):
+        """Generateur de (substitution, sous-preuves) pour une liste de premisses."""
+        if not buts:
+            yield s, []
+            return
+        g = resout(buts[0], s)
+        for rep, arbre, nv in self.reponses(g):
+            base = self.frais(nv)
+            rep2 = renomme(rep, base)
+            s1 = unifie(g, rep2, s)
+            if s1 is None:
+                continue
+            arbre2 = map_arbre(lambda t: renomme(t, base), arbre)
+            for s2, ps in self.premisses(buts[1:], s1):
+                yield s2, [arbre2] + ps
+
+    def cherche(self, l):
+        """Renvoie (arbre, nb de passes) ou (None, raison)."""
+        passes = 0
+        while True:
+            passes += 1
+            self.change = False
+            self.evalues = set()
+            try:
+                reps = self.reponses(l)
+            except RecursionError:
+                return None, 'pas de preuve trouvee (appels imbriques trop profondement)'
+            if reps:
+                return reps[0][1], passes
+            if self.limite_atteinte:
+                return None, 'pas de preuve trouvee (limite de %d appels + reponses atteinte)' % self.max_reponses
+            if not self.change:
+                return None, ('pas de preuve (tabulation complete : %d appels, %d reponses, %d passes)'
+                              % (len(self.table), self.nb_reponses, passes))
+
+def profondeur(arbre):
+    return 1 + max([profondeur(p) for p in arbre[2]] or [0])
 
 def texte_preuve(arbre, s):
     """Ecrit la preuve dans la syntaxe des scripts."""
@@ -223,14 +341,16 @@ def verifie_pl(pl, fichier, preuve, l_txt, r_txt):
 
 # ---------------------------------------------------------------- programme principal
 def main(argv):
-    args, opts, i = [], {'prof': 20, 'pl': None, 'trace': False}, 0
+    args, opts, i = [], {'prof': 20, 'pl': None, 'trace': False, 'id': False, 'max': 100000}, 0
     while i < len(argv):
         if argv[i] == '--prof': opts['prof'] = int(argv[i + 1]); i += 2
+        elif argv[i] == '--max': opts['max'] = int(argv[i + 1]); i += 2
+        elif argv[i] == '--id': opts['id'] = True; i += 1
         elif argv[i] == '--pl': opts['pl'] = argv[i + 1]; i += 2
         elif argv[i] == '--trace': opts['trace'] = True; i += 1
         else: args.append(argv[i]); i += 1
     if len(args) < 2:
-        print('usage : python3 prouve.py FICHIER.prf "l" ["r"] [--prof N] [--pl CHEMIN_DE_PL] [--trace]'); return 2
+        print('usage : python3 prouve.py FICHIER.prf "l" ["r"] [--pl CHEMIN_DE_PL] [--trace] [--max N] [--id [--prof N]]'); return 2
     fichier, l_txt = args[0], args[1]
     r_txt = args[2] if len(args) > 2 else '[*]'
     with open(fichier) as f:
@@ -245,10 +365,18 @@ def main(argv):
     l, r = nf(parse(l_txt)), nf(parse(r_txt))
     if r != IDENT:
         print('but non traite : le membre droit doit etre [*]'); return 2
-    preuve, info = cherche(clauses, l, opts['prof'], opts['trace'])
-    if preuve is None:
-        print(info); return 1
-    print('preuve (profondeur %d) : %s' % (info, preuve))
+    if opts['id']:
+        # ancienne methode : approfondissement iteratif sans tabulation
+        preuve, info = cherche(clauses, l, opts['prof'], opts['trace'])
+        if preuve is None:
+            print(info); return 1
+        print('preuve (profondeur %d) : %s' % (info, preuve))
+    else:
+        arbre, info = Tabulation(clauses, opts['max'], opts['trace']).cherche(l)
+        if arbre is None:
+            print(info); return 1
+        preuve = texte_preuve(arbre, {})
+        print('preuve (profondeur %d, %d passes) : %s' % (profondeur(arbre), info, preuve))
     if '=' in preuve:
         print('ERREUR : la preuve introduit un "="'); return 3
     ok = verifie_faith(preuve, l, r)
