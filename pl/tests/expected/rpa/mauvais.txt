@@ -1,0 +1,2 @@
+goal not handled: the right-hand side must be [*] or the right-hand side of an axiom ^x... (... = V), V closed (e.g. top)
+exit code: 2

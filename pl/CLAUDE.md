@@ -61,7 +61,8 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `^x… (P1 (… C)) = V`, V clos autre que `[*]` (RPA `… = top`, `top` non défini : une marque) : but `"l" "top"` ;
   une prémisse peut être démontrée avec la valeur `top`, la conclusion garde la marque comme le calcule le
   noyau (MP avec `p` par RPA conclut `top q = [*]`) ; `"top (imp p1 (imp (imp (imp p1 bot) bot) p1))"
-  --term-depth 5 --exclude p2,p3` : AK, RPA, MP en 0,06 s. Testé par `tests/run_tests.sh` (66 cas, attendus dans `tests/expected/backward_chaining/`, scripts `famille.prf` et `tests/scripts/`).
+  --term-depth 5 --exclude p2,p3` : AK, RPA, MP en 0,06 s. Exemples avec RPA : `sh tests/rpa_tests.sh [pl-v1x]`
+  (`pl-v15` par défaut ; 11 exemples et le script écrit par `--write`, attendus dans `tests/expected/rpa/`). Testé par `tests/run_tests.sh` (66 cas, attendus dans `tests/expected/backward_chaining/`, scripts `famille.prf` et `tests/scripts/`).
   `equational_search.py` : buts `l = r` quelconques par réécriture (point 9) ; `python3 equational_search.py
   FICHIER.prf "l" "r" [--pl ../src/pl-v15] [--max N] [--max-size N] [--trace] [--write SORTIE.prf]`. Axiomes
   `^x… (L = R)` utilisés dans les deux sens (source non réduite à une variable, variables de la cible dans la

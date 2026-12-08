@@ -1,0 +1,4 @@
+proof (depth 3, 1 passes): $($(prop1 (prop2 (prop (imp p1 p2))) ; propimp p1 p2) (imp (imp (imp (imp p1 p2) bot) bot) (imp p1 p2)) ; RPA (imp p1 p2))
+faith check: ok
+pl check: ok
+exit code: 0

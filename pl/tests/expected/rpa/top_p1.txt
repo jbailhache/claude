@@ -1,0 +1,2 @@
+no proof found (answers with terms deeper than 3 or with an excluded symbol (p2, p3) discarded; 131 calls, 285 answers, 3 passes)
+exit code: 1

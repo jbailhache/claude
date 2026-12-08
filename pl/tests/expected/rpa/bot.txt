@@ -1,0 +1,4 @@
+proof (depth 2, 1 passes): $(propbot (imp (imp (imp bot bot) bot) bot) ; RPA bot)
+faith check: ok
+pl check: ok
+exit code: 0
