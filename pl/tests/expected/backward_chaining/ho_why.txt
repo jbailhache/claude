@@ -1,0 +1,58 @@
+axiom ignored (not of the form ... = [*] or ... (C = [*])): RPA
+no proof found (answers with terms deeper than 3 or with an excluded symbol (bot, p3) discarded; 124 calls, 284 answers, 3 passes)
+why:
+  imp p1 p2:
+    by propimp: needs prop
+      prop:
+        by MP: needs prop prop
+          prop prop:
+            by MP: needs prop (prop prop)
+              prop (prop prop):
+                by MP: needs prop (prop (prop prop))
+                  prop (prop (prop prop)):
+                    by MP: needs prop (prop (prop (prop prop)))
+                      prop (prop (prop (prop prop))): generalized to prop (prop (prop _1))
+                      prop (prop (prop _1)):
+                        by MP: needs prop (prop (prop (prop _1)))
+                          prop (prop (prop (prop _1))): generalized to prop (prop (prop _1))
+                          prop (prop (prop _1)) (see above)
+    by MP: needs p2
+      p2:
+        by prop2: needs prop
+          prop (see above)
+        by MP: needs imp _1 p2
+          imp _1 p2:
+            by propimp: needs prop
+              prop (see above)
+            by MP: needs p2, imp p2 p1, imp p2 p2
+              p2 (see above)
+              imp p2 p1:
+                by propimp: needs prop
+                  prop (see above)
+                by MP: needs p1
+                  p1:
+                    by prop1: needs prop
+                      prop (see above)
+                    by MP: needs imp _1 p1
+                      imp _1 p1:
+                        by propimp: needs prop
+                          prop (see above)
+                        by MP: needs p1, imp p1 p1, imp p1 p2
+                          p1 (see above)
+                          imp p1 p1:
+                            by propimp: needs prop
+                              prop (see above)
+                            by MP: needs p1, imp p1 p1, imp p1 p2
+                              p1 (see above)
+                              imp p1 p1 (see above)
+                              imp p1 p2 (see above)
+                          imp p1 p2 (see above)
+              imp p2 p2:
+                by propimp: needs prop
+                  prop (see above)
+                by MP: needs p2, imp p2 p1, imp p2 p2
+                  p2 (see above)
+                  imp p2 p1 (see above)
+                  imp p2 p2 (see above)
+failed sub-goals that no axiom concludes (0): none
+exit code: 1

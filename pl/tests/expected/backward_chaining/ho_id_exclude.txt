@@ -1,0 +1,3 @@
+axiom ignored (not of the form ... = [*] or ... (C = [*])): RPA
+--exclude requires tabling (without --id)
+exit code: 2

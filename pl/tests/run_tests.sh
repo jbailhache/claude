@@ -132,6 +132,14 @@ bc gardee_premiere  $C "thm (imp p1 (imp p1 p1))"   # arrêt à la première ré
 bc gardee_id        $C "thm (imp p1 (imp p1 p1))" --id
 bc gardee_why       $C "thm (imp p2 (imp p1 p2))" --term-depth 4 --why
 bcw gardee_mp       $C "thm (imp p1 p1)" --term-depth 5 --share
+# Ordre supérieur (scripts/safe_logic.prf) : MP ^p ^q (prop p (prop q (imp p q (p q))) = I), la variable
+# p en position de fonction est une prémisse ; --exclude écarte les réponses contenant p2, p3, bot
+H=../scripts/safe_logic.prf
+bc ho_ak            $H "imp p2 (imp p1 p2)" --term-depth 4
+bcw ho_mp           $H "imp p1 p1" --term-depth 4 --exclude p2,p3,bot --share
+bc ho_var           $H "imp ?x ?x" --term-depth 3 --exclude p2,p3,bot
+bc ho_why           $H "imp p1 p2" --term-depth 3 --exclude p3,bot --why
+bc ho_id_exclude    $H "imp p1 p1" --exclude p2 --id
 # Recherche équationnelle (python/equational_search.py) : buts l = r par réécriture
 eqs () { # nom script l r [options...] : comme bc, attendu dans tests/expected/equational_search/
   nom=$1; f=$2; l=$3; r=$4; shift 4

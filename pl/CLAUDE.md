@@ -42,7 +42,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   preuve `$(Q1 (… G) ; A t…)` (clause gardée : `$(Q1 (… G) ; A t… ; Q1 (… [*]))`) revérifiée par `faith` et `pl-v15` ; exemple `famille.prf`. Sans symbole
   de fonction (Datalog), termine toujours et « no proof (tabling complete …) » est un non définitif,
   même avec récursion ; sinon arrêt à `--max N` appels + réponses (défaut 100000). `--id` : ancienne
-  méthode (approfondissement itératif, `--depth N`). Premier ordre seulement. Variables dans le but : `?x`
+  méthode (approfondissement itératif, `--depth N`). Variables dans le but : `?x`
   (`"ancestor allan ?x"`) → toutes les réponses, chacune avec sa preuve vérifiée. `--shortest` : preuve la plus
   courte (moins d'axiomes, puis moins profonde ; point fixe complet). `--write SORTIE.prf` : écrit le script
   d'entrée suivi de chaque but et de sa preuve (relu par `--pl`). `--share` : sous-preuves répétées définies
@@ -51,7 +51,13 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   généralisés, réponses plus profondes écartées (termine toujours ; « non » définitif si rien n'est écarté).
   `scripts/clauses.prf` : `"thm (imp p1 p1)" --term-depth 5 --share` retrouve la preuve de `deriv32.prf`
   (AS, AK, MP) en moins d'une seconde ; `--shortest` ou un but `thm ?x` à la profondeur 5 (point fixe complet)
-  dépassent plusieurs minutes. Testé par `tests/run_tests.sh` (55 cas, attendus dans `tests/expected/backward_chaining/`, scripts `famille.prf` et `tests/scripts/`).
+  dépassent plusieurs minutes. Ordre supérieur (`scripts/safe_logic.prf`) : dans
+  `MP ^p ^q (prop p (prop q (imp p q (p q))) = I)`, la variable `p` en position de fonction est une prémisse
+  (prémisses `prop p`, `prop q`, `imp p q`, `p`, conclusion `q`) ; `?p ?q` n'est jamais une conclusion ; une
+  conclusion variable est essayée après les autres clauses ; les prémisses d'une clause à prémisse variable sont
+  résolues d'abord sans variable, gardes `prop ?p` en dernier (preuves dans l'ordre de la clause). `--exclude
+  S1,S2,…` écarte les réponses contenant ces symboles. `"imp p1 p1" --term-depth 4 --exclude p2,p3,bot` :
+  0,15 s ; sans `--exclude` (4 atomes) ou sans `--term-depth`, pas de preuve. Testé par `tests/run_tests.sh` (60 cas, attendus dans `tests/expected/backward_chaining/`, scripts `famille.prf` et `tests/scripts/`).
   `equational_search.py` : buts `l = r` quelconques par réécriture (point 9) ; `python3 equational_search.py
   FICHIER.prf "l" "r" [--pl ../src/pl-v15] [--max N] [--max-size N] [--trace] [--write SORTIE.prf]`. Axiomes
   `^x… (L = R)` utilisés dans les deux sens (source non réduite à une variable, variables de la cible dans la

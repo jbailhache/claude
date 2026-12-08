@@ -14,7 +14,7 @@
 # and, with --pl, by pl-v15.
 #
 # Usage (from python/):
-#   python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--share] [--why] [--term-depth N] [--write OUT.prf] [--id [--depth N]]
+#   python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--share] [--why] [--term-depth N] [--exclude S1,S2,...] [--write OUT.prf] [--id [--depth N]]
 #   example: python3 backward_chaining.py ../scripts/grandparent-v9a.prf "grandparent allan charles"
 # A goal may contain variables ?x: all answers are then listed, each with its proof
 #   example: python3 backward_chaining.py famille.prf "ancestor allan ?x"
@@ -26,6 +26,14 @@
 # With --term-depth N (for function symbols), calls with terms deeper than N are generalized (no answer
 # is lost) and answers deeper than N are discarded: the search always terminates; a "no" stays definitive
 # unless answers were discarded
+# With --exclude S1,S2,..., answers containing one of these symbols are discarded (a "no" is then
+# no longer definitive): e.g. --exclude p2,p3,bot to search with p1 as the only atom
+# Higher order: a variable in function position in a premise chain, as in MP of scripts/safe_logic.prf
+#     ^p ^q (prop p (prop q (imp p q (p q))) = I)
+# is read as a premise p followed by the conclusion q (premises prop p, prop q, imp p q, p); the
+# premises of such a clause are solved in a chosen order (ground ones first, guards such as prop ?p
+# last), their proofs staying in the order of the clause
+#   example: python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 4 --exclude p2,p3,bot
 #
 # ------------------------------------------------------------------------------------------------
 #
@@ -45,7 +53,7 @@
 # et, avec --pl, par pl-v15.
 #
 # Utilisation (depuis python/) :
-#   python3 backward_chaining.py FICHIER.prf "l" ["r"] [--pl CHEMIN_DE_PL] [--trace] [--max N] [--shortest] [--share] [--why] [--term-depth N] [--write SORTIE.prf] [--id [--depth N]]
+#   python3 backward_chaining.py FICHIER.prf "l" ["r"] [--pl CHEMIN_DE_PL] [--trace] [--max N] [--shortest] [--share] [--why] [--term-depth N] [--exclude S1,S2,...] [--write SORTIE.prf] [--id [--depth N]]
 #   exemple : python3 backward_chaining.py ../scripts/grandparent-v9a.prf "grandparent allan charles"
 # Un but peut contenir des variables ?x : toutes les reponses sont alors listees, chacune avec sa preuve
 #   exemple : python3 backward_chaining.py famille.prf "ancestor allan ?x"
@@ -57,6 +65,15 @@
 # Avec --term-depth N (symboles de fonction), les appels dont les termes depassent la profondeur N sont
 # generalises (aucune reponse perdue) et les reponses plus profondes sont ecartees : la recherche termine
 # toujours ; un "non" reste definitif sauf si des reponses ont ete ecartees
+# Avec --exclude S1,S2,..., les reponses contenant l'un de ces symboles sont ecartees (un "non" n'est
+# alors plus definitif) : par exemple --exclude p2,p3,bot pour chercher avec p1 pour seul atome
+# Ordre superieur : une variable en position de fonction dans la chaine des premisses, comme dans MP
+# de scripts/safe_logic.prf
+#     ^p ^q (prop p (prop q (imp p q (p q))) = I)
+# se lit comme une premisse p suivie de la conclusion q (premisses prop p, prop q, imp p q, p) ; les
+# premisses d'une telle clause sont resolues dans un ordre choisi (d'abord celles sans variable, les
+# gardes comme prop ?p en dernier), leurs preuves restant dans l'ordre de la clause
+#   exemple : python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 4 --exclude p2,p3,bot
 import sys, re, subprocess, tempfile, os
 import faith
 from faith import parse, concl, equiv, nf, show
@@ -113,10 +130,21 @@ def vers_logique(t, n, prof):
     return (t[0],) + tuple(vers_logique(u, n, prof) for u in t[1:])
 
 def queues(corps):
-    """Decompositions corps = P1 (P2 (... (Pk C))) : liste de ([P1..Pk], C), C n'etant pas une variable seule."""
+    """Decompositions corps = P1 (P2 (... (Pk C))) : liste de ([P1..Pk], C). Une variable en position de
+    fonction (MP de safe_logic.prf : prop p (prop q (imp p q (p q)))) se lit comme une premisse :
+    premisses prop p, prop q, imp p q, p et conclusion q ; ?p ?q n'est jamais une conclusion."""
     res, premisses, t = [], [], corps
     while True:
-        if t[0] != '?':
+        if t[0] == '?':
+            # conclusion variable seulement derriere une premisse variable (?p ?q : premisse ?p,
+            # conclusion ?q) et si elle apparait dans une premisse ; ancestor x y n'est pas decoupe
+            ok = (bool(premisses) and premisses[-1][0] == '?'
+                  and any(apparait(t[1], p, {}) for p in premisses))
+        else:
+            # une variable en tete (?p ?q) s'unifierait avec n'importe quelle application : on la lit
+            # comme une premisse ?p suivie de la conclusion ?q, pas comme une conclusion
+            ok = epine(t)[0][0] != '?'
+        if ok:
             res.append((list(premisses), t))
         if t[0] != 'a':
             return res
@@ -138,8 +166,9 @@ def signature(t):
 class Index:
     """Les conclusions possibles C de toutes les clauses (une par decomposition P1 (... (Pk C))),
     avec leurs premisses, calculees une fois et indexees par symbole de tete, nombre d'arguments et
-    premier argument. candidats(but) les donne dans l'ordre d'origine (clauses, puis decompositions) :
-    l'index ne change ni l'ordre des essais ni donc les preuves trouvees."""
+    premier argument. candidats(but) les donne dans l'ordre d'origine (clauses, puis decompositions),
+    les conclusions variables en dernier : l'index ne change ni l'ordre des essais ni donc les preuves
+    trouvees."""
     def __init__(self, clauses):
         self.entrees = []           # (position, nom, n, premisses, C)
         self.generiques = []        # entrees dont la conclusion n'a pas de symbole en tete
@@ -151,13 +180,16 @@ class Index:
             for premisses, c in queues(corps):
                 if k is not None and len(premisses) != k:
                     continue
-                e = (len(self.entrees), nom, n, premisses, c)
+                # une conclusion variable (MP de safe_logic.prf) convient a tout but : essayee apres
+                # les autres, sinon ses appels toujours nouveaux passent avant un axiome direct (AK)
+                e = (len(self.entrees) + (10 ** 9 if c[0] == '?' else 0), nom, n, premisses, c)
                 self.entrees.append(e)
                 sig = signature(c)
                 if sig is None:
                     self.generiques.append(e)
                 else:
                     self.par_tete.setdefault(sig[:2], []).append((e, sig[2]))
+        self.entrees.sort()
         self.cache = {}
 
     def candidats(self, but):
@@ -318,6 +350,31 @@ def map_arbre(f, arbre):
     nom, args, preuves, but = arbre
     return (nom, [f(a) for a in args], [map_arbre(f, p) for p in preuves], f(but))
 
+def priorite(g):
+    """Ordre de resolution des premisses d'une clause d'ordre superieur (la plus petite d'abord, a
+    egalite l'ordre de la clause) : les premisses sans variable (simples verifications), puis les
+    autres, et en dernier une variable seule ou un symbole applique seulement a des variables libres.
+    Dans MP de safe_logic.prf, imp ?p q passe ainsi avant la garde prop ?p, qui enumererait toutes
+    les propositions."""
+    if not apparait_var(g):
+        return 0
+    h, args = epine(g)
+    return 2 if h[0] == '?' or all(a[0] == '?' for a in args) else 1
+
+def apparait_var(t):
+    if t[0] == '?':
+        return True
+    if t[0] in ('v', 's'):
+        return False
+    return any(apparait_var(u) for u in t[1:])
+
+def contient(t, symboles_):
+    if t[0] == 's':
+        return t[1] in symboles_
+    if t[0] in ('v', '?'):
+        return False
+    return any(contient(u, symboles_) for u in t[1:])
+
 class Trouve(Exception):
     """Levee quand le but de Tabulation.cherche recoit sa premiere reponse."""
 
@@ -328,7 +385,8 @@ class Tabulation:
     lieu d'etre relance : il n'y a donc pas de boucle infinie. On recommence des passes tant qu'une
     nouvelle reponse ou un nouvel appel apparait. Sans symbole de fonction, le nombre d'appels et de
     reponses est fini : la recherche termine toujours, et l'absence de reponse est un "non" definitif."""
-    def __init__(self, clauses, max_reponses=100000, trace=False, court=False, prof_termes=None):
+    def __init__(self, clauses, max_reponses=100000, trace=False, court=False, prof_termes=None,
+                 exclus=frozenset()):
         self.clauses = clauses
         # --term-depth : les appels plus profonds sont generalises (cela ne perd aucune reponse) et les
         # reponses plus profondes sont ecartees (cela peut en perdre : le "non" n'est plus definitif)
@@ -336,6 +394,7 @@ class Tabulation:
         self.ecartees = 0
         self.index = Index(clauses)
         self.cible = None      # cle du but de cherche (arret a sa premiere reponse)
+        self.exclus = exclus   # --exclude : les reponses contenant ces symboles sont ecartees
         self.clos = {}         # id -> arbre de la table sans variable (partage sans copie)
         self.mesures = {}      # id -> (arbre, (taille, profondeur)) pour les arbres de la table
         self.court = court     # garder pour chaque reponse la preuve la plus courte (taille, puis profondeur)
@@ -395,8 +454,9 @@ class Tabulation:
             s1 = unifie(renomme(c, base), but, {})
             if s1 is None:
                 continue
+            choix = any(p[0] == '?' for p in premisses)     # ordre superieur : premisse variable
             premisses = [renomme(p, base) for p in premisses]
-            for s2, preuves in self.premisses(premisses, s1):
+            for s2, preuves in self.premisses(premisses, s1, choix):
                 noms = {}
                 rep = canonique(resout(but, s2), noms)
                 connue = rep in self.vues[k]
@@ -405,6 +465,9 @@ class Tabulation:
                 if self.prof_termes is not None and prof_but(rep) > self.prof_termes:
                     self.ecartees += 1
                     continue          # --term-depth : reponse trop profonde ecartee
+                if self.exclus and contient(rep, self.exclus):
+                    self.ecartees += 1
+                    continue          # --exclude : reponse avec un symbole exclu ecartee
                 arbre = (nom, [('?', base + i) for i in range(n)], preuves, but)
                 if connue:
                     # avec --shortest, on garde la preuve la plus courte. Les preuves qui l'utilisent
@@ -452,12 +515,16 @@ class Tabulation:
         ms = [self.mesure(p) for p in arbre[2]]
         return (1 + sum(t for t, _ in ms), 1 + max([p for _, p in ms] or [0]))
 
-    def premisses(self, buts, s):
-        """Generateur de (substitution, sous-preuves) pour une liste de premisses."""
+    def premisses(self, buts, s, choix=False):
+        """Generateur de (substitution, sous-preuves) pour une liste de premisses, resolues dans l'ordre
+        de la clause, ou, si choix (clause avec une premisse variable), dans l'ordre de priorite ;
+        les sous-preuves restent toujours dans l'ordre des premisses."""
         if not buts:
             yield s, []
             return
-        g = resout(buts[0], s)
+        i = min(range(len(buts)), key=lambda j: priorite(resout(buts[j], s))) if choix else 0
+        g = resout(buts[i], s)
+        reste = buts[:i] + buts[i + 1:]
         for rep, arbre, nv in self.reponses(self.appel(g)):
             base = self.frais(nv)
             rep2 = renomme(rep, base)
@@ -465,8 +532,8 @@ class Tabulation:
             if s1 is None:
                 continue
             arbre2 = arbre if nv == 0 else map_arbre(lambda t: renomme(t, base), arbre)
-            for s2, ps in self.premisses(buts[1:], s1):
-                yield s2, [arbre2] + ps
+            for s2, ps in self.premisses(reste, s1, choix):
+                yield s2, ps[:i] + [arbre2] + ps[i:]
 
     # ------------------------------------------------------------ explication d'un "non" (--why)
     def explique(self, but, max_lignes=200):
@@ -484,11 +551,14 @@ class Tabulation:
             print(ligne)
         def affiche(t):
             return show(sans_variables(nomme_libres(canonique(t, {})), None))
-        def echecs(premisses, s, res):
-            """Ajoute a res les premisses sans reponse rencontrees en resolvant premisses sous s."""
+        def echecs(premisses, s, res, choix=False):
+            """Ajoute a res les premisses sans reponse rencontrees en resolvant premisses sous s
+            (dans le meme ordre que la recherche, voir premisses)."""
             if not premisses:
                 return
-            g = resout(premisses[0], s)
+            i = min(range(len(premisses)), key=lambda j: priorite(resout(premisses[j], s))) if choix else 0
+            g = resout(premisses[i], s)
+            reste = premisses[:i] + premisses[i + 1:]
             reps = self.table.get(canonique(self.appel(g), {}))
             if not reps:                       # None (pas evalue) ou [] (aucune reponse)
                 if all(g != h for h in res):
@@ -497,7 +567,7 @@ class Tabulation:
             for rep, _, nv in reps:
                 s1 = unifie(g, renomme(rep, self.frais(nv)), s)
                 if s1 is not None:
-                    echecs(premisses[1:], s1, res)
+                    echecs(reste, s1, res, choix)
         def explique(g, marge):
             a = self.appel(g)
             if a is not g:                     # --term-depth : c'est l'appel generalise qui a ete tabule
@@ -518,7 +588,7 @@ class Tabulation:
                 if s1 is None:
                     continue
                 res = []
-                echecs([renomme(p, base) for p in premisses], s1, res)
+                echecs([renomme(p, base) for p in premisses], s1, res, any(p[0] == '?' for p in premisses))
                 lignes.append((nom, res))
             if not lignes:
                 feuilles.append(affiche(g))
@@ -567,8 +637,13 @@ class Tabulation:
                                     % (len(self.table), self.nb_reponses, passes))
 
     def message_ecartees(self, passes):
-        return ('answers with terms deeper than %d discarded; %d calls, %d answers, %d passes'
-                % (self.prof_termes, len(self.table), self.nb_reponses, passes))
+        raisons = []
+        if self.prof_termes is not None:
+            raisons.append('with terms deeper than %d' % self.prof_termes)
+        if self.exclus:
+            raisons.append('with an excluded symbol (%s)' % ', '.join(sorted(self.exclus)))
+        return ('answers %s discarded; %d calls, %d answers, %d passes'
+                % (' or '.join(raisons), len(self.table), self.nb_reponses, passes))
 
     def cherche(self, l):
         """Renvoie (arbre, nb de passes) ou (None, raison)."""
@@ -752,7 +827,7 @@ def verifie(preuve, l, r, l_txt, r_txt, fichier, pl, lemmes_txt=''):
 
 def toutes_reponses(clauses, l, noms, r, r_txt, fichier, opts):
     """Affiche toutes les reponses d'un but avec variables, chacune avec sa preuve verifiee."""
-    tab = Tabulation(clauses, opts['max'], opts['trace'], opts['court'], opts['prof_termes'])
+    tab = Tabulation(clauses, opts['max'], opts['trace'], opts['court'], opts['prof_termes'], opts['exclus'])
     reps, complet, info = tab.toutes(l)
     ok = True
     lemmes = None
@@ -866,7 +941,7 @@ def texte_partage(arbre, opts):
 def main(argv):
     args, opts, i = [], {'prof': 20, 'pl': None, 'trace': False, 'id': False, 'max': 100000, 'court': False,
                        'write': None, 'ecrits': [], 'share': False, 'lemmes': '',
-                       'why': False, 'prof_termes': None}, 0
+                       'why': False, 'prof_termes': None, 'exclus': frozenset()}, 0
     while i < len(argv):
         if argv[i] == '--depth': opts['prof'] = int(argv[i + 1]); i += 2
         elif argv[i] == '--max': opts['max'] = int(argv[i + 1]); i += 2
@@ -876,11 +951,12 @@ def main(argv):
         elif argv[i] == '--share': opts['share'] = True; i += 1
         elif argv[i] == '--why': opts['why'] = True; i += 1
         elif argv[i] == '--term-depth': opts['prof_termes'] = int(argv[i + 1]); i += 2
+        elif argv[i] == '--exclude': opts['exclus'] = frozenset(x for x in argv[i + 1].split(',') if x); i += 2
         elif argv[i] == '--pl': opts['pl'] = argv[i + 1]; i += 2
         elif argv[i] == '--trace': opts['trace'] = True; i += 1
         else: args.append(argv[i]); i += 1
     if len(args) < 2:
-        print('usage: python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--share] [--why] [--term-depth N] [--write OUT.prf] [--id [--depth N]]'); return 2
+        print('usage: python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--share] [--why] [--term-depth N] [--exclude S1,S2,...] [--write OUT.prf] [--id [--depth N]]'); return 2
     fichier, l_txt = args[0], args[1]
     if opts['write'] and os.path.exists(opts['write']) and os.path.samefile(opts['write'], fichier):
         print('--write: the output file must differ from the input script'); return 2
@@ -910,6 +986,8 @@ def main(argv):
         print('--why requires tabling (without --id)'); return 2
     if opts['id'] and opts['prof_termes'] is not None:
         print('--term-depth requires tabling (without --id)'); return 2
+    if opts['id'] and opts['exclus']:
+        print('--exclude requires tabling (without --id)'); return 2
     if opts['id']:
         # ancienne methode : approfondissement iteratif sans tabulation
         preuve, info = cherche(clauses, l, opts['prof'], opts['trace'])
@@ -918,7 +996,7 @@ def main(argv):
         print('proof (depth %d): %s' % (info, preuve))
     elif opts['court']:
         # preuve la plus courte : il faut le point fixe complet (on ne s'arrete pas a la premiere preuve)
-        tab = Tabulation(clauses, opts['max'], opts['trace'], True, opts['prof_termes'])
+        tab = Tabulation(clauses, opts['max'], opts['trace'], True, opts['prof_termes'], opts['exclus'])
         reps, complet, info = tab.toutes(l)
         if not reps:
             print(('no proof (%s)' if complet else 'no proof found (%s)') % info)
@@ -930,7 +1008,7 @@ def main(argv):
         print('proof (depth %d, size %d): %s' % (profondeur(arbre), taille(arbre), preuve))
         print(('shortest proof (%s)' if complet else 'proof possibly not the shortest (%s)') % info)
     else:
-        tab = Tabulation(clauses, opts['max'], opts['trace'], False, opts['prof_termes'])
+        tab = Tabulation(clauses, opts['max'], opts['trace'], False, opts['prof_termes'], opts['exclus'])
         arbre, info = tab.cherche(l)
         if arbre is None:
             print(info)
