@@ -210,5 +210,8 @@ else echo "FAIL equational_search ecrit (script écrit)"; fail=1; fi
 # Exemples avec la règle RPA de scripts/safe_logic.prf (tests/rpa_tests.sh), avec la version testée
 sh "$ROOT/tests/rpa_tests.sh" "$VER" > "$TMP/rpa" 2>&1 || fail=1
 grep -v "^RPA tests with" "$TMP/rpa" | sed -e 's/^ok   /ok   rpa /' -e 's/^FAIL /FAIL rpa /'
+# Exemples du chaînage avant (tests/forward_chaining_tests.sh), avec la version testée
+sh "$ROOT/tests/forward_chaining_tests.sh" "$VER" > "$TMP/fct" 2>&1 || fail=1
+grep -v "^Forward chaining tests with" "$TMP/fct" | sed -e 's/^ok   /ok   forward_chaining_tests /' -e 's/^FAIL /FAIL forward_chaining_tests /'
 rm -rf "$TMP"
 exit $fail

@@ -77,7 +77,8 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `--term-depth` écarte des faits généraux (`plus (s (s zero)) ?y …`) dont des instances seraient des
   réponses. 16 cas dans `tests/expected/forward_chaining/` (+ script écrit). Exemples :
   `sh tests/forward_chaining_tests.sh [pl-v1x]` (`pl-v15` par défaut ; 15 exemples et le script écrit, attendus
-  dans `tests/expected/forward_chaining_examples/`).
+  dans `tests/expected/forward_chaining_examples/` ; aussi lancé par `tests/run_tests.sh` avec la version testée,
+  lignes `ok   forward_chaining_tests …`).
   `equational_search.py` : buts `l = r` quelconques par réécriture (point 9) ; `python3 equational_search.py
   FICHIER.prf "l" "r" [--pl ../src/pl-v15] [--max N] [--max-size N] [--trace] [--write SORTIE.prf]`. Axiomes
   `^x… (L = R)` utilisés dans les deux sens (source non réduite à une variable, variables de la cible dans la
