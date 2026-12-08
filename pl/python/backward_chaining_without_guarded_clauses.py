@@ -1,0 +1,901 @@
+# Prototype: automatic proof search by backward chaining (approach 1).
+#
+# Accepted axioms (definitions "& name expr." of a script): expressions whose conclusion is
+#     ^x1 ... ^xn (P1 (P2 (... (Pk C)))) = [*]
+# (Horn clauses: proving C requires proving P1, ..., Pk; a fact is the case n = k = 0).
+# Accepted goal: l = r with r equivalent to [*].
+# The proof built has the form  $(Q1 (Q2 (... (Qk l))) ; A t1 ... tn)  where Qi proves Pi = [*]
+# (or A alone / $(A t1 ... tn) when k = 0). It contains no "=" other than those of the axioms.
+# The search is EXTERNAL to the kernel: the proof found is checked again by faith.concl
+# and, with --pl, by pl-v15.
+#
+# Usage (from python/):
+#   python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--share] [--why] [--term-depth N] [--write OUT.prf] [--id [--depth N]]
+#   example: python3 backward_chaining.py ../scripts/grandparent-v9a.prf "grandparent allan charles"
+# A goal may contain variables ?x: all answers are then listed, each with its proof
+#   example: python3 backward_chaining.py famille.prf "ancestor allan ?x"
+# With --shortest, each proof given is a shortest one (fewest axiom uses, then least depth)
+# With --write OUT.prf, the input script followed by each goal and its proof is written to OUT.prf
+# With --share, sub-proofs that would be written several times are defined once as lemmas (& lemma1 (...).)
+# With --why, when there is no proof, the failed sub-goals are shown: for each axiom whose conclusion
+# matches the goal, the premises that have no answer, explained in turn
+# With --term-depth N (for function symbols), calls with terms deeper than N are generalized (no answer
+# is lost) and answers deeper than N are discarded: the search always terminates; a "no" stays definitive
+# unless answers were discarded
+#
+# ------------------------------------------------------------------------------------------------
+#
+# Prototype : recherche automatique de preuve par chainage arriere (approche 1).
+#
+# Axiomes acceptes (definitions "& nom expr." d'un script) : expressions dont la conclusion est
+#     ^x1 ... ^xn (P1 (P2 (... (Pk C)))) = [*]
+# (clauses de Horn : prouver C demande de prouver P1, ..., Pk ; un fait est le cas n = k = 0).
+# But accepte : l = r avec r equivalent a [*].
+# La preuve construite a la forme  $(Q1 (Q2 (... (Qk l))) ; A t1 ... tn)  ou Qi prouve Pi = [*]
+# (ou A seul / $(A t1 ... tn) quand k = 0). Elle ne contient pas d'autre "=" que ceux des axiomes.
+# La recherche est EXTERIEURE au noyau : la preuve trouvee est reverifiee par faith.concl
+# et, avec --pl, par pl-v15.
+#
+# Utilisation (depuis python/) :
+#   python3 backward_chaining.py FICHIER.prf "l" ["r"] [--pl CHEMIN_DE_PL] [--trace] [--max N] [--shortest] [--share] [--why] [--term-depth N] [--write SORTIE.prf] [--id [--depth N]]
+#   exemple : python3 backward_chaining.py ../scripts/grandparent-v9a.prf "grandparent allan charles"
+# Un but peut contenir des variables ?x : toutes les reponses sont alors listees, chacune avec sa preuve
+#   exemple : python3 backward_chaining.py famille.prf "ancestor allan ?x"
+# Avec --shortest, chaque preuve donnee est l'une des plus courtes (le moins d'axiomes, puis le moins profonde)
+# Avec --write SORTIE.prf, le script d'entree suivi de chaque but et de sa preuve est ecrit dans SORTIE.prf
+# Avec --share, les sous-preuves qui seraient ecrites plusieurs fois sont definies une fois (& lemma1 (...).)
+# Avec --why, quand il n'y a pas de preuve, les sous-buts en echec sont affiches : pour chaque axiome dont
+# la conclusion correspond au but, les premisses sans reponse, expliquees a leur tour
+# Avec --term-depth N (symboles de fonction), les appels dont les termes depassent la profondeur N sont
+# generalises (aucune reponse perdue) et les reponses plus profondes sont ecartees : la recherche termine
+# toujours ; un "non" reste definitif sauf si des reponses ont ete ecartees
+import sys, re, subprocess, tempfile, os
+import faith
+from faith import parse, concl, equiv, nf, show
+
+IDENT = ('l', ('v', 1))     # [*]
+
+# ---------------------------------------------------------------- lecture des axiomes
+def lire_axiomes(texte):
+    """Lit les definitions '& nom expr.' ; renvoie la liste (nom, terme)."""
+    texte = re.sub(r'#[^\n]*', '', texte)
+    axiomes = []
+    for enonce in texte.split('.'):
+        enonce = enonce.strip()
+        m = re.match(r'[&{]\s*([A-Za-z_][A-Za-z0-9_]*)\s+(.*)$', enonce, re.S)
+        if not m:
+            continue
+        nom, corps = m.group(1), m.group(2)
+        t = parse(corps)
+        faith.macros[nom] = t
+        axiomes.append((nom, t))
+    return axiomes
+
+def en_clause(nom, t):
+    """Transforme un axiome en clause (nom, n, corps) ou renvoie None s'il n'a pas la forme voulue.
+    Les variables liees par les n lambdas de tete deviennent ('?', i) (x1 -> 0, ..., xn -> n-1)."""
+    L, R = concl(t)
+    L, R = nf(L), nf(R)
+    n = 0
+    while L[0] == 'l' and R[0] == 'l' and R != IDENT:
+        L, R, n = L[1], R[1], n + 1
+    if R != IDENT:
+        return None
+    return (nom, n, vers_logique(L, n, 0))
+
+def vers_logique(t, n, prof):
+    """Remplace les indices de De Bruijn des n variables de tete par des variables logiques."""
+    if t[0] == 'v':
+        k = t[1] - prof
+        return ('?', n - k) if 1 <= k <= n else t
+    if t[0] == 's':
+        return t
+    if t[0] == 'l':
+        return ('l', vers_logique(t[1], n, prof + 1))
+    return (t[0],) + tuple(vers_logique(u, n, prof) for u in t[1:])
+
+def queues(corps):
+    """Decompositions corps = P1 (P2 (... (Pk C))) : liste de ([P1..Pk], C), C n'etant pas une variable seule."""
+    res, premisses, t = [], [], corps
+    while True:
+        if t[0] != '?':
+            res.append((list(premisses), t))
+        if t[0] != 'a':
+            return res
+        premisses.append(t[1])
+        t = t[2]
+
+# ---------------------------------------------------------------- index des clauses
+def signature(t):
+    """(symbole de tete, nombre d'arguments, premier argument s'il est un symbole) ; None si la tete
+    n'est pas un symbole (variable, abstraction...)."""
+    args = []
+    while t[0] == 'a':
+        args.append(t[2]); t = t[1]
+    if t[0] != 's':
+        return None
+    premier = args[-1] if args and args[-1][0] == 's' else None
+    return (t[1], len(args), premier)
+
+class Index:
+    """Les conclusions possibles C de toutes les clauses (une par decomposition P1 (... (Pk C))),
+    avec leurs premisses, calculees une fois et indexees par symbole de tete, nombre d'arguments et
+    premier argument. candidats(but) les donne dans l'ordre d'origine (clauses, puis decompositions) :
+    l'index ne change ni l'ordre des essais ni donc les preuves trouvees."""
+    def __init__(self, clauses):
+        self.entrees = []           # (position, nom, n, premisses, C)
+        self.generiques = []        # entrees dont la conclusion n'a pas de symbole en tete
+        self.par_tete = {}          # (symbole, arite) -> entrees
+        self.par_premier = {}       # (symbole, arite, premier argument) -> entrees compatibles
+        for nom, n, corps in clauses:
+            for premisses, c in queues(corps):
+                e = (len(self.entrees), nom, n, premisses, c)
+                self.entrees.append(e)
+                sig = signature(c)
+                if sig is None:
+                    self.generiques.append(e)
+                else:
+                    self.par_tete.setdefault(sig[:2], []).append((e, sig[2]))
+        self.cache = {}
+
+    def candidats(self, but):
+        sig = signature(but)
+        if sig is None:
+            return self.entrees
+        if sig in self.cache:
+            return self.cache[sig]
+        liste = [e for e, premier in self.par_tete.get(sig[:2], [])
+                 if premier is None or sig[2] is None or premier == sig[2]]
+        if self.generiques:
+            liste = sorted(liste + self.generiques)
+        self.cache[sig] = liste
+        return liste
+
+# ---------------------------------------------------------------- unification (premier ordre)
+def renomme(t, base):
+    if t[0] == '?':
+        return ('?', t[1] + base)
+    if t[0] in ('v', 's'):
+        return t
+    return (t[0],) + tuple(renomme(u, base) for u in t[1:])
+
+def marche(t, s):
+    while t[0] == '?' and t[1] in s:
+        t = s[t[1]]
+    return t
+
+def apparait(v, t, s):
+    t = marche(t, s)
+    if t[0] == '?':
+        return t[1] == v
+    if t[0] in ('v', 's'):
+        return False
+    return any(apparait(v, u, s) for u in t[1:])
+
+def unifie(a, b, s):
+    """Renvoie la substitution etendue (nouveau dictionnaire) ou None."""
+    a, b = marche(a, s), marche(b, s)
+    if a == b:
+        return s
+    if a[0] == '?':
+        if apparait(a[1], b, s):
+            return None
+        s2 = dict(s); s2[a[1]] = b; return s2
+    if b[0] == '?':
+        return unifie(b, a, s)
+    if a[0] != b[0] or a[0] in ('v', 's'):
+        return None
+    for u, v in zip(a[1:], b[1:]):
+        s = unifie(u, v, s)
+        if s is None:
+            return None
+    return s
+
+def resout(t, s):
+    t = marche(t, s)
+    if t[0] in ('?', 'v', 's'):
+        return t
+    return (t[0],) + tuple(resout(u, s) for u in t[1:])
+
+def canonique(t, noms):
+    """Renomme les variables dans l'ordre d'apparition (0, 1, ...) en completant le dictionnaire noms :
+    deux termes egaux au renommage pres ont la meme forme canonique."""
+    if t[0] == '?':
+        return ('?', noms.setdefault(t[1], len(noms)))
+    if t[0] in ('v', 's'):
+        return t
+    return (t[0],) + tuple(canonique(u, noms) for u in t[1:])
+
+def sans_variables(t, libre):
+    """Remplace les variables logiques : par le symbole ?n si libre is None, sinon par le terme libre."""
+    if t[0] == '?':
+        return ('s', '?%d' % t[1]) if libre is None else libre
+    if t[0] in ('v', 's'):
+        return t
+    return (t[0],) + tuple(sans_variables(u, libre) for u in t[1:])
+
+# ---------------------------------------------------------------- chainage arriere
+class Recherche:
+    def __init__(self, clauses, trace=False):
+        self.clauses = clauses
+        self.index = Index(clauses)
+        self.trace = trace
+        self.compteur = 0          # pour renommer les variables des clauses
+        self.limite_atteinte = False
+        self.noeuds = 0
+
+    def prouve(self, but, s, prof, ancetres):
+        """Generateur de (substitution, arbre de preuve) pour le but (terme sans '=')."""
+        self.noeuds += 1
+        b = resout(but, s)
+        # Boucle : le meme but (identique, variables comprises) est deja en cours de preuve.
+        # On ne coupe PAS les buts egaux seulement au renommage des variables pres :
+        # avec une regle recursive a gauche, cela perdrait des preuves.
+        if b in ancetres:
+            return
+        if prof == 0:
+            self.limite_atteinte = True
+            return
+        if self.trace:
+            print('  ' * len(ancetres) + 'goal: ' + show(sans_variables(b, None)))
+        for _, nom, n, premisses, c in self.index.candidats(b):
+            base = self.compteur; self.compteur += n
+            s1 = unifie(renomme(c, base), b, s)
+            if s1 is None:
+                continue
+            premisses = [renomme(p, base) for p in premisses]
+            for s2, preuves in self.prouve_tout(premisses, s1, prof - 1, ancetres + [b]):
+                yield s2, (nom, [('?', base + i) for i in range(n)], preuves, but)
+
+    def prouve_tout(self, buts, s, prof, ancetres):
+        if not buts:
+            yield s, []
+            return
+        for s1, p in self.prouve(buts[0], s, prof, ancetres):
+            for s2, ps in self.prouve_tout(buts[1:], s1, prof, ancetres):
+                yield s2, [p] + ps
+
+# ---------------------------------------------------------------- profondeur des termes (--term-depth)
+def epine(t):
+    """t = h a1 ... an : renvoie (h, [a1, ..., an])."""
+    args = []
+    while t[0] == 'a':
+        args.append(t[2]); t = t[1]
+    return t, args[::-1]
+
+def recompose(h, args):
+    for a in args:
+        h = ('a', h, a)
+    return h
+
+def prof_terme(t):
+    """Profondeur d'un terme : 1 pour un symbole ou une variable, 1 + celle du plus profond argument."""
+    h, args = epine(t)
+    sous = [prof_terme(a) for a in args] + ([prof_terme(h[1])] if h[0] == 'l' else [])
+    return 1 + max(sous or [0])
+
+def prof_but(t):
+    """Profondeur d'un but : celle de son argument le plus profond (le symbole de tete ne compte pas)."""
+    return max([prof_terme(a) for a in epine(t)[1]] or [0])
+
+def abstrait(t, d, frais):
+    """Generalise t en un terme de profondeur au plus d : les sous-termes qui depasseraient sont
+    remplaces par des variables fraiches."""
+    h, args = epine(t)
+    if not args and h[0] != 'l' and d >= 1:
+        return t                      # symbole ou variable : profondeur 1
+    if d <= 1:
+        return ('?', frais(1))
+    if h[0] == 'l':
+        h = ('l', abstrait(h[1], d - 1, frais))
+    return recompose(h, [abstrait(a, d - 1, frais) for a in args])
+
+# ---------------------------------------------------------------- tabulation
+def map_arbre(f, arbre):
+    """Applique f a tous les termes d'un arbre de preuve (nom, arguments, sous-preuves, but)."""
+    nom, args, preuves, but = arbre
+    return (nom, [f(a) for a in args], [map_arbre(f, p) for p in preuves], f(but))
+
+class Tabulation:
+    """Chainage arriere avec tabulation (calcul de point fixe par passes successives).
+    Chaque appel (sous-but, au renommage des variables pres) a une table de reponses, chacune avec
+    sa preuve. Un appel deja evalue pendant la passe en cours renvoie les reponses deja connues au
+    lieu d'etre relance : il n'y a donc pas de boucle infinie. On recommence des passes tant qu'une
+    nouvelle reponse ou un nouvel appel apparait. Sans symbole de fonction, le nombre d'appels et de
+    reponses est fini : la recherche termine toujours, et l'absence de reponse est un "non" definitif."""
+    def __init__(self, clauses, max_reponses=100000, trace=False, court=False, prof_termes=None):
+        self.clauses = clauses
+        # --term-depth : les appels plus profonds sont generalises (cela ne perd aucune reponse) et les
+        # reponses plus profondes sont ecartees (cela peut en perdre : le "non" n'est plus definitif)
+        self.prof_termes = prof_termes
+        self.ecartees = 0
+        self.index = Index(clauses)
+        self.clos = {}         # id -> arbre de la table sans variable (partage sans copie)
+        self.mesures = {}      # id -> (arbre, (taille, profondeur)) pour les arbres de la table
+        self.court = court     # garder pour chaque reponse la preuve la plus courte (taille, puis profondeur)
+        self.max_reponses = max_reponses
+        self.trace = trace
+        self.table = {}        # appel canonique -> liste de (reponse canonique, arbre canonique, nb de variables)
+        self.vues = {}         # appel canonique -> {reponse canonique : position dans la liste}
+        self.nb_reponses = 0
+        self.compteur = 0      # variables "vivantes" : numeros superieurs a tous ceux deja utilises
+        self.change = False
+        self.evalues = set()
+        self.limite_atteinte = False
+
+    def frais(self, n):
+        base = self.compteur; self.compteur += n; return base
+
+    def debut(self, l):
+        """Les variables fraiches doivent etre distinctes de celles du but."""
+        def plus_grande(t):
+            if t[0] == '?':
+                return t[1]
+            if t[0] in ('v', 's'):
+                return -1
+            return max(plus_grande(u) for u in t[1:])
+        self.compteur = max(self.compteur, plus_grande(l) + 1)
+        if self.prof_termes is not None:
+            # le but lui-meme et ses reponses ne doivent pas etre coupes
+            self.prof_termes = max(self.prof_termes, prof_but(l))
+
+    def appel(self, g):
+        """L'appel a tabuler pour le sous-but g : g lui-meme, ou g generalise avec --term-depth."""
+        if self.prof_termes is None or prof_but(g) <= self.prof_termes:
+            return g
+        h, args = epine(g)
+        return recompose(h, [abstrait(a, self.prof_termes, self.frais) for a in args])
+
+    def reponses(self, but):
+        """Reponses connues pour le but (en l'evaluant s'il ne l'a pas encore ete pendant cette passe)."""
+        k = canonique(but, {})
+        if self.limite_atteinte:
+            return list(self.table.get(k, []))
+        if k not in self.table:
+            if len(self.table) + self.nb_reponses >= self.max_reponses:
+                self.limite_atteinte = True
+                return []
+            self.table[k] = []; self.vues[k] = {}; self.change = True
+            if self.trace:
+                print('call: ' + show(sans_variables(but, None)))
+        if k not in self.evalues:
+            self.evalues.add(k)
+            self.evalue(but, k)
+        return list(self.table[k])
+
+    def evalue(self, but, k):
+        for _, nom, n, premisses, c in self.index.candidats(but):
+            base = self.frais(n)
+            s1 = unifie(renomme(c, base), but, {})
+            if s1 is None:
+                continue
+            premisses = [renomme(p, base) for p in premisses]
+            for s2, preuves in self.premisses(premisses, s1):
+                noms = {}
+                rep = canonique(resout(but, s2), noms)
+                connue = rep in self.vues[k]
+                if connue and not self.court:
+                    continue          # reponse deja connue : inutile de construire sa preuve
+                if self.prof_termes is not None and prof_but(rep) > self.prof_termes:
+                    self.ecartees += 1
+                    continue          # --term-depth : reponse trop profonde ecartee
+                arbre = (nom, [('?', base + i) for i in range(n)], preuves, but)
+                if connue:
+                    # avec --shortest, on garde la preuve la plus courte. Les preuves qui l'utilisent
+                    # sont reconstruites a la passe suivante (les mesures sont des entiers positifs
+                    # qui ne font que diminuer : cela termine).
+                    i = self.vues[k][rep]
+                    if self.mesure(arbre) < self.mesure(self.table[k][i][1]):
+                        self.table[k][i] = self.enregistre(rep, arbre, s2, noms)
+                        self.change = True
+                        if self.trace:
+                            print('shorter proof: ' + show(sans_variables(rep, None)))
+                    continue
+                self.vues[k][rep] = len(self.table[k])
+                self.table[k].append(self.enregistre(rep, arbre, s2, noms))
+                self.nb_reponses += 1; self.change = True
+                if self.trace:
+                    print('answer: ' + show(sans_variables(rep, None)))
+                if len(self.table) + self.nb_reponses >= self.max_reponses:
+                    self.limite_atteinte = True
+            if self.limite_atteinte:
+                return
+
+    def enregistre(self, rep, arbre, s, noms):
+        """Arbre resolu par s et mis sous forme canonique (avec noms) ; renvoie l'entree de la table.
+        Une sous-preuve sans variable venant de la table est reprise telle quelle, sans copie."""
+        def construit(a):
+            if id(a) in self.clos:
+                return a
+            nom, args, preuves, but = a
+            return (nom, [canonique(resout(t, s), noms) for t in args], [construit(p) for p in preuves],
+                    canonique(resout(but, s), noms))
+        arbre = construit(arbre)
+        self.mesures[id(arbre)] = (arbre, self.mesure(arbre))   # garde aussi l'arbre : id stable
+        if not noms:
+            self.clos[id(arbre)] = arbre
+        return (rep, arbre, len(noms))
+
+    def mesure(self, arbre):
+        """(taille, profondeur) ; connue pour les arbres de la table."""
+        m = self.mesures.get(id(arbre))
+        if m is not None:
+            return m[1]
+        ms = [self.mesure(p) for p in arbre[2]]
+        return (1 + sum(t for t, _ in ms), 1 + max([p for _, p in ms] or [0]))
+
+    def premisses(self, buts, s):
+        """Generateur de (substitution, sous-preuves) pour une liste de premisses."""
+        if not buts:
+            yield s, []
+            return
+        g = resout(buts[0], s)
+        for rep, arbre, nv in self.reponses(self.appel(g)):
+            base = self.frais(nv)
+            rep2 = renomme(rep, base)
+            s1 = unifie(g, rep2, s)
+            if s1 is None:
+                continue
+            arbre2 = arbre if nv == 0 else map_arbre(lambda t: renomme(t, base), arbre)
+            for s2, ps in self.premisses(buts[1:], s1):
+                yield s2, [arbre2] + ps
+
+    # ------------------------------------------------------------ explication d'un "non" (--why)
+    def explique(self, but, max_lignes=200):
+        """Affiche pourquoi but n'a pas de reponse, a partir de la table calculee : pour chaque
+        axiome dont la conclusion s'unifie avec le but, les premisses sans reponse (sous-buts
+        qui ont echoue), expliquees a leur tour. Chaque sous-but n'est explique qu'une fois."""
+        vus, feuilles = set(), []
+        lignes_ecrites = [0]
+        class Assez(Exception):
+            pass
+        def ecrit(ligne):
+            if lignes_ecrites[0] >= max_lignes:
+                raise Assez
+            lignes_ecrites[0] += 1
+            print(ligne)
+        def affiche(t):
+            return show(sans_variables(nomme_libres(canonique(t, {})), None))
+        def echecs(premisses, s, res):
+            """Ajoute a res les premisses sans reponse rencontrees en resolvant premisses sous s."""
+            if not premisses:
+                return
+            g = resout(premisses[0], s)
+            reps = self.table.get(canonique(self.appel(g), {}))
+            if not reps:                       # None (pas evalue) ou [] (aucune reponse)
+                if all(g != h for h in res):
+                    res.append(g)
+                return
+            for rep, _, nv in reps:
+                s1 = unifie(g, renomme(rep, self.frais(nv)), s)
+                if s1 is not None:
+                    echecs(premisses[1:], s1, res)
+        def explique(g, marge):
+            a = self.appel(g)
+            if a is not g:                     # --term-depth : c'est l'appel generalise qui a ete tabule
+                ecrit(marge + affiche(g) + ': generalized to ' + affiche(a))
+                g = a
+            k = canonique(g, {})
+            if k in vus:
+                ecrit(marge + affiche(g) + ' (see above)'); return
+            vus.add(k)
+            if k not in self.table:
+                ecrit(marge + affiche(g) + ': not evaluated (limit reached)'); return
+            if self.table[k]:
+                ecrit(marge + affiche(g) + ': has answers'); return
+            lignes = []
+            for _, nom, n, premisses, c in self.index.candidats(g):
+                base = self.frais(n)
+                s1 = unifie(renomme(c, base), g, {})
+                if s1 is None:
+                    continue
+                res = []
+                echecs([renomme(p, base) for p in premisses], s1, res)
+                lignes.append((nom, res))
+            if not lignes:
+                feuilles.append(affiche(g))
+                ecrit(marge + affiche(g) + ': no axiom concludes it'); return
+            ecrit(marge + affiche(g) + ':')
+            for nom, res in lignes:
+                ecrit(marge + '  by %s: needs %s' % (nom, ', '.join(affiche(h) for h in res)))
+                for h in res:
+                    explique(h, marge + '    ')
+        self.debut(but)
+        print('why:')
+        try:
+            explique(but, '  ')
+        except RecursionError:
+            print('(explanation stopped: sub-goals nested too deeply)')
+        except Assez:
+            print('(explanation stopped after %d lines)' % max_lignes)
+        # les feuilles : sous-buts qu'aucun axiome ne conclut (axiomes manquants possibles)
+        print('failed sub-goals that no axiom concludes (%d): %s' % (len(feuilles), ', '.join(feuilles) or 'none'))
+
+    def toutes(self, l):
+        """Calcule toutes les reponses du but l (point fixe complet).
+        Renvoie (liste de (reponse, arbre, nb de variables), complet, message)."""
+        passes = 0
+        self.debut(l)
+        while True:
+            passes += 1
+            self.change = False
+            self.evalues = set()
+            try:
+                reps = self.reponses(l)
+            except RecursionError:
+                return self.table.get(canonique(l, {}), []), False, 'calls nested too deeply'
+            if self.limite_atteinte:
+                return reps, False, 'limit of %d calls + answers reached' % self.max_reponses
+            if not self.change:
+                if self.ecartees:
+                    return reps, False, self.message_ecartees(passes)
+                return reps, True, ('tabling complete: %d calls, %d answers, %d passes'
+                                    % (len(self.table), self.nb_reponses, passes))
+
+    def message_ecartees(self, passes):
+        return ('answers with terms deeper than %d discarded; %d calls, %d answers, %d passes'
+                % (self.prof_termes, len(self.table), self.nb_reponses, passes))
+
+    def cherche(self, l):
+        """Renvoie (arbre, nb de passes) ou (None, raison)."""
+        passes = 0
+        self.debut(l)
+        while True:
+            passes += 1
+            self.change = False
+            self.evalues = set()
+            try:
+                reps = self.reponses(l)
+            except RecursionError:
+                return None, 'no proof found (calls nested too deeply)'
+            if reps:
+                return reps[0][1], passes
+            if self.limite_atteinte:
+                return None, 'no proof found (limit of %d calls + answers reached)' % self.max_reponses
+            if not self.change:
+                if self.ecartees:
+                    return None, 'no proof found (%s)' % self.message_ecartees(passes)
+                return None, ('no proof (tabling complete: %d calls, %d answers, %d passes)'
+                              % (len(self.table), self.nb_reponses, passes))
+
+def profondeur(arbre):
+    return 1 + max([profondeur(p) for p in arbre[2]] or [0])
+
+def taille(arbre):
+    """Nombre d'utilisations d'axiomes dans la preuve."""
+    return 1 + sum(taille(p) for p in arbre[2])
+
+def mesure(arbre):
+    """Ordre des preuves pour --shortest : d'abord la taille, puis la profondeur."""
+    return (taille(arbre), profondeur(arbre))
+
+def texte_preuve(arbre, s, lemmes=None, developpe=False):
+    """Ecrit la preuve dans la syntaxe des scripts. lemmes : {cle de sous-preuve : nom} (--share) ;
+    une sous-preuve nommee est remplacee par son nom, sauf a la racine si developpe (sa definition)."""
+    if lemmes and not developpe and cle(arbre) in lemmes:
+        return lemmes[cle(arbre)]
+    nom, args, preuves, but = arbre
+    args = [resout(a, s) for a in args]
+    # une variable restee libre peut recevoir n'importe quel terme : on prend [*]
+    args = [sans_variables(a, IDENT) for a in args]
+    inst = nom + ''.join(' ' + parenthese(show(a)) for a in args)
+    if not preuves:
+        return inst if not args else '$(' + inst + ')'
+    # une sous-preuve s'ecrit toujours comme un nom ou un bloc $(...) : pas de parentheses a ajouter ;
+    # le but n'est examine qu'une fois, ensuite g est une application, toujours entre parentheses
+    g = parenthese(show(sans_variables(resout(but, s), IDENT)))
+    for i, p in enumerate(reversed(preuves)):
+        g = texte_preuve(p, s, lemmes) + ' ' + (g if i == 0 else '(' + g + ')')
+    return '$(' + g + ' ; ' + inst + ')'
+
+# ---------------------------------------------------------------- partage des sous-preuves (--share)
+def cle(arbre):
+    """Cle d'une sous-preuve (resolue) : deux sous-preuves de meme cle ont le meme texte."""
+    nom, args, preuves, but = arbre
+    return (nom, tuple(sans_variables(a, IDENT) for a in args), tuple(cle(p) for p in preuves),
+            sans_variables(but, IDENT))
+
+def partage(arbres):
+    """Choisit les sous-preuves a nommer : celles qui apparaitraient au moins deux fois dans le texte
+    final (dans les preuves ou dans les definitions des autres lemmes) et qui ne sont pas un simple
+    axiome. Renvoie (lemmes {cle : nom}, definitions [(nom, texte)] dans l'ordre ou les ecrire)."""
+    uniques = {}
+    def collecte(a):
+        k = cle(a)
+        if k not in uniques:
+            uniques[k] = a
+            for p in a[2]:
+                collecte(p)
+    for a in arbres:
+        collecte(a)
+    # nombre d'apparitions dans le texte final ; une sous-preuve est plus petite que celle qui la
+    # contient, donc on traite par taille decroissante : tous les parents passent avant les enfants
+    apparitions = dict.fromkeys(uniques, 0)
+    for a in arbres:
+        apparitions[cle(a)] += 1
+    nommees = []
+    for k in sorted(uniques, key=lambda k: -taille(uniques[k])):
+        c = apparitions[k]
+        if c >= 2 and uniques[k][2]:
+            nommees.append(k); c = 1          # ecrite une seule fois, dans sa definition
+        for p in uniques[k][2]:
+            apparitions[cle(p)] += c
+    lemmes, n = {}, 0
+    for k in reversed(nommees):              # les plus petites d'abord : chacune n'utilise que les precedentes
+        n += 1
+        while 'lemma%d' % n in faith.macros:
+            n += 1
+        lemmes[k] = 'lemma%d' % n
+    definitions = [(lemmes[k], texte_preuve(uniques[k], {}, lemmes, True)) for k in reversed(nommees)]
+    return lemmes, definitions
+
+def definit_lemmes(definitions, preuves_sans_partage, preuves):
+    """Affiche les definitions, les enregistre pour faith ; renvoie leur texte pour pl et --write."""
+    texte = ''
+    for nom, t in definitions:
+        print('& %s (%s).' % (nom, t))
+        faith.macros[nom] = parse(t)
+        texte += '& %s (%s).\n' % (nom, t)
+    avant = sum(len(p) for p in preuves_sans_partage)
+    apres = sum(len(p) for p in preuves) + sum(len(t) for _, t in definitions)
+    print('sharing: %d lemma(s), %d characters instead of %d' % (len(definitions), apres, avant))
+    return texte
+
+def parenthese(x):
+    """Ajoute des parentheses sauf si x est un nom ou un seul bloc [..], (..) ou $(..)."""
+    if re.fullmatch(r"[A-Za-z0-9_'*]+", x):
+        return x
+    debut = 2 if x.startswith('$(') else 1 if x[:1] in '([' else 0
+    if debut:
+        niveau = 0
+        for i, c in enumerate(x[debut - 1:], debut - 1):
+            niveau += c in '([' and 1 or c in ')]' and -1 or 0
+            if niveau == 0:
+                if i == len(x) - 1:
+                    return x
+                break
+    return '(' + x + ')'
+
+def cherche(clauses, l, prof_max=20, trace=False):
+    """Approfondissement iteratif. Renvoie (texte de preuve, profondeur) ou (None, raison)."""
+    for prof in range(1, prof_max + 1):
+        r = Recherche(clauses, trace)
+        for s, arbre in r.prouve(l, {}, prof, []):
+            return texte_preuve(arbre, s), prof
+        if not r.limite_atteinte:
+            return None, 'no proof (search space exhausted at depth %d)' % prof
+    return None, 'no proof found up to depth %d' % prof_max
+
+# ---------------------------------------------------------------- buts avec variables
+def lire_but(l_txt):
+    """Lit le but ; les noms ?x sont des variables. Renvoie (terme, liste des noms de variables)."""
+    noms = []
+    def remplace(m):
+        if m.group(1) not in noms:
+            noms.append(m.group(1))
+        return '__var_' + m.group(1)
+    t = nf(parse(re.sub(r'\?([A-Za-z_][A-Za-z0-9_]*)', remplace, l_txt)))
+    def conv(u):
+        if u[0] == 's' and u[1].startswith('__var_'):
+            return ('?', noms.index(u[1][6:]))
+        if u[0] in ('v', 's'):
+            return u
+        return (u[0],) + tuple(conv(v) for v in u[1:])
+    return conv(t), noms
+
+def nomme_libres(t):
+    """Remplace la variable ('?', k) par le symbole _k+1 (pour l'affichage)."""
+    if t[0] == '?':
+        return ('s', '_%d' % (t[1] + 1))
+    if t[0] in ('v', 's'):
+        return t
+    return (t[0],) + tuple(nomme_libres(u) for u in t[1:])
+
+def verifie(preuve, l, r, l_txt, r_txt, fichier, pl, lemmes_txt=''):
+    """Verifie la preuve par faith et, si pl est donne, par pl ; affiche le resultat.
+    lemmes_txt : definitions des lemmes (--share), deja enregistrees pour faith."""
+    if '=' in preuve or '=' in lemmes_txt:
+        print('ERROR: the proof introduces an "="'); return False
+    ok = verifie_faith(preuve, l, r)
+    print('faith check: ' + ('ok' if ok else 'FAILED'))
+    if pl:
+        ok_pl, c = verifie_pl(pl, fichier, preuve, l_txt, r_txt, lemmes_txt)
+        print('%s check: %s' % (os.path.basename(pl), 'ok' if ok_pl else 'FAILED %s' % (c,)))
+        ok = ok and ok_pl
+    return ok
+
+def toutes_reponses(clauses, l, noms, r, r_txt, fichier, opts):
+    """Affiche toutes les reponses d'un but avec variables, chacune avec sa preuve verifiee."""
+    tab = Tabulation(clauses, opts['max'], opts['trace'], opts['court'], opts['prof_termes'])
+    reps, complet, info = tab.toutes(l)
+    ok = True
+    lemmes = None
+    if opts['share'] and reps:
+        lemmes, definitions = partage([a for _, a, _ in reps])
+        opts['lemmes'] = definit_lemmes(definitions, [texte_preuve(a, {}) for _, a, _ in reps],
+                                        [texte_preuve(a, {}, lemmes) for _, a, _ in reps])
+    for i, (rep, arbre, nv) in enumerate(reps, 1):
+        # valeurs des variables du but : unification de la reponse (renommee) avec le but
+        s = unifie(l, renomme(rep, len(noms)), {})
+        libres = {}   # variables restees libres, nommees _1, _2, ... dans l'ordre d'apparition
+        nomme = lambda t: show(sans_variables(nomme_libres(canonique(resout(t, s), libres)), None))
+        valeurs = ', '.join('%s = %s' % (x, nomme(('?', j))) for j, x in enumerate(noms))
+        general = nomme(l)
+        inst = sans_variables(rep, IDENT)   # dans la preuve, une variable restee libre est remplacee par [*]
+        inst_txt = show(inst)
+        preuve = texte_preuve(arbre, {}, lemmes)
+        print('answer %d: %s   (%s)' % (i, general, valeurs))
+        if libres:
+            print('(%s: any value; proof given for [*])' % ', '.join('_%d' % (k + 1) for k in range(len(libres))))
+        if opts['court']:
+            print('proof (depth %d, size %d): %s' % (profondeur(arbre), taille(arbre), preuve))
+        else:
+            print('proof (depth %d): %s' % (profondeur(arbre), preuve))
+        ok = verifie(preuve, inst, r, inst_txt, r_txt, fichier, opts['pl'], opts['lemmes']) and ok
+        opts['ecrits'].append(('answer %d: %s' % (i, general), inst_txt, r_txt, preuve))
+    if complet:
+        print('%d answer(s), full list%s (%s)' % (len(reps), ', shortest proofs' if opts['court'] else '', info))
+    else:
+        print('%d answer(s), list possibly incomplete%s (%s)'
+              % (len(reps), ', proofs possibly not the shortest' if opts['court'] else '', info))
+    if not reps:
+        if opts['why']:
+            tab.explique(l)
+        return 1
+    return 0 if ok else 3
+
+def ecrit_si_demande(code, fichier, l_txt, opts):
+    """Avec --write, ecrit le script si des preuves ont ete trouvees et toutes verifiees."""
+    if not opts['write'] or not opts['ecrits']:
+        return code
+    if code != 0:
+        print('script not written: a proof failed its check'); return code
+    return code if ecrit_script(fichier, opts['write'], l_txt, opts['ecrits'], opts['pl'], opts['lemmes']) else 3
+
+# ---------------------------------------------------------------- verification
+def verifie_faith(preuve, l, r):
+    L, R = concl(parse(preuve))
+    return equiv(L, l) and equiv(R, r)
+
+def enonce_preuve(l_txt, r_txt, preuve):
+    """Texte ajoute au script : le but (pl affiche sa conclusion reduite), puis la preuve."""
+    return '$((%s) = (%s)).\n%s.\n' % (l_txt, r_txt, preuve)
+
+def lance_pl(pl, script):
+    """Execute pl -Q sur le texte du script ; renvoie la liste des conclusions (proves, equals)."""
+    with tempfile.NamedTemporaryFile('w', suffix='.prf', delete=False) as f:
+        f.write(script); nom = f.name
+    try:
+        out = subprocess.run([pl, '-Q', nom], capture_output=True, text=True, timeout=60).stdout
+    finally:
+        os.unlink(nom)
+    return re.findall(r'proves\s*:\s*(.*)\nequals\s*:\s*(.*)', out)
+
+def verifie_pl(pl, fichier, preuve, l_txt, r_txt, lemmes_txt=''):
+    """Fait verifier la preuve par pl : sa conclusion doit s'afficher comme celle de (l) = (r)."""
+    with open(fichier) as f:
+        script = f.read()
+    concls = lance_pl(pl, script + '\n' + lemmes_txt + enonce_preuve(l_txt, r_txt, preuve))
+    return len(concls) >= 2 and concls[-1] == concls[-2], concls[-1] if concls else None
+
+# ---------------------------------------------------------------- ecriture du resultat (--write)
+def ecrit_script(fichier, sortie, but_txt, ecrits, pl, lemmes_txt='', programme='backward_chaining.py'):
+    """Ecrit dans sortie le script d'origine suivi, pour chaque preuve, du but et de la preuve.
+    ecrits : liste de (commentaire, l, r, preuve). Avec pl, le script ecrit est execute et chaque
+    preuve doit avoir la meme conclusion que le but qui la precede."""
+    with open(fichier) as f:
+        script = f.read()
+    if not script.endswith('\n'):
+        script += '\n'
+    script += '\n# ---- Proofs found by %s, goal: %s ----\n' % (programme, but_txt)
+    if lemmes_txt:
+        script += '# shared sub-proofs\n' + lemmes_txt
+    for commentaire, l_txt, r_txt, preuve in ecrits:
+        if commentaire:
+            script += '# %s\n' % commentaire
+        script += enonce_preuve(l_txt, r_txt, preuve)
+    try:
+        with open(sortie, 'w') as f:
+            f.write(script)
+    except OSError as e:
+        print('script not written: %s' % e); return False
+    print('script written: %s (%d proof(s))' % (sortie, len(ecrits)))
+    if pl:
+        concls = lance_pl(pl, script)[-2 * len(ecrits):]
+        ok = len(concls) == 2 * len(ecrits) and all(concls[i] == concls[i + 1] for i in range(0, len(concls), 2))
+        print('%s check of %s: %s' % (os.path.basename(pl), sortie, 'ok' if ok else 'FAILED'))
+        return ok
+    return True
+
+def texte_partage(arbre, opts):
+    """Texte de la preuve ; avec --share, apres affichage des lemmes."""
+    if not opts['share']:
+        return texte_preuve(arbre, {})
+    lemmes, definitions = partage([arbre])
+    preuve = texte_preuve(arbre, {}, lemmes)
+    opts['lemmes'] = definit_lemmes(definitions, [texte_preuve(arbre, {})], [preuve])
+    return preuve
+
+# ---------------------------------------------------------------- programme principal
+def main(argv):
+    args, opts, i = [], {'prof': 20, 'pl': None, 'trace': False, 'id': False, 'max': 100000, 'court': False,
+                       'write': None, 'ecrits': [], 'share': False, 'lemmes': '',
+                       'why': False, 'prof_termes': None}, 0
+    while i < len(argv):
+        if argv[i] == '--depth': opts['prof'] = int(argv[i + 1]); i += 2
+        elif argv[i] == '--max': opts['max'] = int(argv[i + 1]); i += 2
+        elif argv[i] == '--id': opts['id'] = True; i += 1
+        elif argv[i] == '--shortest': opts['court'] = True; i += 1
+        elif argv[i] == '--write': opts['write'] = argv[i + 1]; i += 2
+        elif argv[i] == '--share': opts['share'] = True; i += 1
+        elif argv[i] == '--why': opts['why'] = True; i += 1
+        elif argv[i] == '--term-depth': opts['prof_termes'] = int(argv[i + 1]); i += 2
+        elif argv[i] == '--pl': opts['pl'] = argv[i + 1]; i += 2
+        elif argv[i] == '--trace': opts['trace'] = True; i += 1
+        else: args.append(argv[i]); i += 1
+    if len(args) < 2:
+        print('usage: python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--share] [--why] [--term-depth N] [--write OUT.prf] [--id [--depth N]]'); return 2
+    fichier, l_txt = args[0], args[1]
+    if opts['write'] and os.path.exists(opts['write']) and os.path.samefile(opts['write'], fichier):
+        print('--write: the output file must differ from the input script'); return 2
+    r_txt = args[2] if len(args) > 2 else '[*]'
+    with open(fichier) as f:
+        axiomes = lire_axiomes(f.read())
+    clauses = []
+    for nom, t in axiomes:
+        c = en_clause(nom, t)
+        if c is None:
+            print('axiom ignored (not of the form ... = [*]): ' + nom)
+        else:
+            clauses.append(c)
+    l, noms = lire_but(l_txt)
+    r = nf(parse(r_txt))
+    if r != IDENT:
+        print('goal not handled: the right-hand side must be [*]'); return 2
+    if noms:
+        if opts['id']:
+            print('goal variables (?x) require tabling (without --id)'); return 2
+        return ecrit_si_demande(toutes_reponses(clauses, l, noms, r, r_txt, fichier, opts), fichier, l_txt, opts)
+    if opts['id'] and opts['court']:
+        print('--shortest requires tabling (without --id)'); return 2
+    if opts['id'] and opts['share']:
+        print('--share requires tabling (without --id)'); return 2
+    if opts['id'] and opts['why']:
+        print('--why requires tabling (without --id)'); return 2
+    if opts['id'] and opts['prof_termes'] is not None:
+        print('--term-depth requires tabling (without --id)'); return 2
+    if opts['id']:
+        # ancienne methode : approfondissement iteratif sans tabulation
+        preuve, info = cherche(clauses, l, opts['prof'], opts['trace'])
+        if preuve is None:
+            print(info); return 1
+        print('proof (depth %d): %s' % (info, preuve))
+    elif opts['court']:
+        # preuve la plus courte : il faut le point fixe complet (on ne s'arrete pas a la premiere preuve)
+        tab = Tabulation(clauses, opts['max'], opts['trace'], True, opts['prof_termes'])
+        reps, complet, info = tab.toutes(l)
+        if not reps:
+            print(('no proof (%s)' if complet else 'no proof found (%s)') % info)
+            if opts['why']:
+                tab.explique(l)
+            return 1
+        arbre = reps[0][1]
+        preuve = texte_partage(arbre, opts)
+        print('proof (depth %d, size %d): %s' % (profondeur(arbre), taille(arbre), preuve))
+        print(('shortest proof (%s)' if complet else 'proof possibly not the shortest (%s)') % info)
+    else:
+        tab = Tabulation(clauses, opts['max'], opts['trace'], False, opts['prof_termes'])
+        arbre, info = tab.cherche(l)
+        if arbre is None:
+            print(info)
+            if opts['why']:
+                tab.explique(l)
+            return 1
+        preuve = texte_partage(arbre, opts)
+        print('proof (depth %d, %d passes): %s' % (profondeur(arbre), info, preuve))
+    code = 0 if verifie(preuve, l, r, l_txt, r_txt, fichier, opts['pl'], opts['lemmes']) else 3
+    opts['ecrits'].append(('', l_txt, r_txt, preuve))
+    return ecrit_si_demande(code, fichier, l_txt, opts)
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
