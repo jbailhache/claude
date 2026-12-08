@@ -1,0 +1,5 @@
+sharing: 0 lemma(s), 64 characters instead of 64
+proof (depth 2, 1 passes): $(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles)
+faith check: ok
+pl check: ok
+exit code: 0

@@ -102,5 +102,11 @@ bc court_id         "$T/court.prf" "ch z d" --shortest --id
 # Écriture du résultat dans un script (--write), relu par la version testée
 bcw ecrit           famille.prf "grandparent allan charles"
 bcw ecrit_var       "$T/court.prf" "ch ?x d" --shortest
+# Partage des sous-preuves (--share) : lemmes & lemma1 (...).
+bc partage          "$T/partage.prf" "common brenda charles eve" --share
+bc partage_var      famille.prf "ancestor ?x eve" --share
+bc partage_aucun    famille.prf "grandparent allan charles" --share
+bc partage_id       famille.prf "grandparent allan charles" --share --id
+bcw partage_ecrit   "$T/court.prf" "ch ?x d" --shortest --share
 rm -rf "$TMP"
 exit $fail

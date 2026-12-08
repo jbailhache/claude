@@ -10,12 +10,13 @@
 # and, with --pl, by pl-v15.
 #
 # Usage (from python/):
-#   python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--write OUT.prf] [--id [--prof N]]
+#   python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--share] [--write OUT.prf] [--id [--prof N]]
 #   example: python3 backward_chaining.py ../scripts/grandparent-v9a.prf "grandparent allan charles"
 # A goal may contain variables ?x: all answers are then listed, each with its proof
 #   example: python3 backward_chaining.py famille.prf "ancestor allan ?x"
 # With --shortest, each proof given is a shortest one (fewest axiom uses, then least depth)
 # With --write OUT.prf, the input script followed by each goal and its proof is written to OUT.prf
+# With --share, sub-proofs that would be written several times are defined once as lemmas (& lemma1 (...).)
 #
 # ------------------------------------------------------------------------------------------------
 #
@@ -31,12 +32,13 @@
 # et, avec --pl, par pl-v15.
 #
 # Utilisation (depuis python/) :
-#   python3 backward_chaining.py FICHIER.prf "l" ["r"] [--pl CHEMIN_DE_PL] [--trace] [--max N] [--shortest] [--write SORTIE.prf] [--id [--prof N]]
+#   python3 backward_chaining.py FICHIER.prf "l" ["r"] [--pl CHEMIN_DE_PL] [--trace] [--max N] [--shortest] [--share] [--write SORTIE.prf] [--id [--prof N]]
 #   exemple : python3 backward_chaining.py ../scripts/grandparent-v9a.prf "grandparent allan charles"
 # Un but peut contenir des variables ?x : toutes les reponses sont alors listees, chacune avec sa preuve
 #   exemple : python3 backward_chaining.py famille.prf "ancestor allan ?x"
 # Avec --shortest, chaque preuve donnee est l'une des plus courtes (le moins d'axiomes, puis le moins profonde)
 # Avec --write SORTIE.prf, le script d'entree suivi de chaque but et de sa preuve est ecrit dans SORTIE.prf
+# Avec --share, les sous-preuves qui seraient ecrites plusieurs fois sont definies une fois (& lemma1 (...).)
 import sys, re, subprocess, tempfile, os
 import faith
 from faith import parse, concl, equiv, nf, show
@@ -354,8 +356,11 @@ def mesure(arbre):
     """Ordre des preuves pour --shortest : d'abord la taille, puis la profondeur."""
     return (taille(arbre), profondeur(arbre))
 
-def texte_preuve(arbre, s):
-    """Ecrit la preuve dans la syntaxe des scripts."""
+def texte_preuve(arbre, s, lemmes=None, developpe=False):
+    """Ecrit la preuve dans la syntaxe des scripts. lemmes : {cle de sous-preuve : nom} (--share) ;
+    une sous-preuve nommee est remplacee par son nom, sauf a la racine si developpe (sa definition)."""
+    if lemmes and not developpe and cle(arbre) in lemmes:
+        return lemmes[cle(arbre)]
     nom, args, preuves, but = arbre
     args = [resout(a, s) for a in args]
     # une variable restee libre peut recevoir n'importe quel terme : on prend [*]
@@ -365,8 +370,61 @@ def texte_preuve(arbre, s):
         return inst if not args else '$(' + inst + ')'
     g = show(sans_variables(resout(but, s), IDENT))
     for p in reversed(preuves):
-        g = parenthese(texte_preuve(p, s)) + ' ' + parenthese(g)
+        g = parenthese(texte_preuve(p, s, lemmes)) + ' ' + parenthese(g)
     return '$(' + g + ' ; ' + inst + ')'
+
+# ---------------------------------------------------------------- partage des sous-preuves (--share)
+def cle(arbre):
+    """Cle d'une sous-preuve (resolue) : deux sous-preuves de meme cle ont le meme texte."""
+    nom, args, preuves, but = arbre
+    return (nom, tuple(sans_variables(a, IDENT) for a in args), tuple(cle(p) for p in preuves),
+            sans_variables(but, IDENT))
+
+def partage(arbres):
+    """Choisit les sous-preuves a nommer : celles qui apparaitraient au moins deux fois dans le texte
+    final (dans les preuves ou dans les definitions des autres lemmes) et qui ne sont pas un simple
+    axiome. Renvoie (lemmes {cle : nom}, definitions [(nom, texte)] dans l'ordre ou les ecrire)."""
+    uniques = {}
+    def collecte(a):
+        k = cle(a)
+        if k not in uniques:
+            uniques[k] = a
+            for p in a[2]:
+                collecte(p)
+    for a in arbres:
+        collecte(a)
+    # nombre d'apparitions dans le texte final ; une sous-preuve est plus petite que celle qui la
+    # contient, donc on traite par taille decroissante : tous les parents passent avant les enfants
+    apparitions = dict.fromkeys(uniques, 0)
+    for a in arbres:
+        apparitions[cle(a)] += 1
+    nommees = []
+    for k in sorted(uniques, key=lambda k: -taille(uniques[k])):
+        c = apparitions[k]
+        if c >= 2 and uniques[k][2]:
+            nommees.append(k); c = 1          # ecrite une seule fois, dans sa definition
+        for p in uniques[k][2]:
+            apparitions[cle(p)] += c
+    lemmes, n = {}, 0
+    for k in reversed(nommees):              # les plus petites d'abord : chacune n'utilise que les precedentes
+        n += 1
+        while 'lemma%d' % n in faith.macros:
+            n += 1
+        lemmes[k] = 'lemma%d' % n
+    definitions = [(lemmes[k], texte_preuve(uniques[k], {}, lemmes, True)) for k in reversed(nommees)]
+    return lemmes, definitions
+
+def definit_lemmes(definitions, preuves_sans_partage, preuves):
+    """Affiche les definitions, les enregistre pour faith ; renvoie leur texte pour pl et --write."""
+    texte = ''
+    for nom, t in definitions:
+        print('& %s (%s).' % (nom, t))
+        faith.macros[nom] = parse(t)
+        texte += '& %s (%s).\n' % (nom, t)
+    avant = sum(len(p) for p in preuves_sans_partage)
+    apres = sum(len(p) for p in preuves) + sum(len(t) for _, t in definitions)
+    print('sharing: %d lemma(s), %d characters instead of %d' % (len(definitions), apres, avant))
+    return texte
 
 def parenthese(x):
     """Ajoute des parentheses sauf si x est un nom ou un seul bloc [..], (..) ou $(..)."""
@@ -418,14 +476,15 @@ def nomme_libres(t):
         return t
     return (t[0],) + tuple(nomme_libres(u) for u in t[1:])
 
-def verifie(preuve, l, r, l_txt, r_txt, fichier, pl):
-    """Verifie la preuve par faith et, si pl est donne, par pl ; affiche le resultat."""
-    if '=' in preuve:
+def verifie(preuve, l, r, l_txt, r_txt, fichier, pl, lemmes_txt=''):
+    """Verifie la preuve par faith et, si pl est donne, par pl ; affiche le resultat.
+    lemmes_txt : definitions des lemmes (--share), deja enregistrees pour faith."""
+    if '=' in preuve or '=' in lemmes_txt:
         print('ERROR: the proof introduces an "="'); return False
     ok = verifie_faith(preuve, l, r)
     print('faith check: ' + ('ok' if ok else 'FAILED'))
     if pl:
-        ok_pl, c = verifie_pl(pl, fichier, preuve, l_txt, r_txt)
+        ok_pl, c = verifie_pl(pl, fichier, preuve, l_txt, r_txt, lemmes_txt)
         print('%s check: %s' % (os.path.basename(pl), 'ok' if ok_pl else 'FAILED %s' % (c,)))
         ok = ok and ok_pl
     return ok
@@ -434,6 +493,11 @@ def toutes_reponses(clauses, l, noms, r, r_txt, fichier, opts):
     """Affiche toutes les reponses d'un but avec variables, chacune avec sa preuve verifiee."""
     reps, complet, info = Tabulation(clauses, opts['max'], opts['trace'], opts['court']).toutes(l)
     ok = True
+    lemmes = None
+    if opts['share'] and reps:
+        lemmes, definitions = partage([a for _, a, _ in reps])
+        opts['lemmes'] = definit_lemmes(definitions, [texte_preuve(a, {}) for _, a, _ in reps],
+                                        [texte_preuve(a, {}, lemmes) for _, a, _ in reps])
     for i, (rep, arbre, nv) in enumerate(reps, 1):
         # valeurs des variables du but : unification de la reponse (renommee) avec le but
         s = unifie(l, renomme(rep, len(noms)), {})
@@ -443,7 +507,7 @@ def toutes_reponses(clauses, l, noms, r, r_txt, fichier, opts):
         general = nomme(l)
         inst = sans_variables(rep, IDENT)   # dans la preuve, une variable restee libre est remplacee par [*]
         inst_txt = show(inst)
-        preuve = texte_preuve(arbre, {})
+        preuve = texte_preuve(arbre, {}, lemmes)
         print('answer %d: %s   (%s)' % (i, general, valeurs))
         if libres:
             print('(%s: any value; proof given for [*])' % ', '.join('_%d' % (k + 1) for k in range(len(libres))))
@@ -451,7 +515,7 @@ def toutes_reponses(clauses, l, noms, r, r_txt, fichier, opts):
             print('proof (depth %d, size %d): %s' % (profondeur(arbre), taille(arbre), preuve))
         else:
             print('proof (depth %d): %s' % (profondeur(arbre), preuve))
-        ok = verifie(preuve, inst, r, inst_txt, r_txt, fichier, opts['pl']) and ok
+        ok = verifie(preuve, inst, r, inst_txt, r_txt, fichier, opts['pl'], opts['lemmes']) and ok
         opts['ecrits'].append(('answer %d: %s' % (i, general), inst_txt, r_txt, preuve))
     if complet:
         print('%d answer(s), full list%s (%s)' % (len(reps), ', shortest proofs' if opts['court'] else '', info))
@@ -468,7 +532,7 @@ def ecrit_si_demande(code, fichier, l_txt, opts):
         return code
     if code != 0:
         print('script not written: a proof failed its check'); return code
-    return code if ecrit_script(fichier, opts['write'], l_txt, opts['ecrits'], opts['pl']) else 3
+    return code if ecrit_script(fichier, opts['write'], l_txt, opts['ecrits'], opts['pl'], opts['lemmes']) else 3
 
 # ---------------------------------------------------------------- verification
 def verifie_faith(preuve, l, r):
@@ -489,15 +553,15 @@ def lance_pl(pl, script):
         os.unlink(nom)
     return re.findall(r'proves\s*:\s*(.*)\nequals\s*:\s*(.*)', out)
 
-def verifie_pl(pl, fichier, preuve, l_txt, r_txt):
+def verifie_pl(pl, fichier, preuve, l_txt, r_txt, lemmes_txt=''):
     """Fait verifier la preuve par pl : sa conclusion doit s'afficher comme celle de (l) = (r)."""
     with open(fichier) as f:
         script = f.read()
-    concls = lance_pl(pl, script + '\n' + enonce_preuve(l_txt, r_txt, preuve))
+    concls = lance_pl(pl, script + '\n' + lemmes_txt + enonce_preuve(l_txt, r_txt, preuve))
     return len(concls) >= 2 and concls[-1] == concls[-2], concls[-1] if concls else None
 
 # ---------------------------------------------------------------- ecriture du resultat (--write)
-def ecrit_script(fichier, sortie, but_txt, ecrits, pl):
+def ecrit_script(fichier, sortie, but_txt, ecrits, pl, lemmes_txt=''):
     """Ecrit dans sortie le script d'origine suivi, pour chaque preuve, du but et de la preuve.
     ecrits : liste de (commentaire, l, r, preuve). Avec pl, le script ecrit est execute et chaque
     preuve doit avoir la meme conclusion que le but qui la precede."""
@@ -506,6 +570,8 @@ def ecrit_script(fichier, sortie, but_txt, ecrits, pl):
     if not script.endswith('\n'):
         script += '\n'
     script += '\n# ---- Proofs found by backward_chaining.py, goal: %s ----\n' % but_txt
+    if lemmes_txt:
+        script += '# shared sub-proofs\n' + lemmes_txt
     for commentaire, l_txt, r_txt, preuve in ecrits:
         if commentaire:
             script += '# %s\n' % commentaire
@@ -523,21 +589,31 @@ def ecrit_script(fichier, sortie, but_txt, ecrits, pl):
         return ok
     return True
 
+def texte_partage(arbre, opts):
+    """Texte de la preuve ; avec --share, apres affichage des lemmes."""
+    if not opts['share']:
+        return texte_preuve(arbre, {})
+    lemmes, definitions = partage([arbre])
+    preuve = texte_preuve(arbre, {}, lemmes)
+    opts['lemmes'] = definit_lemmes(definitions, [texte_preuve(arbre, {})], [preuve])
+    return preuve
+
 # ---------------------------------------------------------------- programme principal
 def main(argv):
     args, opts, i = [], {'prof': 20, 'pl': None, 'trace': False, 'id': False, 'max': 100000, 'court': False,
-                       'write': None, 'ecrits': []}, 0
+                       'write': None, 'ecrits': [], 'share': False, 'lemmes': ''}, 0
     while i < len(argv):
         if argv[i] == '--prof': opts['prof'] = int(argv[i + 1]); i += 2
         elif argv[i] == '--max': opts['max'] = int(argv[i + 1]); i += 2
         elif argv[i] == '--id': opts['id'] = True; i += 1
         elif argv[i] == '--shortest': opts['court'] = True; i += 1
         elif argv[i] == '--write': opts['write'] = argv[i + 1]; i += 2
+        elif argv[i] == '--share': opts['share'] = True; i += 1
         elif argv[i] == '--pl': opts['pl'] = argv[i + 1]; i += 2
         elif argv[i] == '--trace': opts['trace'] = True; i += 1
         else: args.append(argv[i]); i += 1
     if len(args) < 2:
-        print('usage: python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--write OUT.prf] [--id [--prof N]]'); return 2
+        print('usage: python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--share] [--write OUT.prf] [--id [--prof N]]'); return 2
     fichier, l_txt = args[0], args[1]
     if opts['write'] and os.path.exists(opts['write']) and os.path.samefile(opts['write'], fichier):
         print('--write: the output file must differ from the input script'); return 2
@@ -561,6 +637,8 @@ def main(argv):
         return ecrit_si_demande(toutes_reponses(clauses, l, noms, r, r_txt, fichier, opts), fichier, l_txt, opts)
     if opts['id'] and opts['court']:
         print('--shortest requires tabling (without --id)'); return 2
+    if opts['id'] and opts['share']:
+        print('--share requires tabling (without --id)'); return 2
     if opts['id']:
         # ancienne methode : approfondissement iteratif sans tabulation
         preuve, info = cherche(clauses, l, opts['prof'], opts['trace'])
@@ -573,16 +651,16 @@ def main(argv):
         if not reps:
             print(('no proof (%s)' if complet else 'no proof found (%s)') % info); return 1
         arbre = reps[0][1]
-        preuve = texte_preuve(arbre, {})
+        preuve = texte_partage(arbre, opts)
         print('proof (depth %d, size %d): %s' % (profondeur(arbre), taille(arbre), preuve))
         print(('shortest proof (%s)' if complet else 'proof possibly not the shortest (%s)') % info)
     else:
         arbre, info = Tabulation(clauses, opts['max'], opts['trace']).cherche(l)
         if arbre is None:
             print(info); return 1
-        preuve = texte_preuve(arbre, {})
+        preuve = texte_partage(arbre, opts)
         print('proof (depth %d, %d passes): %s' % (profondeur(arbre), info, preuve))
-    code = 0 if verifie(preuve, l, r, l_txt, r_txt, fichier, opts['pl']) else 3
+    code = 0 if verifie(preuve, l, r, l_txt, r_txt, fichier, opts['pl'], opts['lemmes']) else 3
     opts['ecrits'].append(('', l_txt, r_txt, preuve))
     return ecrit_si_demande(code, fichier, l_txt, opts)
 

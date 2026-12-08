@@ -1,0 +1,22 @@
+& lemma1 ($(f4 (ancestor dave eve) ; anc1 dave eve)).
+& lemma2 ($(f3 (lemma1 (ancestor charles eve)) ; anc2 charles dave eve)).
+& lemma3 ($(f2 (lemma2 (ancestor brenda eve)) ; anc2 brenda charles eve)).
+sharing: 3 lemma(s), 241 characters instead of 494
+answer 1: ancestor dave eve   (x = dave)
+proof (depth 2): lemma1
+faith check: ok
+pl check: ok
+answer 2: ancestor allan eve   (x = allan)
+proof (depth 5): $(f1 (lemma3 (ancestor allan eve)) ; anc2 allan brenda eve)
+faith check: ok
+pl check: ok
+answer 3: ancestor brenda eve   (x = brenda)
+proof (depth 4): lemma3
+faith check: ok
+pl check: ok
+answer 4: ancestor charles eve   (x = charles)
+proof (depth 3): lemma2
+faith check: ok
+pl check: ok
+4 answer(s), full list (tabling complete: 32 calls, 46 answers, 2 passes)
+exit code: 0

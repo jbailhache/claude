@@ -1,0 +1,6 @@
+& lemma1 ($(p3 ($(p4 (ancestor dave eve) ; anc1 dave eve) (ancestor charles eve)) ; anc2 charles dave eve)).
+sharing: 1 lemma(s), 223 characters instead of 307
+proof (depth 5, 1 passes): $($(p2 (lemma1 (ancestor brenda eve)) ; anc2 brenda charles eve) (lemma1 (common brenda charles eve)) ; com brenda charles eve)
+faith check: ok
+pl check: ok
+exit code: 0

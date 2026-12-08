@@ -1,0 +1,10 @@
+# Partage des sous-preuves (backward_chaining.py --share).
+# Une chaine de parents et une regle "ancetre commun" : la preuve de common brenda charles eve contient
+# deux fois la preuve de ancestor charles eve (directement et dans celle de ancestor brenda eve).
+& p1 (parent allan brenda = [*]).
+& p2 (parent brenda charles = [*]).
+& p3 (parent charles dave = [*]).
+& p4 (parent dave eve = [*]).
+& anc1 ^x ^y (parent x y (ancestor x y) = [*]).
+& anc2 ^x ^y ^z (parent x y (ancestor y z (ancestor x z)) = [*]).
+& com ^x ^y ^z (ancestor x z (ancestor y z (common x y z)) = [*]).
