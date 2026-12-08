@@ -1,0 +1,7 @@
+& lemma1 ($(prop1 (prop1 (prop (imp p1 p1))) ; propimp p1 p1)).
+& lemma2 ($(prop1 (lemma1 (prop (imp p1 (imp p1 p1)))) ; propimp p1 (imp p1 p1))).
+sharing: 2 lemma(s), 887 characters instead of 1299
+proof (depth 6, 6 passes): $(lemma2 (lemma1 ($($(prop1 ($(lemma1 (prop1 (prop (imp (imp p1 p1) p1))) ; propimp (imp p1 p1) p1) (prop (imp p1 (imp (imp p1 p1) p1)))) ; propimp p1 (imp (imp p1 p1) p1)) ($(lemma2 (lemma1 (prop (imp (imp p1 (imp p1 p1)) (imp p1 p1)))) ; propimp (imp p1 (imp p1 p1)) (imp p1 p1)) ($(prop1 (lemma1 (prop1 (imp (imp p1 (imp (imp p1 p1) p1)) (imp (imp p1 (imp p1 p1)) (imp p1 p1))))) ; AS p1 (imp p1 p1) p1 ; prop1 (lemma1 (prop1 [*]))) ($(prop1 (lemma1 (imp p1 (imp (imp p1 p1) p1))) ; AK p1 (imp p1 p1) ; prop1 (lemma1 [*])) (imp (imp p1 (imp p1 p1)) (imp p1 p1))))) ; MP (imp p1 (imp (imp p1 p1) p1)) (imp (imp p1 (imp p1 p1)) (imp p1 p1))) ($(prop1 (prop1 (imp p1 (imp p1 p1))) ; AK p1 p1 ; prop1 (prop1 [*])) (imp p1 p1)))) ; MP (imp p1 (imp p1 p1)) (imp p1 p1))
+faith check: ok
+pl check: ok
+exit code: 0

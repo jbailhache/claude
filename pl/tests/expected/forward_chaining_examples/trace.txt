@@ -1,0 +1,7 @@
+fact: nat zero
+fact: nat (s zero)
+fact: nat (s (s zero))
+proof (depth 3, 3 passes): $($(z0 (nat (s zero)) ; zs zero) (nat (s (s zero))) ; zs (s zero))
+faith check: ok
+pl check: ok
+exit code: 0

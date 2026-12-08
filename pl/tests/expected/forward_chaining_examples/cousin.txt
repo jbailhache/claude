@@ -1,0 +1,4 @@
+proof (depth 2, 2 passes): $(f1 (f5 (f2 (f6 (cousin charles gina)))) ; cous charles gina brenda frank allan)
+faith check: ok
+pl check: ok
+exit code: 0

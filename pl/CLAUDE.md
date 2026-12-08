@@ -75,7 +75,9 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `"thm (imp p1 p1)" --term-depth 5` 0,55 s, `safe_logic.prf` `"imp p1 p1" --term-depth 4 --exclude p2,p3,bot`
   1,9 s, mais `top (imp p1 F)` à la profondeur 5 ne termine pas en 10 min (chaînage arrière : 0,06 s) ;
   `--term-depth` écarte des faits généraux (`plus (s (s zero)) ?y …`) dont des instances seraient des
-  réponses. 16 cas dans `tests/expected/forward_chaining/` (+ script écrit).
+  réponses. 16 cas dans `tests/expected/forward_chaining/` (+ script écrit). Exemples :
+  `sh tests/forward_chaining_tests.sh [pl-v1x]` (`pl-v15` par défaut ; 15 exemples et le script écrit, attendus
+  dans `tests/expected/forward_chaining_examples/`).
   `equational_search.py` : buts `l = r` quelconques par réécriture (point 9) ; `python3 equational_search.py
   FICHIER.prf "l" "r" [--pl ../src/pl-v15] [--max N] [--max-size N] [--trace] [--write SORTIE.prf]`. Axiomes
   `^x… (L = R)` utilisés dans les deux sens (source non réduite à une variable, variables de la cible dans la

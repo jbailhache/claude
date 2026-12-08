@@ -1,0 +1,10 @@
+answer 1: plus zero (s (s zero)) (s (s zero))   (a = zero, b = s (s zero))
+proof (depth 1): $(pz (s (s zero)))
+faith check: ok
+pl check: ok
+answer 2: plus (s zero) (s zero) (s (s zero))   (a = s zero, b = s zero)
+proof (depth 2): $($(pz (s zero)) (plus (s zero) (s zero) (s (s zero))) ; ps zero (s zero) (s zero))
+faith check: ok
+pl check: ok
+2 answer(s), list possibly incomplete (facts with terms deeper than 2 discarded; 2 facts, 3 passes)
+exit code: 0
