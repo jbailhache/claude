@@ -1,0 +1,6 @@
+proof (depth 2, 1 passes): $(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles)
+faith check: ok
+pl check: ok
+script written: ecrit.prf (1 proof(s))
+pl check of ecrit.prf: ok
+exit code: 0

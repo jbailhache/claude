@@ -10,11 +10,12 @@
 # and, with --pl, by pl-v15.
 #
 # Usage (from python/):
-#   python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--id [--prof N]]
+#   python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--write OUT.prf] [--id [--prof N]]
 #   example: python3 backward_chaining.py ../scripts/grandparent-v9a.prf "grandparent allan charles"
 # A goal may contain variables ?x: all answers are then listed, each with its proof
 #   example: python3 backward_chaining.py famille.prf "ancestor allan ?x"
 # With --shortest, each proof given is a shortest one (fewest axiom uses, then least depth)
+# With --write OUT.prf, the input script followed by each goal and its proof is written to OUT.prf
 #
 # ------------------------------------------------------------------------------------------------
 #
@@ -30,11 +31,12 @@
 # et, avec --pl, par pl-v15.
 #
 # Utilisation (depuis python/) :
-#   python3 backward_chaining.py FICHIER.prf "l" ["r"] [--pl CHEMIN_DE_PL] [--trace] [--max N] [--shortest] [--id [--prof N]]
+#   python3 backward_chaining.py FICHIER.prf "l" ["r"] [--pl CHEMIN_DE_PL] [--trace] [--max N] [--shortest] [--write SORTIE.prf] [--id [--prof N]]
 #   exemple : python3 backward_chaining.py ../scripts/grandparent-v9a.prf "grandparent allan charles"
 # Un but peut contenir des variables ?x : toutes les reponses sont alors listees, chacune avec sa preuve
 #   exemple : python3 backward_chaining.py famille.prf "ancestor allan ?x"
 # Avec --shortest, chaque preuve donnee est l'une des plus courtes (le moins d'axiomes, puis le moins profonde)
+# Avec --write SORTIE.prf, le script d'entree suivi de chaque but et de sa preuve est ecrit dans SORTIE.prf
 import sys, re, subprocess, tempfile, os
 import faith
 from faith import parse, concl, equiv, nf, show
@@ -450,6 +452,7 @@ def toutes_reponses(clauses, l, noms, r, r_txt, fichier, opts):
         else:
             print('proof (depth %d): %s' % (profondeur(arbre), preuve))
         ok = verifie(preuve, inst, r, inst_txt, r_txt, fichier, opts['pl']) and ok
+        opts['ecrits'].append(('answer %d: %s' % (i, general), inst_txt, r_txt, preuve))
     if complet:
         print('%d answer(s), full list%s (%s)' % (len(reps), ', shortest proofs' if opts['court'] else '', info))
     else:
@@ -459,39 +462,85 @@ def toutes_reponses(clauses, l, noms, r, r_txt, fichier, opts):
         return 1
     return 0 if ok else 3
 
+def ecrit_si_demande(code, fichier, l_txt, opts):
+    """Avec --write, ecrit le script si des preuves ont ete trouvees et toutes verifiees."""
+    if not opts['write'] or not opts['ecrits']:
+        return code
+    if code != 0:
+        print('script not written: a proof failed its check'); return code
+    return code if ecrit_script(fichier, opts['write'], l_txt, opts['ecrits'], opts['pl']) else 3
+
 # ---------------------------------------------------------------- verification
 def verifie_faith(preuve, l, r):
     L, R = concl(parse(preuve))
     return equiv(L, l) and equiv(R, r)
 
-def verifie_pl(pl, fichier, preuve, l_txt, r_txt):
-    """Fait verifier la preuve par pl : sa conclusion doit s'afficher comme celle de (l) = (r)."""
-    with open(fichier) as f:
-        script = f.read()
-    script += '\n$((%s) = (%s)).\n%s.\n' % (l_txt, r_txt, preuve)
+def enonce_preuve(l_txt, r_txt, preuve):
+    """Texte ajoute au script : le but (pl affiche sa conclusion reduite), puis la preuve."""
+    return '$((%s) = (%s)).\n%s.\n' % (l_txt, r_txt, preuve)
+
+def lance_pl(pl, script):
+    """Execute pl -Q sur le texte du script ; renvoie la liste des conclusions (proves, equals)."""
     with tempfile.NamedTemporaryFile('w', suffix='.prf', delete=False) as f:
         f.write(script); nom = f.name
     try:
         out = subprocess.run([pl, '-Q', nom], capture_output=True, text=True, timeout=60).stdout
     finally:
         os.unlink(nom)
-    concls = re.findall(r'proves\s*:\s*(.*)\nequals\s*:\s*(.*)', out)
+    return re.findall(r'proves\s*:\s*(.*)\nequals\s*:\s*(.*)', out)
+
+def verifie_pl(pl, fichier, preuve, l_txt, r_txt):
+    """Fait verifier la preuve par pl : sa conclusion doit s'afficher comme celle de (l) = (r)."""
+    with open(fichier) as f:
+        script = f.read()
+    concls = lance_pl(pl, script + '\n' + enonce_preuve(l_txt, r_txt, preuve))
     return len(concls) >= 2 and concls[-1] == concls[-2], concls[-1] if concls else None
+
+# ---------------------------------------------------------------- ecriture du resultat (--write)
+def ecrit_script(fichier, sortie, but_txt, ecrits, pl):
+    """Ecrit dans sortie le script d'origine suivi, pour chaque preuve, du but et de la preuve.
+    ecrits : liste de (commentaire, l, r, preuve). Avec pl, le script ecrit est execute et chaque
+    preuve doit avoir la meme conclusion que le but qui la precede."""
+    with open(fichier) as f:
+        script = f.read()
+    if not script.endswith('\n'):
+        script += '\n'
+    script += '\n# ---- Proofs found by backward_chaining.py, goal: %s ----\n' % but_txt
+    for commentaire, l_txt, r_txt, preuve in ecrits:
+        if commentaire:
+            script += '# %s\n' % commentaire
+        script += enonce_preuve(l_txt, r_txt, preuve)
+    try:
+        with open(sortie, 'w') as f:
+            f.write(script)
+    except OSError as e:
+        print('script not written: %s' % e); return False
+    print('script written: %s (%d proof(s))' % (sortie, len(ecrits)))
+    if pl:
+        concls = lance_pl(pl, script)[-2 * len(ecrits):]
+        ok = len(concls) == 2 * len(ecrits) and all(concls[i] == concls[i + 1] for i in range(0, len(concls), 2))
+        print('%s check of %s: %s' % (os.path.basename(pl), sortie, 'ok' if ok else 'FAILED'))
+        return ok
+    return True
 
 # ---------------------------------------------------------------- programme principal
 def main(argv):
-    args, opts, i = [], {'prof': 20, 'pl': None, 'trace': False, 'id': False, 'max': 100000, 'court': False}, 0
+    args, opts, i = [], {'prof': 20, 'pl': None, 'trace': False, 'id': False, 'max': 100000, 'court': False,
+                       'write': None, 'ecrits': []}, 0
     while i < len(argv):
         if argv[i] == '--prof': opts['prof'] = int(argv[i + 1]); i += 2
         elif argv[i] == '--max': opts['max'] = int(argv[i + 1]); i += 2
         elif argv[i] == '--id': opts['id'] = True; i += 1
         elif argv[i] == '--shortest': opts['court'] = True; i += 1
+        elif argv[i] == '--write': opts['write'] = argv[i + 1]; i += 2
         elif argv[i] == '--pl': opts['pl'] = argv[i + 1]; i += 2
         elif argv[i] == '--trace': opts['trace'] = True; i += 1
         else: args.append(argv[i]); i += 1
     if len(args) < 2:
-        print('usage: python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--id [--prof N]]'); return 2
+        print('usage: python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--write OUT.prf] [--id [--prof N]]'); return 2
     fichier, l_txt = args[0], args[1]
+    if opts['write'] and os.path.exists(opts['write']) and os.path.samefile(opts['write'], fichier):
+        print('--write: the output file must differ from the input script'); return 2
     r_txt = args[2] if len(args) > 2 else '[*]'
     with open(fichier) as f:
         axiomes = lire_axiomes(f.read())
@@ -509,7 +558,7 @@ def main(argv):
     if noms:
         if opts['id']:
             print('goal variables (?x) require tabling (without --id)'); return 2
-        return toutes_reponses(clauses, l, noms, r, r_txt, fichier, opts)
+        return ecrit_si_demande(toutes_reponses(clauses, l, noms, r, r_txt, fichier, opts), fichier, l_txt, opts)
     if opts['id'] and opts['court']:
         print('--shortest requires tabling (without --id)'); return 2
     if opts['id']:
@@ -533,7 +582,9 @@ def main(argv):
             print(info); return 1
         preuve = texte_preuve(arbre, {})
         print('proof (depth %d, %d passes): %s' % (profondeur(arbre), info, preuve))
-    return 0 if verifie(preuve, l, r, l_txt, r_txt, fichier, opts['pl']) else 3
+    code = 0 if verifie(preuve, l, r, l_txt, r_txt, fichier, opts['pl']) else 3
+    opts['ecrits'].append(('', l_txt, r_txt, preuve))
+    return ecrit_si_demande(code, fichier, l_txt, opts)
 
 if __name__ == '__main__':
     sys.exit(main(sys.argv[1:]))

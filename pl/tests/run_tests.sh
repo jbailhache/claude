@@ -59,8 +59,15 @@ bc () { # nom script but [options...]
   exp="$ROOT/tests/expected/backward_chaining/$nom.txt"
   python3 backward_chaining.py "$f" "$but" --pl "$BIN" "$@" > "$TMP/bc" 2>&1
   echo "exit code: $?" >> "$TMP/bc"
-  sed "s/^$VER check:/pl check:/" "$TMP/bc" > "$TMP/out"   # même attendu pour toutes les versions
+  # même attendu pour toutes les versions et quel que soit le répertoire temporaire
+  sed -e "s/^$VER check/pl check/" -e "s#$TMP/##" "$TMP/bc" > "$TMP/out"
   if cmp -s "$TMP/out" "$exp"; then echo "ok   backward_chaining $nom"; else echo "FAIL backward_chaining $nom"; fail=1; fi
+}
+bcw () { # nom script but [options...] : avec --write, compare aussi le script écrit à <nom>.prf
+  nom=$1; rm -f "$TMP/ecrit.prf"
+  bc "$@" --write "$TMP/ecrit.prf"
+  if cmp -s "$TMP/ecrit.prf" "$ROOT/tests/expected/backward_chaining/$nom.prf"; then echo "ok   backward_chaining $nom (script écrit)"
+  else echo "FAIL backward_chaining $nom (script écrit)"; fail=1; fi
 }
 T=$ROOT/tests/scripts
 bc grandparent      famille.prf "grandparent allan charles"
@@ -92,5 +99,8 @@ bc court            "$T/court.prf" "ch z d" --shortest
 bc court_var        "$T/court.prf" "ch ?x d" --shortest
 bc court_non        "$T/court.prf" "ch d a" --shortest
 bc court_id         "$T/court.prf" "ch z d" --shortest --id
+# Écriture du résultat dans un script (--write), relu par la version testée
+bcw ecrit           famille.prf "grandparent allan charles"
+bcw ecrit_var       "$T/court.prf" "ch ?x d" --shortest
 rm -rf "$TMP"
 exit $fail
