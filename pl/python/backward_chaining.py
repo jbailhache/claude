@@ -1,3 +1,22 @@
+# Prototype: automatic proof search by backward chaining (approach 1).
+#
+# Accepted axioms (definitions "& name expr." of a script): expressions whose conclusion is
+#     ^x1 ... ^xn (P1 (P2 (... (Pk C)))) = [*]
+# (Horn clauses: proving C requires proving P1, ..., Pk; a fact is the case n = k = 0).
+# Accepted goal: l = r with r equivalent to [*].
+# The proof built has the form  $(Q1 (Q2 (... (Qk l))) ; A t1 ... tn)  where Qi proves Pi = [*]
+# (or A alone / $(A t1 ... tn) when k = 0). It contains no "=" other than those of the axioms.
+# The search is EXTERNAL to the kernel: the proof found is checked again by faith.concl
+# and, with --pl, by pl-v15.
+#
+# Usage (from python/):
+#   python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--id [--prof N]]
+#   example: python3 backward_chaining.py ../scripts/grandparent-v9a.prf "grandparent allan charles"
+# A goal may contain variables ?x: all answers are then listed, each with its proof
+#   example: python3 backward_chaining.py famille.prf "ancestor allan ?x"
+#
+# ------------------------------------------------------------------------------------------------
+#
 # Prototype : recherche automatique de preuve par chainage arriere (approche 1).
 #
 # Axiomes acceptes (definitions "& nom expr." d'un script) : expressions dont la conclusion est
