@@ -38,8 +38,8 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   vérifications (`lemma_check.py`, `modele_fini.py`, `hilb.py`, `curry.py`), prototype de recherche
   de preuve (`recherche.py`). Python 3 sans dépendance ; lancer depuis `python/`.
   `backward_chaining.py` : prototype de recherche automatique par chaînage arrière avec tabulation (clauses de Horn
-  `^x… (P1 (… C)) = [*]`, but `l = [*]`) ; `python3 backward_chaining.py FICHIER.prf "l" [--pl ../src/pl-v15]` ;
-  preuve `$(Q1 (… G) ; A t…)` revérifiée par `faith` et `pl-v15` ; exemple `famille.prf`. Sans symbole
+  `^x… (P1 (… C)) = [*]`, et clauses gardées de D⁺ᵀ `^x… (P1 (… (C = [*])))`, but `l = [*]`) ; `python3 backward_chaining.py FICHIER.prf "l" [--pl ../src/pl-v15]` ;
+  preuve `$(Q1 (… G) ; A t…)` (clause gardée : `$(Q1 (… G) ; A t… ; Q1 (… [*]))`) revérifiée par `faith` et `pl-v15` ; exemple `famille.prf`. Sans symbole
   de fonction (Datalog), termine toujours et « no proof (tabling complete …) » est un non définitif,
   même avec récursion ; sinon arrêt à `--max N` appels + réponses (défaut 100000). `--id` : ancienne
   méthode (approfondissement itératif, `--depth N`). Premier ordre seulement. Variables dans le but : `?x`
@@ -49,7 +49,9 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   une fois (`& lemma1 (...).`). `--why` : en cas d'échec, sous-buts sans réponse et feuilles qu'aucun
   axiome ne conclut (200 lignes au plus). `--term-depth N` : symboles de fonction ; appels plus profonds que N
   généralisés, réponses plus profondes écartées (termine toujours ; « non » définitif si rien n'est écarté).
-  Testé par `tests/run_tests.sh` (48 cas, attendus dans `tests/expected/backward_chaining/`, scripts `famille.prf` et `tests/scripts/`).
+  `scripts/clauses.prf` : `"thm (imp p1 p1)" --term-depth 5 --share` retrouve la preuve de `deriv32.prf`
+  (AS, AK, MP) en moins d'une seconde ; `--shortest` ou un but `thm ?x` à la profondeur 5 (point fixe complet)
+  dépassent plusieurs minutes. Testé par `tests/run_tests.sh` (55 cas, attendus dans `tests/expected/backward_chaining/`, scripts `famille.prf` et `tests/scripts/`).
   `equational_search.py` : buts `l = r` quelconques par réécriture (point 9) ; `python3 equational_search.py
   FICHIER.prf "l" "r" [--pl ../src/pl-v15] [--max N] [--max-size N] [--trace] [--write SORTIE.prf]`. Axiomes
   `^x… (L = R)` utilisés dans les deux sens (source non réduite à une variable, variables de la cible dans la

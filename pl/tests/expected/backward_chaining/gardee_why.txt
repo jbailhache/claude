@@ -1,0 +1,23 @@
+no proof found (answers with terms deeper than 4 discarded; 10 calls, 55 answers, 5 passes)
+why:
+  thm (imp p2 (imp p1 p2)):
+    by AK: needs prop p2
+      prop p2: no axiom concludes it
+    by MP: needs thm (imp _1 (imp p2 (imp p1 p2)))
+      thm (imp _1 (imp p2 (imp p1 p2))):
+        by AK: needs prop (imp p1 p2)
+          prop (imp p1 p2):
+            by PIMP: needs prop p2
+              prop p2 (see above)
+        by MP: needs thm (imp _1 (imp _2 (imp p2 (imp p1 p2))))
+          thm (imp _1 (imp _2 (imp p2 (imp p1 p2)))): generalized to thm (imp _1 (imp _2 (imp p2 _3)))
+          thm (imp _1 (imp _2 (imp p2 _3))):
+            by AK: needs prop (imp p2 _1)
+              prop (imp p2 _1):
+                by PIMP: needs prop p2
+                  prop p2 (see above)
+            by AS: needs prop p2
+              prop p2 (see above)
+            by MP: premises proved, answer deeper than 4 discarded
+failed sub-goals that no axiom concludes (1): prop p2
+exit code: 1

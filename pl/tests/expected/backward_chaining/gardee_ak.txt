@@ -1,0 +1,4 @@
+proof (depth 2, 1 passes): $(P1 (P1 (thm (imp p1 (imp p1 p1)))) ; AK p1 p1 ; P1 (P1 [*]))
+faith check: ok
+pl check: ok
+exit code: 0

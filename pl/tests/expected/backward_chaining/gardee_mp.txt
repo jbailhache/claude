@@ -1,0 +1,12 @@
+& lemma1 ($(P1 (P1 (thm (imp p1 (imp p1 p1)))) ; AK p1 p1 ; P1 (P1 [*]))).
+& lemma2 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*]))).
+& lemma3 ($(P1 (lemma2 (thm (imp p1 (imp (imp p1 p1) p1)))) ; AK p1 (imp p1 p1) ; P1 (lemma2 [*]))).
+& lemma4 ($(P1 (lemma2 (P1 (thm (imp (imp p1 (imp (imp p1 p1) p1)) (imp (imp p1 (imp p1 p1)) (imp p1 p1)))))) ; AS p1 (imp p1 p1) p1 ; P1 (lemma2 (P1 [*])))).
+& lemma5 ($(lemma4 (lemma3 (thm (imp (imp p1 (imp p1 p1)) (imp p1 p1)))) ; MP (imp p1 (imp (imp p1 p1) p1)) (imp (imp p1 (imp p1 p1)) (imp p1 p1)) ; lemma4 (lemma3 [*]))).
+sharing: 5 lemma(s), 607 characters instead of 2202
+proof (depth 5, 2 passes): $(lemma5 (lemma1 (thm (imp p1 p1))) ; MP (imp p1 (imp p1 p1)) (imp p1 p1) ; lemma5 (lemma1 [*]))
+faith check: ok
+pl check: ok
+script written: ecrit.prf (1 proof(s))
+pl check of ecrit.prf: ok
+exit code: 0

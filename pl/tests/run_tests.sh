@@ -124,6 +124,14 @@ bc td_but           "$T/nat.prf" "nat (s (s (s zero)))" --term-depth 1
 bc td_peano         "$T/peano.prf" "plus ?a ?b (s (s zero))" --term-depth 2
 bc td_peano_inf     "$T/peano.prf" "plus ?a (s zero) ?c" --term-depth 3
 bc td_id            "$T/nat.prf" "nat zero" --term-depth 3 --id
+# Clauses gardées ^x… (P1 (… (C = [*]))) de D+T (scripts/clauses.prf) : preuve $(D G ; A t… ; D [*])
+C=../scripts/clauses.prf
+bc gardee_prop      $C "prop (imp p1 (imp p1 p1))"
+bc gardee_ak        $C "thm (imp p1 (imp p1 p1))" --term-depth 4
+bc gardee_premiere  $C "thm (imp p1 (imp p1 p1))"   # arrêt à la première réponse (MP sans fin)
+bc gardee_id        $C "thm (imp p1 (imp p1 p1))" --id
+bc gardee_why       $C "thm (imp p2 (imp p1 p2))" --term-depth 4 --why
+bcw gardee_mp       $C "thm (imp p1 p1)" --term-depth 5 --share
 # Recherche équationnelle (python/equational_search.py) : buts l = r par réécriture
 eqs () { # nom script l r [options...] : comme bc, attendu dans tests/expected/equational_search/
   nom=$1; f=$2; l=$3; r=$4; shift 4

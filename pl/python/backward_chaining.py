@@ -2,10 +2,14 @@
 #
 # Accepted axioms (definitions "& name expr." of a script): expressions whose conclusion is
 #     ^x1 ... ^xn (P1 (P2 (... (Pk C)))) = [*]
-# (Horn clauses: proving C requires proving P1, ..., Pk; a fact is the case n = k = 0).
+# (Horn clauses: proving C requires proving P1, ..., Pk; a fact is the case n = k = 0),
+# and "guarded" clauses, with the equality inside the premises (encoding of D+T, scripts/clauses.prf):
+#     ^x1 ... ^xn (P1 (P2 (... (Pk (C = [*])))))      (k >= 1, conclusion P1 (... C) = P1 (... [*]))
 # Accepted goal: l = r with r equivalent to [*].
 # The proof built has the form  $(Q1 (Q2 (... (Qk l))) ; A t1 ... tn)  where Qi proves Pi = [*]
-# (or A alone / $(A t1 ... tn) when k = 0). It contains no "=" other than those of the axioms.
+# (or A alone / $(A t1 ... tn) when k = 0); for a guarded clause
+#     $(Q1 (... (Qk l)) ; A t1 ... tn ; Q1 (... (Qk [*])))
+# It contains no "=" other than those of the axioms.
 # The search is EXTERNAL to the kernel: the proof found is checked again by faith.concl
 # and, with --pl, by pl-v15.
 #
@@ -29,10 +33,14 @@
 #
 # Axiomes acceptes (definitions "& nom expr." d'un script) : expressions dont la conclusion est
 #     ^x1 ... ^xn (P1 (P2 (... (Pk C)))) = [*]
-# (clauses de Horn : prouver C demande de prouver P1, ..., Pk ; un fait est le cas n = k = 0).
+# (clauses de Horn : prouver C demande de prouver P1, ..., Pk ; un fait est le cas n = k = 0),
+# et clauses "gardees", l'egalite etant a l'interieur des premisses (encodage de D+T, scripts/clauses.prf) :
+#     ^x1 ... ^xn (P1 (P2 (... (Pk (C = [*])))))      (k >= 1, conclusion P1 (... C) = P1 (... [*]))
 # But accepte : l = r avec r equivalent a [*].
 # La preuve construite a la forme  $(Q1 (Q2 (... (Qk l))) ; A t1 ... tn)  ou Qi prouve Pi = [*]
-# (ou A seul / $(A t1 ... tn) quand k = 0). Elle ne contient pas d'autre "=" que ceux des axiomes.
+# (ou A seul / $(A t1 ... tn) quand k = 0) ; pour une clause gardee
+#     $(Q1 (... (Qk l)) ; A t1 ... tn ; Q1 (... (Qk [*])))
+# Elle ne contient pas d'autre "=" que ceux des axiomes.
 # La recherche est EXTERIEURE au noyau : la preuve trouvee est reverifiee par faith.concl
 # et, avec --pl, par pl-v15.
 #
@@ -71,17 +79,27 @@ def lire_axiomes(texte):
         axiomes.append((nom, t))
     return axiomes
 
+GARDEES = set()   # noms des clauses gardees ^x… (P1 (… (Pk (C = [*])))) (egalite a l'interieur)
+
 def en_clause(nom, t):
     """Transforme un axiome en clause (nom, n, corps) ou renvoie None s'il n'a pas la forme voulue.
-    Les variables liees par les n lambdas de tete deviennent ('?', i) (x1 -> 0, ..., xn -> n-1)."""
+    Les variables liees par les n lambdas de tete deviennent ('?', i) (x1 -> 0, ..., xn -> n-1).
+    Clause gardee ^x… (P1 (… (Pk (C = [*])))) : sa conclusion est P1 (… (Pk C)) = P1 (… (Pk [*])) ;
+    on renvoie (nom, n, corps, k) avec corps = P1 (… (Pk C)), seule decomposition permise : k premisses."""
     L, R = concl(t)
     L, R = nf(L), nf(R)
     n = 0
     while L[0] == 'l' and R[0] == 'l' and R != IDENT:
         L, R, n = L[1], R[1], n + 1
-    if R != IDENT:
+    if R == IDENT:
+        return (nom, n, vers_logique(L, n, 0))
+    l, r, k = L, R, 0
+    while l[0] == 'a' and r[0] == 'a' and l[1] == r[1]:
+        l, r, k = l[2], r[2], k + 1
+    if k == 0 or r != IDENT or l == IDENT:
         return None
-    return (nom, n, vers_logique(L, n, 0))
+    GARDEES.add(nom)
+    return (nom, n, vers_logique(L, n, 0), k)
 
 def vers_logique(t, n, prof):
     """Remplace les indices de De Bruijn des n variables de tete par des variables logiques."""
@@ -127,8 +145,12 @@ class Index:
         self.generiques = []        # entrees dont la conclusion n'a pas de symbole en tete
         self.par_tete = {}          # (symbole, arite) -> entrees
         self.par_premier = {}       # (symbole, arite, premier argument) -> entrees compatibles
-        for nom, n, corps in clauses:
+        for clause in clauses:
+            nom, n, corps = clause[:3]
+            k = clause[3] if len(clause) > 3 else None     # clause gardee : k premisses exactement
             for premisses, c in queues(corps):
+                if k is not None and len(premisses) != k:
+                    continue
                 e = (len(self.entrees), nom, n, premisses, c)
                 self.entrees.append(e)
                 sig = signature(c)
@@ -296,6 +318,9 @@ def map_arbre(f, arbre):
     nom, args, preuves, but = arbre
     return (nom, [f(a) for a in args], [map_arbre(f, p) for p in preuves], f(but))
 
+class Trouve(Exception):
+    """Levee quand le but de Tabulation.cherche recoit sa premiere reponse."""
+
 class Tabulation:
     """Chainage arriere avec tabulation (calcul de point fixe par passes successives).
     Chaque appel (sous-but, au renommage des variables pres) a une table de reponses, chacune avec
@@ -310,6 +335,7 @@ class Tabulation:
         self.prof_termes = prof_termes
         self.ecartees = 0
         self.index = Index(clauses)
+        self.cible = None      # cle du but de cherche (arret a sa premiere reponse)
         self.clos = {}         # id -> arbre de la table sans variable (partage sans copie)
         self.mesures = {}      # id -> (arbre, (taille, profondeur)) pour les arbres de la table
         self.court = court     # garder pour chaque reponse la preuve la plus courte (taille, puis profondeur)
@@ -393,6 +419,8 @@ class Tabulation:
                     continue
                 self.vues[k][rep] = len(self.table[k])
                 self.table[k].append(self.enregistre(rep, arbre, s2, noms))
+                if k == self.cible:
+                    raise Trouve      # cherche : le but a une preuve, inutile de finir la passe
                 self.nb_reponses += 1; self.change = True
                 if self.trace:
                     print('answer: ' + show(sans_variables(rep, None)))
@@ -497,6 +525,12 @@ class Tabulation:
                 ecrit(marge + affiche(g) + ': no axiom concludes it'); return
             ecrit(marge + affiche(g) + ':')
             for nom, res in lignes:
+                if not res:
+                    # toutes les premisses ont des reponses : la reponse obtenue a ete ecartee
+                    ecrit(marge + '  by %s: premises proved, %s' % (nom,
+                          'answer deeper than %d discarded' % self.prof_termes
+                          if self.prof_termes is not None else 'answer not recorded (limit reached)'))
+                    continue
                 ecrit(marge + '  by %s: needs %s' % (nom, ', '.join(affiche(h) for h in res)))
                 for h in res:
                     explique(h, marge + '    ')
@@ -540,6 +574,9 @@ class Tabulation:
         """Renvoie (arbre, nb de passes) ou (None, raison)."""
         passes = 0
         self.debut(l)
+        # arret des la premiere reponse au but : sans cela, une clause recursive qui engendre des
+        # appels toujours nouveaux (MP de D+T sans --term-depth) retarde la fin de la passe
+        self.cible = canonique(l, {})
         while True:
             passes += 1
             self.change = False
@@ -548,6 +585,8 @@ class Tabulation:
                 reps = self.reponses(l)
             except RecursionError:
                 return None, 'no proof found (calls nested too deeply)'
+            except Trouve:
+                reps = self.table[self.cible]
             if reps:
                 return reps[0][1], passes
             if self.limite_atteinte:
@@ -583,10 +622,15 @@ def texte_preuve(arbre, s, lemmes=None, developpe=False):
         return inst if not args else '$(' + inst + ')'
     # une sous-preuve s'ecrit toujours comme un nom ou un bloc $(...) : pas de parentheses a ajouter ;
     # le but n'est examine qu'une fois, ensuite g est une application, toujours entre parentheses
+    def applique(g):
+        for i, p in enumerate(reversed(preuves)):
+            g = texte_preuve(p, s, lemmes) + ' ' + (g if i == 0 else '(' + g + ')')
+        return g
     g = parenthese(show(sans_variables(resout(but, s), IDENT)))
-    for i, p in enumerate(reversed(preuves)):
-        g = texte_preuve(p, s, lemmes) + ' ' + (g if i == 0 else '(' + g + ')')
-    return '$(' + g + ' ; ' + inst + ')'
+    if nom in GARDEES:
+        # A t… : P1 (… G) = P1 (… [*]) ; Q1 (… G) : P1 (… G) = G ; Q1 (… [*]) : P1 (… [*]) = [*]
+        return '$(' + applique(g) + ' ; ' + inst + ' ; ' + applique('[*]') + ')'
+    return '$(' + applique(g) + ' ; ' + inst + ')'
 
 # ---------------------------------------------------------------- partage des sous-preuves (--share)
 def cle(arbre):
@@ -618,6 +662,8 @@ def partage(arbres):
         c = apparitions[k]
         if c >= 2 and uniques[k][2]:
             nommees.append(k); c = 1          # ecrite une seule fois, dans sa definition
+        if uniques[k][0] in GARDEES:
+            c *= 2                            # clause gardee : chaque premisse est ecrite deux fois
         for p in uniques[k][2]:
             apparitions[cle(p)] += c
     lemmes, n = {}, 0
@@ -845,7 +891,7 @@ def main(argv):
     for nom, t in axiomes:
         c = en_clause(nom, t)
         if c is None:
-            print('axiom ignored (not of the form ... = [*]): ' + nom)
+            print('axiom ignored (not of the form ... = [*] or ... (C = [*])): ' + nom)
         else:
             clauses.append(c)
     l, noms = lire_but(l_txt)
