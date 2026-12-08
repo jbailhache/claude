@@ -95,6 +95,52 @@ def queues(corps):
         premisses.append(t[1])
         t = t[2]
 
+# ---------------------------------------------------------------- index des clauses
+def signature(t):
+    """(symbole de tete, nombre d'arguments, premier argument s'il est un symbole) ; None si la tete
+    n'est pas un symbole (variable, abstraction...)."""
+    args = []
+    while t[0] == 'a':
+        args.append(t[2]); t = t[1]
+    if t[0] != 's':
+        return None
+    premier = args[-1] if args and args[-1][0] == 's' else None
+    return (t[1], len(args), premier)
+
+class Index:
+    """Les conclusions possibles C de toutes les clauses (une par decomposition P1 (... (Pk C))),
+    avec leurs premisses, calculees une fois et indexees par symbole de tete, nombre d'arguments et
+    premier argument. candidats(but) les donne dans l'ordre d'origine (clauses, puis decompositions) :
+    l'index ne change ni l'ordre des essais ni donc les preuves trouvees."""
+    def __init__(self, clauses):
+        self.entrees = []           # (position, nom, n, premisses, C)
+        self.generiques = []        # entrees dont la conclusion n'a pas de symbole en tete
+        self.par_tete = {}          # (symbole, arite) -> entrees
+        self.par_premier = {}       # (symbole, arite, premier argument) -> entrees compatibles
+        for nom, n, corps in clauses:
+            for premisses, c in queues(corps):
+                e = (len(self.entrees), nom, n, premisses, c)
+                self.entrees.append(e)
+                sig = signature(c)
+                if sig is None:
+                    self.generiques.append(e)
+                else:
+                    self.par_tete.setdefault(sig[:2], []).append((e, sig[2]))
+        self.cache = {}
+
+    def candidats(self, but):
+        sig = signature(but)
+        if sig is None:
+            return self.entrees
+        if sig in self.cache:
+            return self.cache[sig]
+        liste = [e for e, premier in self.par_tete.get(sig[:2], [])
+                 if premier is None or sig[2] is None or premier == sig[2]]
+        if self.generiques:
+            liste = sorted(liste + self.generiques)
+        self.cache[sig] = liste
+        return liste
+
 # ---------------------------------------------------------------- unification (premier ordre)
 def renomme(t, base):
     if t[0] == '?':
@@ -162,6 +208,7 @@ def sans_variables(t, libre):
 class Recherche:
     def __init__(self, clauses, trace=False):
         self.clauses = clauses
+        self.index = Index(clauses)
         self.trace = trace
         self.compteur = 0          # pour renommer les variables des clauses
         self.limite_atteinte = False
@@ -181,15 +228,14 @@ class Recherche:
             return
         if self.trace:
             print('  ' * len(ancetres) + 'goal: ' + show(sans_variables(b, None)))
-        for nom, n, corps in self.clauses:
+        for _, nom, n, premisses, c in self.index.candidats(b):
             base = self.compteur; self.compteur += n
-            c = renomme(corps, base)
-            for premisses, concl_c in queues(c):
-                s1 = unifie(concl_c, b, s)
-                if s1 is None:
-                    continue
-                for s2, preuves in self.prouve_tout(premisses, s1, prof - 1, ancetres + [b]):
-                    yield s2, (nom, [('?', base + i) for i in range(n)], preuves, but)
+            s1 = unifie(renomme(c, base), b, s)
+            if s1 is None:
+                continue
+            premisses = [renomme(p, base) for p in premisses]
+            for s2, preuves in self.prouve_tout(premisses, s1, prof - 1, ancetres + [b]):
+                yield s2, (nom, [('?', base + i) for i in range(n)], preuves, but)
 
     def prouve_tout(self, buts, s, prof, ancetres):
         if not buts:
@@ -214,6 +260,9 @@ class Tabulation:
     reponses est fini : la recherche termine toujours, et l'absence de reponse est un "non" definitif."""
     def __init__(self, clauses, max_reponses=100000, trace=False, court=False):
         self.clauses = clauses
+        self.index = Index(clauses)
+        self.clos = {}         # id -> arbre de la table sans variable (partage sans copie)
+        self.mesures = {}      # id -> (arbre, (taille, profondeur)) pour les arbres de la table
         self.court = court     # garder pour chaque reponse la preuve la plus courte (taille, puis profondeur)
         self.max_reponses = max_reponses
         self.trace = trace
@@ -256,39 +305,62 @@ class Tabulation:
         return list(self.table[k])
 
     def evalue(self, but, k):
-        for nom, n, corps in self.clauses:
+        for _, nom, n, premisses, c in self.index.candidats(but):
             base = self.frais(n)
-            c = renomme(corps, base)
-            for premisses, concl_c in queues(c):
-                s1 = unifie(concl_c, but, {})
-                if s1 is None:
+            s1 = unifie(renomme(c, base), but, {})
+            if s1 is None:
+                continue
+            premisses = [renomme(p, base) for p in premisses]
+            for s2, preuves in self.premisses(premisses, s1):
+                noms = {}
+                rep = canonique(resout(but, s2), noms)
+                connue = rep in self.vues[k]
+                if connue and not self.court:
+                    continue          # reponse deja connue : inutile de construire sa preuve
+                arbre = (nom, [('?', base + i) for i in range(n)], preuves, but)
+                if connue:
+                    # avec --shortest, on garde la preuve la plus courte. Les preuves qui l'utilisent
+                    # sont reconstruites a la passe suivante (les mesures sont des entiers positifs
+                    # qui ne font que diminuer : cela termine).
+                    i = self.vues[k][rep]
+                    if self.mesure(arbre) < self.mesure(self.table[k][i][1]):
+                        self.table[k][i] = self.enregistre(rep, arbre, s2, noms)
+                        self.change = True
+                        if self.trace:
+                            print('shorter proof: ' + show(sans_variables(rep, None)))
                     continue
-                for s2, preuves in self.premisses(premisses, s1):
-                    arbre = (nom, [('?', base + i) for i in range(n)], preuves, but)
-                    arbre = map_arbre(lambda t: resout(t, s2), arbre)
-                    noms = {}
-                    rep = canonique(arbre[3], noms)
-                    if rep in self.vues[k]:
-                        # reponse deja connue : avec --shortest, on garde la preuve la plus courte.
-                        # Les preuves qui l'utilisent sont reconstruites a la passe suivante
-                        # (les mesures sont des entiers positifs qui ne font que diminuer : cela termine).
-                        i = self.vues[k][rep]
-                        if self.court and mesure(arbre) < mesure(self.table[k][i][1]):
-                            self.table[k][i] = (rep, map_arbre(lambda t: canonique(t, noms), arbre), len(noms))
-                            self.change = True
-                            if self.trace:
-                                print('shorter proof: ' + show(sans_variables(rep, None)))
-                        continue
-                    arbre = map_arbre(lambda t: canonique(t, noms), arbre)
-                    self.vues[k][rep] = len(self.table[k])
-                    self.table[k].append((rep, arbre, len(noms)))
-                    self.nb_reponses += 1; self.change = True
-                    if self.trace:
-                        print('answer: ' + show(sans_variables(rep, None)))
-                    if len(self.table) + self.nb_reponses >= self.max_reponses:
-                        self.limite_atteinte = True
-                if self.limite_atteinte:
-                    return
+                self.vues[k][rep] = len(self.table[k])
+                self.table[k].append(self.enregistre(rep, arbre, s2, noms))
+                self.nb_reponses += 1; self.change = True
+                if self.trace:
+                    print('answer: ' + show(sans_variables(rep, None)))
+                if len(self.table) + self.nb_reponses >= self.max_reponses:
+                    self.limite_atteinte = True
+            if self.limite_atteinte:
+                return
+
+    def enregistre(self, rep, arbre, s, noms):
+        """Arbre resolu par s et mis sous forme canonique (avec noms) ; renvoie l'entree de la table.
+        Une sous-preuve sans variable venant de la table est reprise telle quelle, sans copie."""
+        def construit(a):
+            if id(a) in self.clos:
+                return a
+            nom, args, preuves, but = a
+            return (nom, [canonique(resout(t, s), noms) for t in args], [construit(p) for p in preuves],
+                    canonique(resout(but, s), noms))
+        arbre = construit(arbre)
+        self.mesures[id(arbre)] = (arbre, self.mesure(arbre))   # garde aussi l'arbre : id stable
+        if not noms:
+            self.clos[id(arbre)] = arbre
+        return (rep, arbre, len(noms))
+
+    def mesure(self, arbre):
+        """(taille, profondeur) ; connue pour les arbres de la table."""
+        m = self.mesures.get(id(arbre))
+        if m is not None:
+            return m[1]
+        ms = [self.mesure(p) for p in arbre[2]]
+        return (1 + sum(t for t, _ in ms), 1 + max([p for _, p in ms] or [0]))
 
     def premisses(self, buts, s):
         """Generateur de (substitution, sous-preuves) pour une liste de premisses."""
@@ -302,7 +374,7 @@ class Tabulation:
             s1 = unifie(g, rep2, s)
             if s1 is None:
                 continue
-            arbre2 = map_arbre(lambda t: renomme(t, base), arbre)
+            arbre2 = arbre if nv == 0 else map_arbre(lambda t: renomme(t, base), arbre)
             for s2, ps in self.premisses(buts[1:], s1):
                 yield s2, [arbre2] + ps
 
@@ -368,9 +440,11 @@ def texte_preuve(arbre, s, lemmes=None, developpe=False):
     inst = nom + ''.join(' ' + parenthese(show(a)) for a in args)
     if not preuves:
         return inst if not args else '$(' + inst + ')'
-    g = show(sans_variables(resout(but, s), IDENT))
-    for p in reversed(preuves):
-        g = parenthese(texte_preuve(p, s, lemmes)) + ' ' + parenthese(g)
+    # une sous-preuve s'ecrit toujours comme un nom ou un bloc $(...) : pas de parentheses a ajouter ;
+    # le but n'est examine qu'une fois, ensuite g est une application, toujours entre parentheses
+    g = parenthese(show(sans_variables(resout(but, s), IDENT)))
+    for i, p in enumerate(reversed(preuves)):
+        g = texte_preuve(p, s, lemmes) + ' ' + (g if i == 0 else '(' + g + ')')
     return '$(' + g + ' ; ' + inst + ')'
 
 # ---------------------------------------------------------------- partage des sous-preuves (--share)
