@@ -149,6 +149,35 @@ bc top_var          $H "imp (imp (imp ?p bot) bot) ?p" top --term-depth 3
 bcw top_mp          $H "top (imp p1 ($F))" --term-depth 5 --exclude p2,p3 --share
 bc top_non          $H "$F" --term-depth 3 --exclude p2,p3
 bc top_mauvais      $H "$F" bot
+# Chaînage avant (python/forward_chaining.py, approche 2) : saturation semi-naïve à partir des faits,
+# mêmes clauses et mêmes preuves ; attendus dans tests/expected/forward_chaining/
+fc () { # nom script but [options...]
+  nom=$1; f=$2; but=$3; shift 3
+  exp="$ROOT/tests/expected/forward_chaining/$nom.txt"
+  python3 forward_chaining.py "$f" "$but" --pl "$BIN" "$@" > "$TMP/bc" 2>&1
+  echo "exit code: $?" >> "$TMP/bc"
+  sed -e "s/^$VER check/pl check/" -e "s#$TMP/##" "$TMP/bc" > "$TMP/out"
+  if cmp -s "$TMP/out" "$exp"; then echo "ok   forward_chaining $nom"; else echo "FAIL forward_chaining $nom"; fail=1; fi
+}
+fc grandparent      famille.prf "grandparent allan charles"
+fc cousin           famille.prf "cousin charles gina"
+fc non              famille.prf "grandparent brenda eve"
+fc var              famille.prf "ancestor allan ?x"
+fc gauche           "$T/famille_gauche.prf" "ancestor allan eve"
+fc partage          "$T/partage.prf" "common brenda charles eve" --share
+fc trace            "$T/nat.prf" "nat (s (s zero))" --trace
+fc peano            "$T/peano.prf" "plus ?a ?b (s (s zero))" --term-depth 2
+fc sans_fait        "$T/fonction_infinie.prf" "p zero"
+fc limite           "$T/nat.prf" "nat ?n" --max 3
+fc deriv32          ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --share
+fc safe_mp          ../scripts/safe_logic.prf "imp p1 p1" --term-depth 4 --exclude p2,p3,bot --share
+fc rpa              ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" top --term-depth 3 --exclude p2,p3
+fc rpa_var          ../scripts/safe_logic.prf "imp (imp (imp ?p bot) bot) ?p" top --term-depth 3 --exclude p2,p3
+fc option           famille.prf "ancestor eve allan" --why
+rm -f "$TMP/ecrit.prf"
+fc ecrit            famille.prf "grandparent allan charles" --write "$TMP/ecrit.prf"
+if cmp -s "$TMP/ecrit.prf" "$ROOT/tests/expected/forward_chaining/ecrit.prf"; then echo "ok   forward_chaining ecrit (script écrit)"
+else echo "FAIL forward_chaining ecrit (script écrit)"; fail=1; fi
 # Recherche équationnelle (python/equational_search.py) : buts l = r par réécriture
 eqs () { # nom script l r [options...] : comme bc, attendu dans tests/expected/equational_search/
   nom=$1; f=$2; l=$3; r=$4; shift 4

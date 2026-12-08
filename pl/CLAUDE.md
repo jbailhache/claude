@@ -64,6 +64,18 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   --term-depth 5 --exclude p2,p3` : AK, RPA, MP en 0,06 s. Exemples avec RPA : `sh tests/rpa_tests.sh [pl-v1x]`
   (`pl-v15` par défaut ; 11 exemples et le script écrit par `--write`, attendus dans `tests/expected/rpa/` ; aussi lancé par
   `tests/run_tests.sh` avec la version testée, lignes `ok   rpa …`). Testé par `tests/run_tests.sh` (66 cas, attendus dans `tests/expected/backward_chaining/`, scripts `famille.prf` et `tests/scripts/`).
+  `forward_chaining.py` : chaînage avant (approche 2) ; mêmes clauses, buts, preuves et options que
+  `backward_chaining.py` sauf `--why`, `--shortest`, `--id` (`--pl`, `--trace`, `--max N` faits, `--share`,
+  `--term-depth N`, `--exclude`, `--write`, buts `?x` et `l = top`). Saturation semi-naïve à partir des faits
+  (à chaque passe, une prémisse au moins vient de la passe précédente) ; première preuve trouvée = la
+  moins de passes. Décompositions utilisées : celles dont la conclusion a une signature (tête, arité)
+  pertinente (celle du but, puis celles des prémisses, point fixe ; conclusion variable toujours), sinon
+  `plus x y z (plus (s x) y (s z))` se lirait avec la conclusion `s z`. Datalog : « no proof (saturation
+  complete …) » définitif (aussi `fonction_infinie.prf`, sans fait). Non guidé par le but : `clauses.prf`
+  `"thm (imp p1 p1)" --term-depth 5` 0,55 s, `safe_logic.prf` `"imp p1 p1" --term-depth 4 --exclude p2,p3,bot`
+  1,9 s, mais `top (imp p1 F)` à la profondeur 5 ne termine pas en 10 min (chaînage arrière : 0,06 s) ;
+  `--term-depth` écarte des faits généraux (`plus (s (s zero)) ?y …`) dont des instances seraient des
+  réponses. 16 cas dans `tests/expected/forward_chaining/` (+ script écrit).
   `equational_search.py` : buts `l = r` quelconques par réécriture (point 9) ; `python3 equational_search.py
   FICHIER.prf "l" "r" [--pl ../src/pl-v15] [--max N] [--max-size N] [--trace] [--write SORTIE.prf]`. Axiomes
   `^x… (L = R)` utilisés dans les deux sens (source non réduite à une variable, variables de la cible dans la

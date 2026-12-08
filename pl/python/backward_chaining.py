@@ -887,9 +887,11 @@ def verifie(preuve, l, r, l_txt, r_txt, fichier, pl, lemmes_txt=''):
         ok = ok and ok_pl
     return ok
 
-def toutes_reponses(clauses, l, noms, r, r_txt, fichier, opts):
-    """Affiche toutes les reponses d'un but avec variables, chacune avec sa preuve verifiee."""
-    tab = Tabulation(clauses, opts['max'], opts['trace'], opts['court'], opts['prof_termes'], opts['exclus'])
+def toutes_reponses(clauses, l, noms, r, r_txt, fichier, opts, tab=None):
+    """Affiche toutes les reponses d'un but avec variables, chacune avec sa preuve verifiee.
+    tab : le moteur (par defaut une Tabulation ; forward_chaining.py donne une Saturation)."""
+    if tab is None:
+        tab = Tabulation(clauses, opts['max'], opts['trace'], opts['court'], opts['prof_termes'], opts['exclus'])
     reps, complet, info = tab.toutes(l)
     ok = True
     lemmes = None
@@ -927,13 +929,14 @@ def toutes_reponses(clauses, l, noms, r, r_txt, fichier, opts):
         return 1
     return 0 if ok else 3
 
-def ecrit_si_demande(code, fichier, l_txt, opts):
+def ecrit_si_demande(code, fichier, l_txt, opts, programme='backward_chaining.py'):
     """Avec --write, ecrit le script si des preuves ont ete trouvees et toutes verifiees."""
     if not opts['write'] or not opts['ecrits']:
         return code
     if code != 0:
         print('script not written: a proof failed its check'); return code
-    return code if ecrit_script(fichier, opts['write'], l_txt, opts['ecrits'], opts['pl'], opts['lemmes']) else 3
+    return code if ecrit_script(fichier, opts['write'], l_txt, opts['ecrits'], opts['pl'], opts['lemmes'],
+                                programme) else 3
 
 # ---------------------------------------------------------------- verification
 def verifie_faith(preuve, l, r):

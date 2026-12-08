@@ -1,0 +1,4 @@
+proof (depth 5, 5 passes): $($($($(f1 (ancestor allan brenda) ; anc1 allan brenda) (f2 (ancestor allan charles)) ; anc3 allan brenda charles) (f3 (ancestor allan dave)) ; anc3 allan charles dave) (f4 (ancestor allan eve)) ; anc3 allan dave eve)
+faith check: ok
+pl check: ok
+exit code: 0

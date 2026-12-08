@@ -1,0 +1,2 @@
+no proof (saturation complete: 12 facts, 3 passes)
+exit code: 1
