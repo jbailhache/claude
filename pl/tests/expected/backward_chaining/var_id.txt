@@ -1,0 +1,2 @@
+les variables du but (?x) demandent la tabulation (sans --id)
+code de retour : 2

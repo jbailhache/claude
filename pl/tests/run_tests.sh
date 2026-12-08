@@ -77,5 +77,14 @@ bc non_nat          "$T/nat.prf" "nat foo"
 bc limite           "$T/fonction_infinie.prf" "p zero" --max 200
 bc id_ancestor      famille.prf "ancestor allan eve" --id
 bc id_non_ancestor  famille.prf "ancestor eve allan" --id
+# Buts avec variables ?x : toutes les réponses, chacune avec sa preuve vérifiée
+bc var_ancestor     famille.prf "ancestor allan ?x"
+bc var_gauche       "$T/famille_gauche.prf" "ancestor ?x hugo"
+bc var_cousin       famille.prf "cousin ?a ?b"
+bc var_aucune       famille.prf "ancestor ?x ?x"
+bc var_limite       "$T/nat.prf" "nat ?n" --max 12
+bc var_libre        "$T/variables.prf" "egal ?a ?b"
+bc var_renommage    "$T/variables.prf" "p ?a ?b"
+bc var_id           famille.prf "ancestor allan ?x" --id
 rm -rf "$TMP"
 exit $fail

@@ -1,0 +1,7 @@
+reponse 1 : egal _1 _1   (a = _1, b = _1)
+(_1 : valeur quelconque ; preuve donnee pour [*])
+preuve (profondeur 1) : $(e [*])
+verification faith : ok
+verification pl : ok
+1 reponse(s), liste complete (tabulation complete : 1 appels, 1 reponses, 2 passes)
+code de retour : 0

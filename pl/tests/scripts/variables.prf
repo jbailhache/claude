@@ -1,0 +1,6 @@
+# Buts avec variables (backward_chaining.py).
+# egal ?a ?b : la reponse garde une variable libre (egal _1 _1).
+& e ^x (egal x x = [*]).
+# p ?a ?b : les variables de la clause k doivent etre distinctes de celles du but.
+& k ^x ^y (q x y (p (g x) y) = [*]).
+& q1 (q c d = [*]).

@@ -1,0 +1,6 @@
+reponse 1 : p (g c) d   (a = g c, b = d)
+preuve (profondeur 2) : $(q1 (p (g c) d) ; k c d)
+verification faith : ok
+verification pl : ok
+1 reponse(s), liste complete (tabulation complete : 2 appels, 2 reponses, 2 passes)
+code de retour : 0

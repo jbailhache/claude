@@ -42,8 +42,9 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   preuve `$(Q1 (… G) ; A t…)` revérifiée par `faith` et `pl-v15` ; exemple `famille.prf`. Sans symbole
   de fonction (Datalog), termine toujours et « pas de preuve (tabulation complete …) » est un non définitif,
   même avec récursion ; sinon arrêt à `--max N` appels + réponses (défaut 100000). `--id` : ancienne
-  méthode (approfondissement itératif, `--prof N`). Premier ordre seulement. Testé par `tests/run_tests.sh`
-  (14 cas, attendus dans `tests/expected/backward_chaining/`, scripts `famille.prf` et `tests/scripts/`).
+  méthode (approfondissement itératif, `--prof N`). Premier ordre seulement. Variables dans le but : `?x`
+  (`"ancestor allan ?x"`) → toutes les réponses, chacune avec sa preuve vérifiée. Testé par `tests/run_tests.sh`
+  (22 cas, attendus dans `tests/expected/backward_chaining/`, scripts `famille.prf` et `tests/scripts/`).
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
   (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` / `pl-v15` (ajoute un test de `-p`). Sorties
   attendues dans `tests/expected/`, remplacées par `tests/expected/<version>/` quand il existe (`pl-v15`

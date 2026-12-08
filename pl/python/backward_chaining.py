@@ -12,6 +12,8 @@
 # Utilisation (depuis python/) :
 #   python3 backward_chaining.py FICHIER.prf "l" ["r"] [--pl CHEMIN_DE_PL] [--trace] [--max N] [--id [--prof N]]
 #   exemple : python3 backward_chaining.py ../scripts/grandparent-v9a.prf "grandparent allan charles"
+# Un but peut contenir des variables ?x : toutes les reponses sont alors listees, chacune avec sa preuve
+#   exemple : python3 backward_chaining.py famille.prf "ancestor allan ?x"
 import sys, re, subprocess, tempfile, os
 import faith
 from faith import parse, concl, equiv, nf, show
@@ -200,6 +202,16 @@ class Tabulation:
     def frais(self, n):
         base = self.compteur; self.compteur += n; return base
 
+    def debut(self, l):
+        """Les variables fraiches doivent etre distinctes de celles du but."""
+        def plus_grande(t):
+            if t[0] == '?':
+                return t[1]
+            if t[0] in ('v', 's'):
+                return -1
+            return max(plus_grande(u) for u in t[1:])
+        self.compteur = max(self.compteur, plus_grande(l) + 1)
+
     def reponses(self, but):
         """Reponses connues pour le but (en l'evaluant s'il ne l'a pas encore ete pendant cette passe)."""
         k = canonique(but, {})
@@ -259,9 +271,29 @@ class Tabulation:
             for s2, ps in self.premisses(buts[1:], s1):
                 yield s2, [arbre2] + ps
 
+    def toutes(self, l):
+        """Calcule toutes les reponses du but l (point fixe complet).
+        Renvoie (liste de (reponse, arbre, nb de variables), complet, message)."""
+        passes = 0
+        self.debut(l)
+        while True:
+            passes += 1
+            self.change = False
+            self.evalues = set()
+            try:
+                reps = self.reponses(l)
+            except RecursionError:
+                return self.table.get(canonique(l, {}), []), False, 'appels imbriques trop profondement'
+            if self.limite_atteinte:
+                return reps, False, 'limite de %d appels + reponses atteinte' % self.max_reponses
+            if not self.change:
+                return reps, True, ('tabulation complete : %d appels, %d reponses, %d passes'
+                                    % (len(self.table), self.nb_reponses, passes))
+
     def cherche(self, l):
         """Renvoie (arbre, nb de passes) ou (None, raison)."""
         passes = 0
+        self.debut(l)
         while True:
             passes += 1
             self.change = False
@@ -320,6 +352,70 @@ def cherche(clauses, l, prof_max=20, trace=False):
             return None, 'pas de preuve (espace de recherche epuise a la profondeur %d)' % prof
     return None, 'pas de preuve trouvee jusqu\'a la profondeur %d' % prof_max
 
+# ---------------------------------------------------------------- buts avec variables
+def lire_but(l_txt):
+    """Lit le but ; les noms ?x sont des variables. Renvoie (terme, liste des noms de variables)."""
+    noms = []
+    def remplace(m):
+        if m.group(1) not in noms:
+            noms.append(m.group(1))
+        return '__var_' + m.group(1)
+    t = nf(parse(re.sub(r'\?([A-Za-z_][A-Za-z0-9_]*)', remplace, l_txt)))
+    def conv(u):
+        if u[0] == 's' and u[1].startswith('__var_'):
+            return ('?', noms.index(u[1][6:]))
+        if u[0] in ('v', 's'):
+            return u
+        return (u[0],) + tuple(conv(v) for v in u[1:])
+    return conv(t), noms
+
+def nomme_libres(t):
+    """Remplace la variable ('?', k) par le symbole _k+1 (pour l'affichage)."""
+    if t[0] == '?':
+        return ('s', '_%d' % (t[1] + 1))
+    if t[0] in ('v', 's'):
+        return t
+    return (t[0],) + tuple(nomme_libres(u) for u in t[1:])
+
+def verifie(preuve, l, r, l_txt, r_txt, fichier, pl):
+    """Verifie la preuve par faith et, si pl est donne, par pl ; affiche le resultat."""
+    if '=' in preuve:
+        print('ERREUR : la preuve introduit un "="'); return False
+    ok = verifie_faith(preuve, l, r)
+    print('verification faith : ' + ('ok' if ok else 'ECHEC'))
+    if pl:
+        ok_pl, c = verifie_pl(pl, fichier, preuve, l_txt, r_txt)
+        print('verification %s : %s' % (os.path.basename(pl), 'ok' if ok_pl else 'ECHEC %s' % (c,)))
+        ok = ok and ok_pl
+    return ok
+
+def toutes_reponses(clauses, l, noms, r, r_txt, fichier, opts):
+    """Affiche toutes les reponses d'un but avec variables, chacune avec sa preuve verifiee."""
+    reps, complet, info = Tabulation(clauses, opts['max'], opts['trace']).toutes(l)
+    ok = True
+    for i, (rep, arbre, nv) in enumerate(reps, 1):
+        # valeurs des variables du but : unification de la reponse (renommee) avec le but
+        s = unifie(l, renomme(rep, len(noms)), {})
+        libres = {}   # variables restees libres, nommees _1, _2, ... dans l'ordre d'apparition
+        nomme = lambda t: show(sans_variables(nomme_libres(canonique(resout(t, s), libres)), None))
+        valeurs = ', '.join('%s = %s' % (x, nomme(('?', j))) for j, x in enumerate(noms))
+        general = nomme(l)
+        inst = sans_variables(rep, IDENT)   # dans la preuve, une variable restee libre est remplacee par [*]
+        inst_txt = show(inst)
+        preuve = texte_preuve(arbre, {})
+        print('reponse %d : %s   (%s)' % (i, general, valeurs))
+        if libres:
+            print('(%s : valeur quelconque ; preuve donnee pour [*])' % ', '.join('_%d' % (k + 1) for k in range(len(libres))))
+        print('preuve (profondeur %d) : %s' % (profondeur(arbre), preuve))
+        ok = verifie(preuve, inst, r, inst_txt, r_txt, fichier, opts['pl']) and ok
+    if complet:
+        print('%d reponse(s), liste complete (%s)' % (len(reps), info))
+    else:
+        print('%d reponse(s), liste peut-etre incomplete (%s)' % (len(reps), info))
+    if not reps:
+        return 1
+    return 0 if ok else 3
+
 # ---------------------------------------------------------------- verification
 def verifie_faith(preuve, l, r):
     L, R = concl(parse(preuve))
@@ -362,9 +458,14 @@ def main(argv):
             print('axiome ignore (pas de la forme ... = [*]) : ' + nom)
         else:
             clauses.append(c)
-    l, r = nf(parse(l_txt)), nf(parse(r_txt))
+    l, noms = lire_but(l_txt)
+    r = nf(parse(r_txt))
     if r != IDENT:
         print('but non traite : le membre droit doit etre [*]'); return 2
+    if noms:
+        if opts['id']:
+            print('les variables du but (?x) demandent la tabulation (sans --id)'); return 2
+        return toutes_reponses(clauses, l, noms, r, r_txt, fichier, opts)
     if opts['id']:
         # ancienne methode : approfondissement iteratif sans tabulation
         preuve, info = cherche(clauses, l, opts['prof'], opts['trace'])
@@ -377,15 +478,7 @@ def main(argv):
             print(info); return 1
         preuve = texte_preuve(arbre, {})
         print('preuve (profondeur %d, %d passes) : %s' % (profondeur(arbre), info, preuve))
-    if '=' in preuve:
-        print('ERREUR : la preuve introduit un "="'); return 3
-    ok = verifie_faith(preuve, l, r)
-    print('verification faith : ' + ('ok' if ok else 'ECHEC'))
-    if opts['pl']:
-        ok_pl, c = verifie_pl(opts['pl'], fichier, preuve, l_txt, r_txt)
-        print('verification %s : %s' % (os.path.basename(opts['pl']), 'ok' if ok_pl else 'ECHEC %s' % (c,)))
-        ok = ok and ok_pl
-    return 0 if ok else 3
+    return 0 if verifie(preuve, l, r, l_txt, r_txt, fichier, opts['pl']) else 3
 
 if __name__ == '__main__':
     sys.exit(main(sys.argv[1:]))
