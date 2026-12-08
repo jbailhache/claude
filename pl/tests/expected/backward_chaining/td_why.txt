@@ -1,0 +1,15 @@
+no proof (tabling complete: 4 calls, 0 answers, 2 passes)
+why:
+  p zero:
+    by r: needs p (s zero)
+      p (s zero):
+        by r: needs p (s (s zero))
+          p (s (s zero)):
+            by r: needs p (s (s (s zero)))
+              p (s (s (s zero))): generalized to p (s (s _1))
+              p (s (s _1)):
+                by r: needs p (s (s (s _1)))
+                  p (s (s (s _1))): generalized to p (s (s _1))
+                  p (s (s _1)) (see above)
+failed sub-goals that no axiom concludes (0): none
+exit code: 1

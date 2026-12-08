@@ -1,0 +1,18 @@
+answer 1: nat zero   (n = zero)
+proof (depth 1): z0
+faith check: ok
+pl check: ok
+answer 2: nat (s zero)   (n = s zero)
+proof (depth 2): $(z0 (nat (s zero)) ; zs zero)
+faith check: ok
+pl check: ok
+answer 3: nat (s (s zero))   (n = s (s zero))
+proof (depth 3): $($(z0 (nat (s zero)) ; zs zero) (nat (s (s zero))) ; zs (s zero))
+faith check: ok
+pl check: ok
+answer 4: nat (s (s (s zero)))   (n = s (s (s zero)))
+proof (depth 4): $($($(z0 (nat (s zero)) ; zs zero) (nat (s (s zero))) ; zs (s zero)) (nat (s (s (s zero)))) ; zs (s (s zero)))
+faith check: ok
+pl check: ok
+4 answer(s), list possibly incomplete (answers with terms deeper than 4 discarded; 1 calls, 4 answers, 4 passes)
+exit code: 0

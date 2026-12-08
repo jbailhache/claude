@@ -47,8 +47,9 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   courte (moins d'axiomes, puis moins profonde ; point fixe complet). `--write SORTIE.prf` : écrit le script
   d'entrée suivi de chaque but et de sa preuve (relu par `--pl`). `--share` : sous-preuves répétées définies
   une fois (`& lemma1 (...).`). `--why` : en cas d'échec, sous-buts sans réponse et feuilles qu'aucun
-  axiome ne conclut (200 lignes au plus). Testé par `tests/run_tests.sh`
-  (41 cas, attendus dans `tests/expected/backward_chaining/`, scripts `famille.prf` et `tests/scripts/`).
+  axiome ne conclut (200 lignes au plus). `--term-depth N` : symboles de fonction ; appels plus profonds que N
+  généralisés, réponses plus profondes écartées (termine toujours ; « non » définitif si rien n'est écarté).
+  Testé par `tests/run_tests.sh` (48 cas, attendus dans `tests/expected/backward_chaining/`, scripts `famille.prf` et `tests/scripts/`).
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
   (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` / `pl-v15` (ajoute un test de `-p`). Sorties
   attendues dans `tests/expected/`, remplacées par `tests/expected/<version>/` quand il existe (`pl-v15`

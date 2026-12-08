@@ -1,0 +1,4 @@
+proof (depth 4, 1 passes): $($($(z0 (nat (s zero)) ; zs zero) (nat (s (s zero))) ; zs (s zero)) (nat (s (s (s zero)))) ; zs (s (s zero)))
+faith check: ok
+pl check: ok
+exit code: 0

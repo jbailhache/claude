@@ -10,7 +10,7 @@
 # and, with --pl, by pl-v15.
 #
 # Usage (from python/):
-#   python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--share] [--why] [--write OUT.prf] [--id [--depth N]]
+#   python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--share] [--why] [--term-depth N] [--write OUT.prf] [--id [--depth N]]
 #   example: python3 backward_chaining.py ../scripts/grandparent-v9a.prf "grandparent allan charles"
 # A goal may contain variables ?x: all answers are then listed, each with its proof
 #   example: python3 backward_chaining.py famille.prf "ancestor allan ?x"
@@ -19,6 +19,9 @@
 # With --share, sub-proofs that would be written several times are defined once as lemmas (& lemma1 (...).)
 # With --why, when there is no proof, the failed sub-goals are shown: for each axiom whose conclusion
 # matches the goal, the premises that have no answer, explained in turn
+# With --term-depth N (for function symbols), calls with terms deeper than N are generalized (no answer
+# is lost) and answers deeper than N are discarded: the search always terminates; a "no" stays definitive
+# unless answers were discarded
 #
 # ------------------------------------------------------------------------------------------------
 #
@@ -34,7 +37,7 @@
 # et, avec --pl, par pl-v15.
 #
 # Utilisation (depuis python/) :
-#   python3 backward_chaining.py FICHIER.prf "l" ["r"] [--pl CHEMIN_DE_PL] [--trace] [--max N] [--shortest] [--share] [--why] [--write SORTIE.prf] [--id [--depth N]]
+#   python3 backward_chaining.py FICHIER.prf "l" ["r"] [--pl CHEMIN_DE_PL] [--trace] [--max N] [--shortest] [--share] [--why] [--term-depth N] [--write SORTIE.prf] [--id [--depth N]]
 #   exemple : python3 backward_chaining.py ../scripts/grandparent-v9a.prf "grandparent allan charles"
 # Un but peut contenir des variables ?x : toutes les reponses sont alors listees, chacune avec sa preuve
 #   exemple : python3 backward_chaining.py famille.prf "ancestor allan ?x"
@@ -43,6 +46,9 @@
 # Avec --share, les sous-preuves qui seraient ecrites plusieurs fois sont definies une fois (& lemma1 (...).)
 # Avec --why, quand il n'y a pas de preuve, les sous-buts en echec sont affiches : pour chaque axiome dont
 # la conclusion correspond au but, les premisses sans reponse, expliquees a leur tour
+# Avec --term-depth N (symboles de fonction), les appels dont les termes depassent la profondeur N sont
+# generalises (aucune reponse perdue) et les reponses plus profondes sont ecartees : la recherche termine
+# toujours ; un "non" reste definitif sauf si des reponses ont ete ecartees
 import sys, re, subprocess, tempfile, os
 import faith
 from faith import parse, concl, equiv, nf, show
@@ -249,6 +255,41 @@ class Recherche:
             for s2, ps in self.prouve_tout(buts[1:], s1, prof, ancetres):
                 yield s2, [p] + ps
 
+# ---------------------------------------------------------------- profondeur des termes (--term-depth)
+def epine(t):
+    """t = h a1 ... an : renvoie (h, [a1, ..., an])."""
+    args = []
+    while t[0] == 'a':
+        args.append(t[2]); t = t[1]
+    return t, args[::-1]
+
+def recompose(h, args):
+    for a in args:
+        h = ('a', h, a)
+    return h
+
+def prof_terme(t):
+    """Profondeur d'un terme : 1 pour un symbole ou une variable, 1 + celle du plus profond argument."""
+    h, args = epine(t)
+    sous = [prof_terme(a) for a in args] + ([prof_terme(h[1])] if h[0] == 'l' else [])
+    return 1 + max(sous or [0])
+
+def prof_but(t):
+    """Profondeur d'un but : celle de son argument le plus profond (le symbole de tete ne compte pas)."""
+    return max([prof_terme(a) for a in epine(t)[1]] or [0])
+
+def abstrait(t, d, frais):
+    """Generalise t en un terme de profondeur au plus d : les sous-termes qui depasseraient sont
+    remplaces par des variables fraiches."""
+    h, args = epine(t)
+    if not args and h[0] != 'l' and d >= 1:
+        return t                      # symbole ou variable : profondeur 1
+    if d <= 1:
+        return ('?', frais(1))
+    if h[0] == 'l':
+        h = ('l', abstrait(h[1], d - 1, frais))
+    return recompose(h, [abstrait(a, d - 1, frais) for a in args])
+
 # ---------------------------------------------------------------- tabulation
 def map_arbre(f, arbre):
     """Applique f a tous les termes d'un arbre de preuve (nom, arguments, sous-preuves, but)."""
@@ -262,8 +303,12 @@ class Tabulation:
     lieu d'etre relance : il n'y a donc pas de boucle infinie. On recommence des passes tant qu'une
     nouvelle reponse ou un nouvel appel apparait. Sans symbole de fonction, le nombre d'appels et de
     reponses est fini : la recherche termine toujours, et l'absence de reponse est un "non" definitif."""
-    def __init__(self, clauses, max_reponses=100000, trace=False, court=False):
+    def __init__(self, clauses, max_reponses=100000, trace=False, court=False, prof_termes=None):
         self.clauses = clauses
+        # --term-depth : les appels plus profonds sont generalises (cela ne perd aucune reponse) et les
+        # reponses plus profondes sont ecartees (cela peut en perdre : le "non" n'est plus definitif)
+        self.prof_termes = prof_termes
+        self.ecartees = 0
         self.index = Index(clauses)
         self.clos = {}         # id -> arbre de la table sans variable (partage sans copie)
         self.mesures = {}      # id -> (arbre, (taille, profondeur)) pour les arbres de la table
@@ -290,6 +335,16 @@ class Tabulation:
                 return -1
             return max(plus_grande(u) for u in t[1:])
         self.compteur = max(self.compteur, plus_grande(l) + 1)
+        if self.prof_termes is not None:
+            # le but lui-meme et ses reponses ne doivent pas etre coupes
+            self.prof_termes = max(self.prof_termes, prof_but(l))
+
+    def appel(self, g):
+        """L'appel a tabuler pour le sous-but g : g lui-meme, ou g generalise avec --term-depth."""
+        if self.prof_termes is None or prof_but(g) <= self.prof_termes:
+            return g
+        h, args = epine(g)
+        return recompose(h, [abstrait(a, self.prof_termes, self.frais) for a in args])
 
     def reponses(self, but):
         """Reponses connues pour le but (en l'evaluant s'il ne l'a pas encore ete pendant cette passe)."""
@@ -321,6 +376,9 @@ class Tabulation:
                 connue = rep in self.vues[k]
                 if connue and not self.court:
                     continue          # reponse deja connue : inutile de construire sa preuve
+                if self.prof_termes is not None and prof_but(rep) > self.prof_termes:
+                    self.ecartees += 1
+                    continue          # --term-depth : reponse trop profonde ecartee
                 arbre = (nom, [('?', base + i) for i in range(n)], preuves, but)
                 if connue:
                     # avec --shortest, on garde la preuve la plus courte. Les preuves qui l'utilisent
@@ -372,7 +430,7 @@ class Tabulation:
             yield s, []
             return
         g = resout(buts[0], s)
-        for rep, arbre, nv in self.reponses(g):
+        for rep, arbre, nv in self.reponses(self.appel(g)):
             base = self.frais(nv)
             rep2 = renomme(rep, base)
             s1 = unifie(g, rep2, s)
@@ -403,7 +461,7 @@ class Tabulation:
             if not premisses:
                 return
             g = resout(premisses[0], s)
-            reps = self.table.get(canonique(g, {}))
+            reps = self.table.get(canonique(self.appel(g), {}))
             if not reps:                       # None (pas evalue) ou [] (aucune reponse)
                 if all(g != h for h in res):
                     res.append(g)
@@ -413,6 +471,10 @@ class Tabulation:
                 if s1 is not None:
                     echecs(premisses[1:], s1, res)
         def explique(g, marge):
+            a = self.appel(g)
+            if a is not g:                     # --term-depth : c'est l'appel generalise qui a ete tabule
+                ecrit(marge + affiche(g) + ': generalized to ' + affiche(a))
+                g = a
             k = canonique(g, {})
             if k in vus:
                 ecrit(marge + affiche(g) + ' (see above)'); return
@@ -465,8 +527,14 @@ class Tabulation:
             if self.limite_atteinte:
                 return reps, False, 'limit of %d calls + answers reached' % self.max_reponses
             if not self.change:
+                if self.ecartees:
+                    return reps, False, self.message_ecartees(passes)
                 return reps, True, ('tabling complete: %d calls, %d answers, %d passes'
                                     % (len(self.table), self.nb_reponses, passes))
+
+    def message_ecartees(self, passes):
+        return ('answers with terms deeper than %d discarded; %d calls, %d answers, %d passes'
+                % (self.prof_termes, len(self.table), self.nb_reponses, passes))
 
     def cherche(self, l):
         """Renvoie (arbre, nb de passes) ou (None, raison)."""
@@ -485,6 +553,8 @@ class Tabulation:
             if self.limite_atteinte:
                 return None, 'no proof found (limit of %d calls + answers reached)' % self.max_reponses
             if not self.change:
+                if self.ecartees:
+                    return None, 'no proof found (%s)' % self.message_ecartees(passes)
                 return None, ('no proof (tabling complete: %d calls, %d answers, %d passes)'
                               % (len(self.table), self.nb_reponses, passes))
 
@@ -636,7 +706,7 @@ def verifie(preuve, l, r, l_txt, r_txt, fichier, pl, lemmes_txt=''):
 
 def toutes_reponses(clauses, l, noms, r, r_txt, fichier, opts):
     """Affiche toutes les reponses d'un but avec variables, chacune avec sa preuve verifiee."""
-    tab = Tabulation(clauses, opts['max'], opts['trace'], opts['court'])
+    tab = Tabulation(clauses, opts['max'], opts['trace'], opts['court'], opts['prof_termes'])
     reps, complet, info = tab.toutes(l)
     ok = True
     lemmes = None
@@ -750,7 +820,7 @@ def texte_partage(arbre, opts):
 def main(argv):
     args, opts, i = [], {'prof': 20, 'pl': None, 'trace': False, 'id': False, 'max': 100000, 'court': False,
                        'write': None, 'ecrits': [], 'share': False, 'lemmes': '',
-                       'why': False}, 0
+                       'why': False, 'prof_termes': None}, 0
     while i < len(argv):
         if argv[i] == '--depth': opts['prof'] = int(argv[i + 1]); i += 2
         elif argv[i] == '--max': opts['max'] = int(argv[i + 1]); i += 2
@@ -759,11 +829,12 @@ def main(argv):
         elif argv[i] == '--write': opts['write'] = argv[i + 1]; i += 2
         elif argv[i] == '--share': opts['share'] = True; i += 1
         elif argv[i] == '--why': opts['why'] = True; i += 1
+        elif argv[i] == '--term-depth': opts['prof_termes'] = int(argv[i + 1]); i += 2
         elif argv[i] == '--pl': opts['pl'] = argv[i + 1]; i += 2
         elif argv[i] == '--trace': opts['trace'] = True; i += 1
         else: args.append(argv[i]); i += 1
     if len(args) < 2:
-        print('usage: python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--share] [--why] [--write OUT.prf] [--id [--depth N]]'); return 2
+        print('usage: python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--share] [--why] [--term-depth N] [--write OUT.prf] [--id [--depth N]]'); return 2
     fichier, l_txt = args[0], args[1]
     if opts['write'] and os.path.exists(opts['write']) and os.path.samefile(opts['write'], fichier):
         print('--write: the output file must differ from the input script'); return 2
@@ -791,6 +862,8 @@ def main(argv):
         print('--share requires tabling (without --id)'); return 2
     if opts['id'] and opts['why']:
         print('--why requires tabling (without --id)'); return 2
+    if opts['id'] and opts['prof_termes'] is not None:
+        print('--term-depth requires tabling (without --id)'); return 2
     if opts['id']:
         # ancienne methode : approfondissement iteratif sans tabulation
         preuve, info = cherche(clauses, l, opts['prof'], opts['trace'])
@@ -799,7 +872,7 @@ def main(argv):
         print('proof (depth %d): %s' % (info, preuve))
     elif opts['court']:
         # preuve la plus courte : il faut le point fixe complet (on ne s'arrete pas a la premiere preuve)
-        tab = Tabulation(clauses, opts['max'], opts['trace'], True)
+        tab = Tabulation(clauses, opts['max'], opts['trace'], True, opts['prof_termes'])
         reps, complet, info = tab.toutes(l)
         if not reps:
             print(('no proof (%s)' if complet else 'no proof found (%s)') % info)
@@ -811,7 +884,7 @@ def main(argv):
         print('proof (depth %d, size %d): %s' % (profondeur(arbre), taille(arbre), preuve))
         print(('shortest proof (%s)' if complet else 'proof possibly not the shortest (%s)') % info)
     else:
-        tab = Tabulation(clauses, opts['max'], opts['trace'])
+        tab = Tabulation(clauses, opts['max'], opts['trace'], False, opts['prof_termes'])
         arbre, info = tab.cherche(l)
         if arbre is None:
             print(info)

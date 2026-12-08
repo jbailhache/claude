@@ -1,0 +1,2 @@
+no proof (tabling complete: 4 calls, 0 answers, 2 passes)
+exit code: 1

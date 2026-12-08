@@ -1,0 +1,4 @@
+# Symboles de fonction (backward_chaining.py --term-depth) : addition des entiers de Peano.
+# plus x y z : x + y = z.
+& pz ^y (plus zero y y = [*]).
+& ps ^x ^y ^z (plus x y z (plus (s x) y (s z)) = [*]).

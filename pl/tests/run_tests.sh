@@ -116,5 +116,13 @@ bc why_limite       "$T/fonction_infinie.prf" "p zero" --max 8 --why
 bc why_coupe        "$T/fonction_infinie.prf" "p zero" --max 300 --why
 bc why_oui          famille.prf "grandparent allan charles" --why
 bc why_id           famille.prf "ancestor eve allan" --why --id
+# Symboles de fonction (--term-depth N) : appels généralisés, réponses plus profondes écartées
+bc td_non           "$T/fonction_infinie.prf" "p zero" --term-depth 3
+bc td_why           "$T/fonction_infinie.prf" "p zero" --term-depth 3 --why
+bc td_nat           "$T/nat.prf" "nat ?n" --term-depth 4
+bc td_but           "$T/nat.prf" "nat (s (s (s zero)))" --term-depth 1
+bc td_peano         "$T/peano.prf" "plus ?a ?b (s (s zero))" --term-depth 2
+bc td_peano_inf     "$T/peano.prf" "plus ?a (s zero) ?c" --term-depth 3
+bc td_id            "$T/nat.prf" "nat zero" --term-depth 3 --id
 rm -rf "$TMP"
 exit $fail
