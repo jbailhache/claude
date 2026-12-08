@@ -1,0 +1,7 @@
+no proof (tabling complete: 3 calls, 1 answers, 2 passes)
+why:
+  grandparent brenda eve:
+    by gp: needs parent charles eve
+      parent charles eve: no axiom concludes it
+failed sub-goals that no axiom concludes (1): parent charles eve
+exit code: 1

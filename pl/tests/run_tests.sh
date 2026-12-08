@@ -108,5 +108,13 @@ bc partage_var      famille.prf "ancestor ?x eve" --share
 bc partage_aucun    famille.prf "grandparent allan charles" --share
 bc partage_id       famille.prf "grandparent allan charles" --share --id
 bcw partage_ecrit   "$T/court.prf" "ch ?x d" --shortest --share
+# Explication d'un « non » (--why) : sous-buts en échec et feuilles qu'aucun axiome ne conclut
+bc why_gp           famille.prf "grandparent brenda eve" --why
+bc why_ancestor     famille.prf "ancestor eve allan" --why
+bc why_var          "$T/court.prf" "ch d ?y" --why
+bc why_limite       "$T/fonction_infinie.prf" "p zero" --max 8 --why
+bc why_coupe        "$T/fonction_infinie.prf" "p zero" --max 300 --why
+bc why_oui          famille.prf "grandparent allan charles" --why
+bc why_id           famille.prf "ancestor eve allan" --why --id
 rm -rf "$TMP"
 exit $fail

@@ -1,0 +1,21 @@
+no proof found (limit of 8 calls + answers reached)
+why:
+  p zero:
+    by r: needs p (s zero)
+      p (s zero):
+        by r: needs p (s (s zero))
+          p (s (s zero)):
+            by r: needs p (s (s (s zero)))
+              p (s (s (s zero))):
+                by r: needs p (s (s (s (s zero))))
+                  p (s (s (s (s zero)))):
+                    by r: needs p (s (s (s (s (s zero)))))
+                      p (s (s (s (s (s zero))))):
+                        by r: needs p (s (s (s (s (s (s zero))))))
+                          p (s (s (s (s (s (s zero)))))):
+                            by r: needs p (s (s (s (s (s (s (s zero)))))))
+                              p (s (s (s (s (s (s (s zero))))))):
+                                by r: needs p (s (s (s (s (s (s (s (s zero))))))))
+                                  p (s (s (s (s (s (s (s (s zero)))))))): not evaluated (limit reached)
+failed sub-goals that no axiom concludes (0): none
+exit code: 1

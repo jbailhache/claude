@@ -10,13 +10,15 @@
 # and, with --pl, by pl-v15.
 #
 # Usage (from python/):
-#   python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--share] [--write OUT.prf] [--id [--depth N]]
+#   python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--share] [--why] [--write OUT.prf] [--id [--depth N]]
 #   example: python3 backward_chaining.py ../scripts/grandparent-v9a.prf "grandparent allan charles"
 # A goal may contain variables ?x: all answers are then listed, each with its proof
 #   example: python3 backward_chaining.py famille.prf "ancestor allan ?x"
 # With --shortest, each proof given is a shortest one (fewest axiom uses, then least depth)
 # With --write OUT.prf, the input script followed by each goal and its proof is written to OUT.prf
 # With --share, sub-proofs that would be written several times are defined once as lemmas (& lemma1 (...).)
+# With --why, when there is no proof, the failed sub-goals are shown: for each axiom whose conclusion
+# matches the goal, the premises that have no answer, explained in turn
 #
 # ------------------------------------------------------------------------------------------------
 #
@@ -32,13 +34,15 @@
 # et, avec --pl, par pl-v15.
 #
 # Utilisation (depuis python/) :
-#   python3 backward_chaining.py FICHIER.prf "l" ["r"] [--pl CHEMIN_DE_PL] [--trace] [--max N] [--shortest] [--share] [--write SORTIE.prf] [--id [--depth N]]
+#   python3 backward_chaining.py FICHIER.prf "l" ["r"] [--pl CHEMIN_DE_PL] [--trace] [--max N] [--shortest] [--share] [--why] [--write SORTIE.prf] [--id [--depth N]]
 #   exemple : python3 backward_chaining.py ../scripts/grandparent-v9a.prf "grandparent allan charles"
 # Un but peut contenir des variables ?x : toutes les reponses sont alors listees, chacune avec sa preuve
 #   exemple : python3 backward_chaining.py famille.prf "ancestor allan ?x"
 # Avec --shortest, chaque preuve donnee est l'une des plus courtes (le moins d'axiomes, puis le moins profonde)
 # Avec --write SORTIE.prf, le script d'entree suivi de chaque but et de sa preuve est ecrit dans SORTIE.prf
 # Avec --share, les sous-preuves qui seraient ecrites plusieurs fois sont definies une fois (& lemma1 (...).)
+# Avec --why, quand il n'y a pas de preuve, les sous-buts en echec sont affiches : pour chaque axiome dont
+# la conclusion correspond au but, les premisses sans reponse, expliquees a leur tour
 import sys, re, subprocess, tempfile, os
 import faith
 from faith import parse, concl, equiv, nf, show
@@ -378,6 +382,73 @@ class Tabulation:
             for s2, ps in self.premisses(buts[1:], s1):
                 yield s2, [arbre2] + ps
 
+    # ------------------------------------------------------------ explication d'un "non" (--why)
+    def explique(self, but, max_lignes=200):
+        """Affiche pourquoi but n'a pas de reponse, a partir de la table calculee : pour chaque
+        axiome dont la conclusion s'unifie avec le but, les premisses sans reponse (sous-buts
+        qui ont echoue), expliquees a leur tour. Chaque sous-but n'est explique qu'une fois."""
+        vus, feuilles = set(), []
+        lignes_ecrites = [0]
+        class Assez(Exception):
+            pass
+        def ecrit(ligne):
+            if lignes_ecrites[0] >= max_lignes:
+                raise Assez
+            lignes_ecrites[0] += 1
+            print(ligne)
+        def affiche(t):
+            return show(sans_variables(nomme_libres(canonique(t, {})), None))
+        def echecs(premisses, s, res):
+            """Ajoute a res les premisses sans reponse rencontrees en resolvant premisses sous s."""
+            if not premisses:
+                return
+            g = resout(premisses[0], s)
+            reps = self.table.get(canonique(g, {}))
+            if not reps:                       # None (pas evalue) ou [] (aucune reponse)
+                if all(g != h for h in res):
+                    res.append(g)
+                return
+            for rep, _, nv in reps:
+                s1 = unifie(g, renomme(rep, self.frais(nv)), s)
+                if s1 is not None:
+                    echecs(premisses[1:], s1, res)
+        def explique(g, marge):
+            k = canonique(g, {})
+            if k in vus:
+                ecrit(marge + affiche(g) + ' (see above)'); return
+            vus.add(k)
+            if k not in self.table:
+                ecrit(marge + affiche(g) + ': not evaluated (limit reached)'); return
+            if self.table[k]:
+                ecrit(marge + affiche(g) + ': has answers'); return
+            lignes = []
+            for _, nom, n, premisses, c in self.index.candidats(g):
+                base = self.frais(n)
+                s1 = unifie(renomme(c, base), g, {})
+                if s1 is None:
+                    continue
+                res = []
+                echecs([renomme(p, base) for p in premisses], s1, res)
+                lignes.append((nom, res))
+            if not lignes:
+                feuilles.append(affiche(g))
+                ecrit(marge + affiche(g) + ': no axiom concludes it'); return
+            ecrit(marge + affiche(g) + ':')
+            for nom, res in lignes:
+                ecrit(marge + '  by %s: needs %s' % (nom, ', '.join(affiche(h) for h in res)))
+                for h in res:
+                    explique(h, marge + '    ')
+        self.debut(but)
+        print('why:')
+        try:
+            explique(but, '  ')
+        except RecursionError:
+            print('(explanation stopped: sub-goals nested too deeply)')
+        except Assez:
+            print('(explanation stopped after %d lines)' % max_lignes)
+        # les feuilles : sous-buts qu'aucun axiome ne conclut (axiomes manquants possibles)
+        print('failed sub-goals that no axiom concludes (%d): %s' % (len(feuilles), ', '.join(feuilles) or 'none'))
+
     def toutes(self, l):
         """Calcule toutes les reponses du but l (point fixe complet).
         Renvoie (liste de (reponse, arbre, nb de variables), complet, message)."""
@@ -565,7 +636,8 @@ def verifie(preuve, l, r, l_txt, r_txt, fichier, pl, lemmes_txt=''):
 
 def toutes_reponses(clauses, l, noms, r, r_txt, fichier, opts):
     """Affiche toutes les reponses d'un but avec variables, chacune avec sa preuve verifiee."""
-    reps, complet, info = Tabulation(clauses, opts['max'], opts['trace'], opts['court']).toutes(l)
+    tab = Tabulation(clauses, opts['max'], opts['trace'], opts['court'])
+    reps, complet, info = tab.toutes(l)
     ok = True
     lemmes = None
     if opts['share'] and reps:
@@ -597,6 +669,8 @@ def toutes_reponses(clauses, l, noms, r, r_txt, fichier, opts):
         print('%d answer(s), list possibly incomplete%s (%s)'
               % (len(reps), ', proofs possibly not the shortest' if opts['court'] else '', info))
     if not reps:
+        if opts['why']:
+            tab.explique(l)
         return 1
     return 0 if ok else 3
 
@@ -675,7 +749,8 @@ def texte_partage(arbre, opts):
 # ---------------------------------------------------------------- programme principal
 def main(argv):
     args, opts, i = [], {'prof': 20, 'pl': None, 'trace': False, 'id': False, 'max': 100000, 'court': False,
-                       'write': None, 'ecrits': [], 'share': False, 'lemmes': ''}, 0
+                       'write': None, 'ecrits': [], 'share': False, 'lemmes': '',
+                       'why': False}, 0
     while i < len(argv):
         if argv[i] == '--depth': opts['prof'] = int(argv[i + 1]); i += 2
         elif argv[i] == '--max': opts['max'] = int(argv[i + 1]); i += 2
@@ -683,11 +758,12 @@ def main(argv):
         elif argv[i] == '--shortest': opts['court'] = True; i += 1
         elif argv[i] == '--write': opts['write'] = argv[i + 1]; i += 2
         elif argv[i] == '--share': opts['share'] = True; i += 1
+        elif argv[i] == '--why': opts['why'] = True; i += 1
         elif argv[i] == '--pl': opts['pl'] = argv[i + 1]; i += 2
         elif argv[i] == '--trace': opts['trace'] = True; i += 1
         else: args.append(argv[i]); i += 1
     if len(args) < 2:
-        print('usage: python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--share] [--write OUT.prf] [--id [--depth N]]'); return 2
+        print('usage: python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--share] [--why] [--write OUT.prf] [--id [--depth N]]'); return 2
     fichier, l_txt = args[0], args[1]
     if opts['write'] and os.path.exists(opts['write']) and os.path.samefile(opts['write'], fichier):
         print('--write: the output file must differ from the input script'); return 2
@@ -713,6 +789,8 @@ def main(argv):
         print('--shortest requires tabling (without --id)'); return 2
     if opts['id'] and opts['share']:
         print('--share requires tabling (without --id)'); return 2
+    if opts['id'] and opts['why']:
+        print('--why requires tabling (without --id)'); return 2
     if opts['id']:
         # ancienne methode : approfondissement iteratif sans tabulation
         preuve, info = cherche(clauses, l, opts['prof'], opts['trace'])
@@ -721,17 +799,25 @@ def main(argv):
         print('proof (depth %d): %s' % (info, preuve))
     elif opts['court']:
         # preuve la plus courte : il faut le point fixe complet (on ne s'arrete pas a la premiere preuve)
-        reps, complet, info = Tabulation(clauses, opts['max'], opts['trace'], True).toutes(l)
+        tab = Tabulation(clauses, opts['max'], opts['trace'], True)
+        reps, complet, info = tab.toutes(l)
         if not reps:
-            print(('no proof (%s)' if complet else 'no proof found (%s)') % info); return 1
+            print(('no proof (%s)' if complet else 'no proof found (%s)') % info)
+            if opts['why']:
+                tab.explique(l)
+            return 1
         arbre = reps[0][1]
         preuve = texte_partage(arbre, opts)
         print('proof (depth %d, size %d): %s' % (profondeur(arbre), taille(arbre), preuve))
         print(('shortest proof (%s)' if complet else 'proof possibly not the shortest (%s)') % info)
     else:
-        arbre, info = Tabulation(clauses, opts['max'], opts['trace']).cherche(l)
+        tab = Tabulation(clauses, opts['max'], opts['trace'])
+        arbre, info = tab.cherche(l)
         if arbre is None:
-            print(info); return 1
+            print(info)
+            if opts['why']:
+                tab.explique(l)
+            return 1
         preuve = texte_partage(arbre, opts)
         print('proof (depth %d, %d passes): %s' % (profondeur(arbre), info, preuve))
     code = 0 if verifie(preuve, l, r, l_txt, r_txt, fichier, opts['pl'], opts['lemmes']) else 3
