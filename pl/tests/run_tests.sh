@@ -140,6 +140,15 @@ bcw ho_mp           $H "imp p1 p1" --term-depth 4 --exclude p2,p3,bot --share
 bc ho_var           $H "imp ?x ?x" --term-depth 3 --exclude p2,p3,bot
 bc ho_why           $H "imp p1 p2" --term-depth 3 --exclude p3,bot --why
 bc ho_id_exclude    $H "imp p1 p1" --exclude p2 --id
+# Clauses de valeur (RPA ^p (prop p (imp (imp (imp p bot) bot) p) = top), top non défini) : buts l = top ;
+# une prémisse démontrée avec la valeur top laisse la marque (MP conclut top q = [*])
+F="imp (imp (imp p1 bot) bot) p1"
+bc top_rpa          $H "$F" top --term-depth 3
+bc top_id           $H "$F" top --id
+bc top_var          $H "imp (imp (imp ?p bot) bot) ?p" top --term-depth 3
+bcw top_mp          $H "top (imp p1 ($F))" --term-depth 5 --exclude p2,p3 --share
+bc top_non          $H "$F" --term-depth 3 --exclude p2,p3
+bc top_mauvais      $H "$F" bot
 # Recherche équationnelle (python/equational_search.py) : buts l = r par réécriture
 eqs () { # nom script l r [options...] : comme bc, attendu dans tests/expected/equational_search/
   nom=$1; f=$2; l=$3; r=$4; shift 4

@@ -5,7 +5,7 @@
 # (Horn clauses: proving C requires proving P1, ..., Pk; a fact is the case n = k = 0),
 # and "guarded" clauses, with the equality inside the premises (encoding of D+T, scripts/clauses.prf):
 #     ^x1 ... ^xn (P1 (P2 (... (Pk (C = [*])))))      (k >= 1, conclusion P1 (... C) = P1 (... [*]))
-# Accepted goal: l = r with r equivalent to [*].
+# Accepted goal: l = r with r equivalent to [*] (or to the value V of a value clause, see below).
 # The proof built has the form  $(Q1 (Q2 (... (Qk l))) ; A t1 ... tn)  where Qi proves Pi = [*]
 # (or A alone / $(A t1 ... tn) when k = 0); for a guarded clause
 #     $(Q1 (... (Qk l)) ; A t1 ... tn ; Q1 (... (Qk [*])))
@@ -34,6 +34,13 @@
 # premises of such a clause are solved in a chosen order (ground ones first, guards such as prop ?p
 # last), their proofs staying in the order of the clause
 #   example: python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 4 --exclude p2,p3,bot
+# Value clauses: ^x1 ... ^xn (P1 (... (Pk C))) = V with V closed other than [*] (RPA of safe_logic.prf,
+# ... = top, top undefined) prove C = V; a goal l = V is then accepted ("l" "top"). A premise Pi may be
+# proved with such a value (Pi = V): the proof $(Q1 (... C) ; A t...) then concludes W1 (... (Wk C)) = VA
+# where the Wi equal to [*] vanish, exactly as computed by the kernel: MP with p proved by RPA
+# concludes top q = [*] (classical theorems keep the mark top)
+#   example: python3 backward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" top --term-depth 3
+#   example: python3 backward_chaining.py ../scripts/safe_logic.prf "top (imp p1 (imp (imp (imp p1 bot) bot) p1))" --term-depth 5 --exclude p2,p3
 #
 # ------------------------------------------------------------------------------------------------
 #
@@ -44,7 +51,7 @@
 # (clauses de Horn : prouver C demande de prouver P1, ..., Pk ; un fait est le cas n = k = 0),
 # et clauses "gardees", l'egalite etant a l'interieur des premisses (encodage de D+T, scripts/clauses.prf) :
 #     ^x1 ... ^xn (P1 (P2 (... (Pk (C = [*])))))      (k >= 1, conclusion P1 (... C) = P1 (... [*]))
-# But accepte : l = r avec r equivalent a [*].
+# But accepte : l = r avec r equivalent a [*] (ou a la valeur V d'une clause de valeur, voir plus bas).
 # La preuve construite a la forme  $(Q1 (Q2 (... (Qk l))) ; A t1 ... tn)  ou Qi prouve Pi = [*]
 # (ou A seul / $(A t1 ... tn) quand k = 0) ; pour une clause gardee
 #     $(Q1 (... (Qk l)) ; A t1 ... tn ; Q1 (... (Qk [*])))
@@ -74,6 +81,13 @@
 # premisses d'une telle clause sont resolues dans un ordre choisi (d'abord celles sans variable, les
 # gardes comme prop ?p en dernier), leurs preuves restant dans l'ordre de la clause
 #   exemple : python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 4 --exclude p2,p3,bot
+# Clauses de valeur : ^x1 ... ^xn (P1 (... (Pk C))) = V avec V clos autre que [*] (RPA de safe_logic.prf,
+# ... = top, top non defini) prouvent C = V ; un but l = V est alors accepte ("l" "top"). Une premisse Pi
+# peut etre prouvee avec une telle valeur (Pi = V) : la preuve $(Q1 (... C) ; A t...) conclut alors
+# W1 (... (Wk C)) = VA ou les Wi egaux a [*] disparaissent, exactement comme le calcule le noyau : MP avec
+# p prouve par RPA conclut top q = [*] (les theoremes classiques gardent la marque top)
+#   exemple : python3 backward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" top --term-depth 3
+#   exemple : python3 backward_chaining.py ../scripts/safe_logic.prf "top (imp p1 (imp (imp (imp p1 bot) bot) p1))" --term-depth 5 --exclude p2,p3
 import sys, re, subprocess, tempfile, os
 import faith
 from faith import parse, concl, equiv, nf, show
@@ -96,6 +110,16 @@ def lire_axiomes(texte):
         axiomes.append((nom, t))
     return axiomes
 
+VALEURS = {}      # nom d'une clause de valeur ^x… (P1 (… C)) = V (V clos, autre que [*]) -> V
+VALS = []         # les valeurs V de ces clauses
+
+def deballe(g):
+    """Un but est C (sous-entendu C = [*]) ou ('eq', C, V) : renvoie (C, V)."""
+    return (g[1], g[2]) if g[0] == 'eq' else (g, IDENT)
+
+def emballe(c, v):
+    return c if v == IDENT else ('eq', c, v)
+
 GARDEES = set()   # noms des clauses gardees ^x… (P1 (… (Pk (C = [*])))) (egalite a l'interieur)
 
 def en_clause(nom, t):
@@ -109,6 +133,13 @@ def en_clause(nom, t):
     while L[0] == 'l' and R[0] == 'l' and R != IDENT:
         L, R, n = L[1], R[1], n + 1
     if R == IDENT:
+        return (nom, n, vers_logique(L, n, 0))
+    V = vers_logique(R, n, 0)
+    if R[0] not in ('l', 'eq', 'semi', 'dol') and not apparait_var(V):
+        # clause de valeur ^x… (P1 (… C)) = V, V terme clos (RPA de safe_logic.prf : … = top)
+        VALEURS[nom] = R
+        if R not in VALS:
+            VALS.append(R)
         return (nom, n, vers_logique(L, n, 0))
     l, r, k = L, R, 0
     while l[0] == 'a' and r[0] == 'a' and l[1] == r[1]:
@@ -193,6 +224,9 @@ class Index:
         self.cache = {}
 
     def candidats(self, but):
+        but = deballe(but)[0]
+        if VALS and but[0] == 'a' and but[1] in VALS:
+            return self.entrees     # V C : la conclusion de la clause peut etre C (premisse de valeur V)
         sig = signature(but)
         if sig is None:
             return self.entrees
@@ -204,6 +238,37 @@ class Index:
             liste = sorted(liste + self.generiques)
         self.cache[sig] = liste
         return liste
+
+def essais(entree, but, base, s):
+    """Les facons d'utiliser une entree de l'index pour le but : (substitution, premisses a prouver,
+    conclusion). Une premisse Pi peut etre prouvee avec la valeur [*] ou une valeur V de VALS (Pi = V) ;
+    la preuve $(Q1 (… C) ; A t…) conclut alors W1 (… (Wk C)) = VA ou les Wi = [*] disparaissent :
+    le but (C', V') convient si V' = VA et C' = W1 (… (Wk C)) (les Wi autres que [*] sont "peles")."""
+    _, nom, n, premisses, c = entree
+    g, v = deballe(but)
+    if VALEURS.get(nom, IDENT) != v:
+        return
+    c = renomme(c, base)
+    ps = [renomme(p, base) for p in premisses]
+    vals = [IDENT] + VALS if VALS and nom not in GARDEES else [IDENT]
+    def pelures(t, i):
+        if i == len(ps):
+            yield [], t
+            return
+        for w in vals:
+            if w == IDENT:
+                reste = t
+            else:
+                t2 = marche(t, s)
+                if t2[0] != 'a' or resout(t2[1], s) != w:
+                    continue
+                reste = t2[2]
+            for ws, r in pelures(reste, i + 1):
+                yield [w] + ws, r
+    for ws, r in pelures(g, 0):
+        s1 = unifie(c, r, s)
+        if s1 is not None:
+            yield s1, [emballe(p, w) for p, w in zip(ps, ws)], c
 
 # ---------------------------------------------------------------- unification (premier ordre)
 def renomme(t, base):
@@ -292,14 +357,12 @@ class Recherche:
             return
         if self.trace:
             print('  ' * len(ancetres) + 'goal: ' + show(sans_variables(b, None)))
-        for _, nom, n, premisses, c in self.index.candidats(b):
+        for e in self.index.candidats(b):
+            nom, n = e[1], e[2]
             base = self.compteur; self.compteur += n
-            s1 = unifie(renomme(c, base), b, s)
-            if s1 is None:
-                continue
-            premisses = [renomme(p, base) for p in premisses]
-            for s2, preuves in self.prouve_tout(premisses, s1, prof - 1, ancetres + [b]):
-                yield s2, (nom, [('?', base + i) for i in range(n)], preuves, but)
+            for s1, premisses, c in essais(e, b, base, s):
+                for s2, preuves in self.prouve_tout(premisses, s1, prof - 1, ancetres + [b]):
+                    yield s2, (nom, [('?', base + i) for i in range(n)], preuves, c)
 
     def prouve_tout(self, buts, s, prof, ancetres):
         if not buts:
@@ -330,6 +393,7 @@ def prof_terme(t):
 
 def prof_but(t):
     """Profondeur d'un but : celle de son argument le plus profond (le symbole de tete ne compte pas)."""
+    t = deballe(t)[0]
     return max([prof_terme(a) for a in epine(t)[1]] or [0])
 
 def abstrait(t, d, frais):
@@ -358,7 +422,7 @@ def priorite(g):
     les propositions."""
     if not apparait_var(g):
         return 0
-    h, args = epine(g)
+    h, args = epine(deballe(g)[0])
     return 2 if h[0] == '?' or all(a[0] == '?' for a in args) else 1
 
 def apparait_var(t):
@@ -428,8 +492,9 @@ class Tabulation:
         """L'appel a tabuler pour le sous-but g : g lui-meme, ou g generalise avec --term-depth."""
         if self.prof_termes is None or prof_but(g) <= self.prof_termes:
             return g
-        h, args = epine(g)
-        return recompose(h, [abstrait(a, self.prof_termes, self.frais) for a in args])
+        c, v = deballe(g)
+        h, args = epine(c)
+        return emballe(recompose(h, [abstrait(a, self.prof_termes, self.frais) for a in args]), v)
 
     def reponses(self, but):
         """Reponses connues pour le but (en l'evaluant s'il ne l'a pas encore ete pendant cette passe)."""
@@ -449,46 +514,44 @@ class Tabulation:
         return list(self.table[k])
 
     def evalue(self, but, k):
-        for _, nom, n, premisses, c in self.index.candidats(but):
+        for e in self.index.candidats(but):
+            nom, n = e[1], e[2]
             base = self.frais(n)
-            s1 = unifie(renomme(c, base), but, {})
-            if s1 is None:
-                continue
-            choix = any(p[0] == '?' for p in premisses)     # ordre superieur : premisse variable
-            premisses = [renomme(p, base) for p in premisses]
-            for s2, preuves in self.premisses(premisses, s1, choix):
-                noms = {}
-                rep = canonique(resout(but, s2), noms)
-                connue = rep in self.vues[k]
-                if connue and not self.court:
-                    continue          # reponse deja connue : inutile de construire sa preuve
-                if self.prof_termes is not None and prof_but(rep) > self.prof_termes:
-                    self.ecartees += 1
-                    continue          # --term-depth : reponse trop profonde ecartee
-                if self.exclus and contient(rep, self.exclus):
-                    self.ecartees += 1
-                    continue          # --exclude : reponse avec un symbole exclu ecartee
-                arbre = (nom, [('?', base + i) for i in range(n)], preuves, but)
-                if connue:
-                    # avec --shortest, on garde la preuve la plus courte. Les preuves qui l'utilisent
-                    # sont reconstruites a la passe suivante (les mesures sont des entiers positifs
-                    # qui ne font que diminuer : cela termine).
-                    i = self.vues[k][rep]
-                    if self.mesure(arbre) < self.mesure(self.table[k][i][1]):
-                        self.table[k][i] = self.enregistre(rep, arbre, s2, noms)
-                        self.change = True
-                        if self.trace:
-                            print('shorter proof: ' + show(sans_variables(rep, None)))
-                    continue
-                self.vues[k][rep] = len(self.table[k])
-                self.table[k].append(self.enregistre(rep, arbre, s2, noms))
-                if k == self.cible:
-                    raise Trouve      # cherche : le but a une preuve, inutile de finir la passe
-                self.nb_reponses += 1; self.change = True
-                if self.trace:
-                    print('answer: ' + show(sans_variables(rep, None)))
-                if len(self.table) + self.nb_reponses >= self.max_reponses:
-                    self.limite_atteinte = True
+            choix = any(p[0] == '?' for p in e[3])     # ordre superieur : premisse variable
+            for s1, premisses, c in essais(e, but, base, {}):
+                for s2, preuves in self.premisses(premisses, s1, choix):
+                    noms = {}
+                    rep = canonique(resout(but, s2), noms)
+                    connue = rep in self.vues[k]
+                    if connue and not self.court:
+                        continue          # reponse deja connue : inutile de construire sa preuve
+                    if self.prof_termes is not None and prof_but(rep) > self.prof_termes:
+                        self.ecartees += 1
+                        continue          # --term-depth : reponse trop profonde ecartee
+                    if self.exclus and contient(rep, self.exclus):
+                        self.ecartees += 1
+                        continue          # --exclude : reponse avec un symbole exclu ecartee
+                    arbre = (nom, [('?', base + i) for i in range(n)], preuves, c)
+                    if connue:
+                        # avec --shortest, on garde la preuve la plus courte. Les preuves qui l'utilisent
+                        # sont reconstruites a la passe suivante (les mesures sont des entiers positifs
+                        # qui ne font que diminuer : cela termine).
+                        i = self.vues[k][rep]
+                        if self.mesure(arbre) < self.mesure(self.table[k][i][1]):
+                            self.table[k][i] = self.enregistre(rep, arbre, s2, noms)
+                            self.change = True
+                            if self.trace:
+                                print('shorter proof: ' + show(sans_variables(rep, None)))
+                        continue
+                    self.vues[k][rep] = len(self.table[k])
+                    self.table[k].append(self.enregistre(rep, arbre, s2, noms))
+                    if k == self.cible:
+                        raise Trouve      # cherche : le but a une preuve, inutile de finir la passe
+                    self.nb_reponses += 1; self.change = True
+                    if self.trace:
+                        print('answer: ' + show(sans_variables(rep, None)))
+                    if len(self.table) + self.nb_reponses >= self.max_reponses:
+                        self.limite_atteinte = True
             if self.limite_atteinte:
                 return
 
@@ -582,14 +645,13 @@ class Tabulation:
             if self.table[k]:
                 ecrit(marge + affiche(g) + ': has answers'); return
             lignes = []
-            for _, nom, n, premisses, c in self.index.candidats(g):
+            for e in self.index.candidats(g):
+                nom, n = e[1], e[2]
                 base = self.frais(n)
-                s1 = unifie(renomme(c, base), g, {})
-                if s1 is None:
-                    continue
-                res = []
-                echecs([renomme(p, base) for p in premisses], s1, res, any(p[0] == '?' for p in premisses))
-                lignes.append((nom, res))
+                for s1, premisses, _ in essais(e, g, base, {}):
+                    res = []
+                    echecs(premisses, s1, res, any(p[0] == '?' for p in e[3]))
+                    lignes.append((nom, res))
             if not lignes:
                 feuilles.append(affiche(g))
                 ecrit(marge + affiche(g) + ': no axiom concludes it'); return
@@ -841,8 +903,8 @@ def toutes_reponses(clauses, l, noms, r, r_txt, fichier, opts):
         libres = {}   # variables restees libres, nommees _1, _2, ... dans l'ordre d'apparition
         nomme = lambda t: show(sans_variables(nomme_libres(canonique(resout(t, s), libres)), None))
         valeurs = ', '.join('%s = %s' % (x, nomme(('?', j))) for j, x in enumerate(noms))
-        general = nomme(l)
-        inst = sans_variables(rep, IDENT)   # dans la preuve, une variable restee libre est remplacee par [*]
+        general = nomme(deballe(l)[0])
+        inst = sans_variables(deballe(rep)[0], IDENT)   # dans la preuve, une variable restee libre est remplacee par [*]
         inst_txt = show(inst)
         preuve = texte_preuve(arbre, {}, lemmes)
         print('answer %d: %s   (%s)' % (i, general, valeurs))
@@ -967,17 +1029,19 @@ def main(argv):
     for nom, t in axiomes:
         c = en_clause(nom, t)
         if c is None:
-            print('axiom ignored (not of the form ... = [*] or ... (C = [*])): ' + nom)
+            print('axiom ignored (not of the form ... = [*], ... = V with V closed, or ... (C = [*])): ' + nom)
         else:
             clauses.append(c)
     l, noms = lire_but(l_txt)
     r = nf(parse(r_txt))
-    if r != IDENT:
-        print('goal not handled: the right-hand side must be [*]'); return 2
+    if r != IDENT and (r[0] in ('l', 'eq', 'semi', 'dol') or r not in VALS):
+        print('goal not handled: the right-hand side must be [*] or the right-hand side of an axiom'
+              ' ^x... (... = V), V closed (e.g. top)'); return 2
+    but = emballe(l, r)      # but recherche ; la preuve est verifiee pour l = r
     if noms:
         if opts['id']:
             print('goal variables (?x) require tabling (without --id)'); return 2
-        return ecrit_si_demande(toutes_reponses(clauses, l, noms, r, r_txt, fichier, opts), fichier, l_txt, opts)
+        return ecrit_si_demande(toutes_reponses(clauses, but, noms, r, r_txt, fichier, opts), fichier, l_txt, opts)
     if opts['id'] and opts['court']:
         print('--shortest requires tabling (without --id)'); return 2
     if opts['id'] and opts['share']:
@@ -990,18 +1054,18 @@ def main(argv):
         print('--exclude requires tabling (without --id)'); return 2
     if opts['id']:
         # ancienne methode : approfondissement iteratif sans tabulation
-        preuve, info = cherche(clauses, l, opts['prof'], opts['trace'])
+        preuve, info = cherche(clauses, but, opts['prof'], opts['trace'])
         if preuve is None:
             print(info); return 1
         print('proof (depth %d): %s' % (info, preuve))
     elif opts['court']:
         # preuve la plus courte : il faut le point fixe complet (on ne s'arrete pas a la premiere preuve)
         tab = Tabulation(clauses, opts['max'], opts['trace'], True, opts['prof_termes'], opts['exclus'])
-        reps, complet, info = tab.toutes(l)
+        reps, complet, info = tab.toutes(but)
         if not reps:
             print(('no proof (%s)' if complet else 'no proof found (%s)') % info)
             if opts['why']:
-                tab.explique(l)
+                tab.explique(but)
             return 1
         arbre = reps[0][1]
         preuve = texte_partage(arbre, opts)
@@ -1009,11 +1073,11 @@ def main(argv):
         print(('shortest proof (%s)' if complet else 'proof possibly not the shortest (%s)') % info)
     else:
         tab = Tabulation(clauses, opts['max'], opts['trace'], False, opts['prof_termes'], opts['exclus'])
-        arbre, info = tab.cherche(l)
+        arbre, info = tab.cherche(but)
         if arbre is None:
             print(info)
             if opts['why']:
-                tab.explique(l)
+                tab.explique(but)
             return 1
         preuve = texte_partage(arbre, opts)
         print('proof (depth %d, %d passes): %s' % (profondeur(arbre), info, preuve))

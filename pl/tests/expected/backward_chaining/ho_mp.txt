@@ -1,4 +1,3 @@
-axiom ignored (not of the form ... = [*] or ... (C = [*])): RPA
 & lemma1 ($(prop1 (prop1 (prop (imp p1 p1))) ; propimp p1 p1)).
 & lemma2 ($(prop1 (lemma1 (prop (imp p1 (imp p1 p1)))) ; propimp p1 (imp p1 p1))).
 sharing: 2 lemma(s), 887 characters instead of 1299

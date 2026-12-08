@@ -1,0 +1,24 @@
+
+& I [*].
+
+& prop1 (prop p1 = I).
+& prop2 (prop p2 = I).
+& prop3 (prop p3 = I).
+
+& propbot (prop bot = I).
+& propimp ^p ^q (prop p (prop q (prop (imp p q))) = I).
+
+& MP ^p ^q (prop p (prop q (imp p q (p q))) = I).
+& AK ^p ^q (prop p (prop q (imp p (imp q p) = I))).
+& AS ^p ^q ^r (prop p (prop q (prop r (imp (imp p (imp q r)) (imp (imp p q) (imp p r)) = I)))).
+& RPA ^p (prop p (imp (imp (imp p bot) bot) p) = top).
+
+$(prop1 (prop2 _) ; propimp _ _).
+$(prop1 (prop2 _) ; AK _ _ ; prop1 (prop2 _)).
+
+
+# ---- Proofs found by backward_chaining.py, goal: top (imp p1 (imp (imp (imp p1 bot) bot) p1)) ----
+# shared sub-proofs
+& lemma1 ($($($(prop1 (propbot (prop (imp p1 bot))) ; propimp p1 bot) (propbot (prop (imp (imp p1 bot) bot))) ; propimp (imp p1 bot) bot) (prop1 (prop (imp (imp (imp p1 bot) bot) p1))) ; propimp (imp (imp p1 bot) bot) p1)).
+$((top (imp p1 (imp (imp (imp p1 bot) bot) p1))) = ([*])).
+$(lemma1 ($(prop1 (lemma1 (prop (imp p1 (imp (imp (imp p1 bot) bot) p1)))) ; propimp p1 (imp (imp (imp p1 bot) bot) p1)) ($(lemma1 (prop1 (imp (imp (imp (imp p1 bot) bot) p1) (imp p1 (imp (imp (imp p1 bot) bot) p1)))) ; AK (imp (imp (imp p1 bot) bot) p1) p1 ; lemma1 (prop1 [*])) ($(prop1 (imp (imp (imp p1 bot) bot) p1) ; RPA p1) (imp p1 (imp (imp (imp p1 bot) bot) p1))))) ; MP (imp (imp (imp p1 bot) bot) p1) (imp p1 (imp (imp (imp p1 bot) bot) p1))).

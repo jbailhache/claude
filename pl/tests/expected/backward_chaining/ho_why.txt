@@ -1,4 +1,3 @@
-axiom ignored (not of the form ... = [*] or ... (C = [*])): RPA
 no proof found (answers with terms deeper than 3 or with an excluded symbol (bot, p3) discarded; 124 calls, 284 answers, 3 passes)
 why:
   imp p1 p2:

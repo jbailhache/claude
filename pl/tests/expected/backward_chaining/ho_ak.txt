@@ -1,4 +1,3 @@
-axiom ignored (not of the form ... = [*] or ... (C = [*])): RPA
 proof (depth 2, 1 passes): $(prop2 (prop1 (imp p2 (imp p1 p2))) ; AK p2 p1 ; prop2 (prop1 [*]))
 faith check: ok
 pl check: ok
