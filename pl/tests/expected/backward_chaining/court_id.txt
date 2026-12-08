@@ -1,0 +1,2 @@
+--shortest requires tabling (without --id)
+exit code: 2

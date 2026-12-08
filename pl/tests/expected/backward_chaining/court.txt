@@ -1,0 +1,5 @@
+proof (depth 3, size 4): $(e5 ($(e4 (ch a d) ; ch1 a d) (ch z d)) ; ch2 z a d)
+shortest proof (tabling complete: 15 calls, 11 answers, 2 passes)
+faith check: ok
+pl check: ok
+exit code: 0

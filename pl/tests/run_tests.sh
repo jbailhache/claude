@@ -86,5 +86,11 @@ bc var_limite       "$T/nat.prf" "nat ?n" --max 12
 bc var_libre        "$T/variables.prf" "egal ?a ?b"
 bc var_renommage    "$T/variables.prf" "p ?a ?b"
 bc var_id           famille.prf "ancestor allan ?x" --id
+# Preuve la plus courte (--shortest) : sans l'option, la première preuve trouvée est plus longue
+bc court_premiere   "$T/court.prf" "ch z d"
+bc court            "$T/court.prf" "ch z d" --shortest
+bc court_var        "$T/court.prf" "ch ?x d" --shortest
+bc court_non        "$T/court.prf" "ch d a" --shortest
+bc court_id         "$T/court.prf" "ch z d" --shortest --id
 rm -rf "$TMP"
 exit $fail

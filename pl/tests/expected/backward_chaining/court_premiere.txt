@@ -1,0 +1,4 @@
+proof (depth 5, 1 passes): $(e5 ($(e1 ($(e2 ($(e3 (ch c d) ; ch1 c d) (ch b d)) ; ch2 b c d) (ch a d)) ; ch2 a b d) (ch z d)) ; ch2 z a d)
+faith check: ok
+pl check: ok
+exit code: 0

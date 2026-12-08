@@ -1,0 +1,11 @@
+# Preuve la plus courte (backward_chaining.py --shortest).
+# Chemins dans un graphe : ch2 (passer par un intermediaire) est essayee avant ch1 (arete directe),
+# donc la premiere preuve trouvee de ch a d passe par b et c, alors que l'arete e a d donne une
+# preuve plus courte.
+& e1 (e a b = [*]).
+& e2 (e b c = [*]).
+& e3 (e c d = [*]).
+& e4 (e a d = [*]).
+& e5 (e z a = [*]).
+& ch2 ^x ^y ^w (e x y (ch y w (ch x w)) = [*]).
+& ch1 ^x ^y (e x y (ch x y) = [*]).

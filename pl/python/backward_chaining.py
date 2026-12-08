@@ -10,10 +10,11 @@
 # and, with --pl, by pl-v15.
 #
 # Usage (from python/):
-#   python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--id [--prof N]]
+#   python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--id [--prof N]]
 #   example: python3 backward_chaining.py ../scripts/grandparent-v9a.prf "grandparent allan charles"
 # A goal may contain variables ?x: all answers are then listed, each with its proof
 #   example: python3 backward_chaining.py famille.prf "ancestor allan ?x"
+# With --shortest, each proof given is a shortest one (fewest axiom uses, then least depth)
 #
 # ------------------------------------------------------------------------------------------------
 #
@@ -29,10 +30,11 @@
 # et, avec --pl, par pl-v15.
 #
 # Utilisation (depuis python/) :
-#   python3 backward_chaining.py FICHIER.prf "l" ["r"] [--pl CHEMIN_DE_PL] [--trace] [--max N] [--id [--prof N]]
+#   python3 backward_chaining.py FICHIER.prf "l" ["r"] [--pl CHEMIN_DE_PL] [--trace] [--max N] [--shortest] [--id [--prof N]]
 #   exemple : python3 backward_chaining.py ../scripts/grandparent-v9a.prf "grandparent allan charles"
 # Un but peut contenir des variables ?x : toutes les reponses sont alors listees, chacune avec sa preuve
 #   exemple : python3 backward_chaining.py famille.prf "ancestor allan ?x"
+# Avec --shortest, chaque preuve donnee est l'une des plus courtes (le moins d'axiomes, puis le moins profonde)
 import sys, re, subprocess, tempfile, os
 import faith
 from faith import parse, concl, equiv, nf, show
@@ -206,12 +208,13 @@ class Tabulation:
     lieu d'etre relance : il n'y a donc pas de boucle infinie. On recommence des passes tant qu'une
     nouvelle reponse ou un nouvel appel apparait. Sans symbole de fonction, le nombre d'appels et de
     reponses est fini : la recherche termine toujours, et l'absence de reponse est un "non" definitif."""
-    def __init__(self, clauses, max_reponses=100000, trace=False):
+    def __init__(self, clauses, max_reponses=100000, trace=False, court=False):
         self.clauses = clauses
+        self.court = court     # garder pour chaque reponse la preuve la plus courte (taille, puis profondeur)
         self.max_reponses = max_reponses
         self.trace = trace
         self.table = {}        # appel canonique -> liste de (reponse canonique, arbre canonique, nb de variables)
-        self.vues = {}         # appel canonique -> ensemble des reponses canoniques
+        self.vues = {}         # appel canonique -> {reponse canonique : position dans la liste}
         self.nb_reponses = 0
         self.compteur = 0      # variables "vivantes" : numeros superieurs a tous ceux deja utilises
         self.change = False
@@ -240,7 +243,7 @@ class Tabulation:
             if len(self.table) + self.nb_reponses >= self.max_reponses:
                 self.limite_atteinte = True
                 return []
-            self.table[k] = []; self.vues[k] = set(); self.change = True
+            self.table[k] = []; self.vues[k] = {}; self.change = True
             if self.trace:
                 print('call: ' + show(sans_variables(but, None)))
         if k not in self.evalues:
@@ -262,9 +265,18 @@ class Tabulation:
                     noms = {}
                     rep = canonique(arbre[3], noms)
                     if rep in self.vues[k]:
+                        # reponse deja connue : avec --shortest, on garde la preuve la plus courte.
+                        # Les preuves qui l'utilisent sont reconstruites a la passe suivante
+                        # (les mesures sont des entiers positifs qui ne font que diminuer : cela termine).
+                        i = self.vues[k][rep]
+                        if self.court and mesure(arbre) < mesure(self.table[k][i][1]):
+                            self.table[k][i] = (rep, map_arbre(lambda t: canonique(t, noms), arbre), len(noms))
+                            self.change = True
+                            if self.trace:
+                                print('shorter proof: ' + show(sans_variables(rep, None)))
                         continue
                     arbre = map_arbre(lambda t: canonique(t, noms), arbre)
-                    self.vues[k].add(rep)
+                    self.vues[k][rep] = len(self.table[k])
                     self.table[k].append((rep, arbre, len(noms)))
                     self.nb_reponses += 1; self.change = True
                     if self.trace:
@@ -331,6 +343,14 @@ class Tabulation:
 
 def profondeur(arbre):
     return 1 + max([profondeur(p) for p in arbre[2]] or [0])
+
+def taille(arbre):
+    """Nombre d'utilisations d'axiomes dans la preuve."""
+    return 1 + sum(taille(p) for p in arbre[2])
+
+def mesure(arbre):
+    """Ordre des preuves pour --shortest : d'abord la taille, puis la profondeur."""
+    return (taille(arbre), profondeur(arbre))
 
 def texte_preuve(arbre, s):
     """Ecrit la preuve dans la syntaxe des scripts."""
@@ -410,7 +430,7 @@ def verifie(preuve, l, r, l_txt, r_txt, fichier, pl):
 
 def toutes_reponses(clauses, l, noms, r, r_txt, fichier, opts):
     """Affiche toutes les reponses d'un but avec variables, chacune avec sa preuve verifiee."""
-    reps, complet, info = Tabulation(clauses, opts['max'], opts['trace']).toutes(l)
+    reps, complet, info = Tabulation(clauses, opts['max'], opts['trace'], opts['court']).toutes(l)
     ok = True
     for i, (rep, arbre, nv) in enumerate(reps, 1):
         # valeurs des variables du but : unification de la reponse (renommee) avec le but
@@ -425,12 +445,16 @@ def toutes_reponses(clauses, l, noms, r, r_txt, fichier, opts):
         print('answer %d: %s   (%s)' % (i, general, valeurs))
         if libres:
             print('(%s: any value; proof given for [*])' % ', '.join('_%d' % (k + 1) for k in range(len(libres))))
-        print('proof (depth %d): %s' % (profondeur(arbre), preuve))
+        if opts['court']:
+            print('proof (depth %d, size %d): %s' % (profondeur(arbre), taille(arbre), preuve))
+        else:
+            print('proof (depth %d): %s' % (profondeur(arbre), preuve))
         ok = verifie(preuve, inst, r, inst_txt, r_txt, fichier, opts['pl']) and ok
     if complet:
-        print('%d answer(s), full list (%s)' % (len(reps), info))
+        print('%d answer(s), full list%s (%s)' % (len(reps), ', shortest proofs' if opts['court'] else '', info))
     else:
-        print('%d answer(s), list possibly incomplete (%s)' % (len(reps), info))
+        print('%d answer(s), list possibly incomplete%s (%s)'
+              % (len(reps), ', proofs possibly not the shortest' if opts['court'] else '', info))
     if not reps:
         return 1
     return 0 if ok else 3
@@ -456,16 +480,17 @@ def verifie_pl(pl, fichier, preuve, l_txt, r_txt):
 
 # ---------------------------------------------------------------- programme principal
 def main(argv):
-    args, opts, i = [], {'prof': 20, 'pl': None, 'trace': False, 'id': False, 'max': 100000}, 0
+    args, opts, i = [], {'prof': 20, 'pl': None, 'trace': False, 'id': False, 'max': 100000, 'court': False}, 0
     while i < len(argv):
         if argv[i] == '--prof': opts['prof'] = int(argv[i + 1]); i += 2
         elif argv[i] == '--max': opts['max'] = int(argv[i + 1]); i += 2
         elif argv[i] == '--id': opts['id'] = True; i += 1
+        elif argv[i] == '--shortest': opts['court'] = True; i += 1
         elif argv[i] == '--pl': opts['pl'] = argv[i + 1]; i += 2
         elif argv[i] == '--trace': opts['trace'] = True; i += 1
         else: args.append(argv[i]); i += 1
     if len(args) < 2:
-        print('usage: python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--id [--prof N]]'); return 2
+        print('usage: python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--id [--prof N]]'); return 2
     fichier, l_txt = args[0], args[1]
     r_txt = args[2] if len(args) > 2 else '[*]'
     with open(fichier) as f:
@@ -485,12 +510,23 @@ def main(argv):
         if opts['id']:
             print('goal variables (?x) require tabling (without --id)'); return 2
         return toutes_reponses(clauses, l, noms, r, r_txt, fichier, opts)
+    if opts['id'] and opts['court']:
+        print('--shortest requires tabling (without --id)'); return 2
     if opts['id']:
         # ancienne methode : approfondissement iteratif sans tabulation
         preuve, info = cherche(clauses, l, opts['prof'], opts['trace'])
         if preuve is None:
             print(info); return 1
         print('proof (depth %d): %s' % (info, preuve))
+    elif opts['court']:
+        # preuve la plus courte : il faut le point fixe complet (on ne s'arrete pas a la premiere preuve)
+        reps, complet, info = Tabulation(clauses, opts['max'], opts['trace'], True).toutes(l)
+        if not reps:
+            print(('no proof (%s)' if complet else 'no proof found (%s)') % info); return 1
+        arbre = reps[0][1]
+        preuve = texte_preuve(arbre, {})
+        print('proof (depth %d, size %d): %s' % (profondeur(arbre), taille(arbre), preuve))
+        print(('shortest proof (%s)' if complet else 'proof possibly not the shortest (%s)') % info)
     else:
         arbre, info = Tabulation(clauses, opts['max'], opts['trace']).cherche(l)
         if arbre is None:

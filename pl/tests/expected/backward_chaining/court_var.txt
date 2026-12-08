@@ -1,0 +1,18 @@
+answer 1: ch a d   (x = a)
+proof (depth 2, size 2): $(e4 (ch a d) ; ch1 a d)
+faith check: ok
+pl check: ok
+answer 2: ch b d   (x = b)
+proof (depth 3, size 4): $(e2 ($(e3 (ch c d) ; ch1 c d) (ch b d)) ; ch2 b c d)
+faith check: ok
+pl check: ok
+answer 3: ch z d   (x = z)
+proof (depth 3, size 4): $(e5 ($(e4 (ch a d) ; ch1 a d) (ch z d)) ; ch2 z a d)
+faith check: ok
+pl check: ok
+answer 4: ch c d   (x = c)
+proof (depth 2, size 2): $(e3 (ch c d) ; ch1 c d)
+faith check: ok
+pl check: ok
+4 answer(s), full list, shortest proofs (tabling complete: 15 calls, 20 answers, 2 passes)
+exit code: 0
