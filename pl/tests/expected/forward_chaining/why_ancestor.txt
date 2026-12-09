@@ -1,0 +1,18 @@
+no proof (saturation complete: 23 facts, 5 passes)
+why:
+  ancestor eve allan:
+    by anc1: needs parent eve allan
+      parent eve allan: no axiom concludes it
+    by anc2: needs parent eve _1
+      parent eve _1: no axiom concludes it
+    by anc3: needs ancestor eve _1
+      ancestor eve _1:
+        by anc1: needs parent eve _1
+          parent eve _1 (see above)
+        by anc2: needs parent eve _1
+          parent eve _1 (see above)
+        by anc3: needs ancestor eve _1
+          ancestor eve _1 (see above)
+failed sub-goals that no axiom concludes (2): parent eve allan, parent eve _1
+relevant signatures without any fact (0): none
+exit code: 1

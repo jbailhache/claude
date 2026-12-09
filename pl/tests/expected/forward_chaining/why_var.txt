@@ -1,0 +1,10 @@
+0 answer(s), full list (saturation complete: 15 facts, 5 passes)
+why:
+  ch d _1:
+    by ch2: needs e d _1
+      e d _1: no axiom concludes it
+    by ch1: needs e d _1
+      e d _1 (see above)
+failed sub-goals that no axiom concludes (1): e d _1
+relevant signatures without any fact (0): none
+exit code: 1

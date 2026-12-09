@@ -66,7 +66,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `tests/run_tests.sh` avec la version testée, lignes `ok   rpa …`). Testé par `tests/run_tests.sh` (66 cas, attendus dans `tests/expected/backward_chaining/`, scripts `famille.prf` et `tests/scripts/`).
   Guide d'utilisation : `docs/backward_chaining.md` (anglais) et `docs/backward_chaining_fr.md` (français).
   `forward_chaining.py` : chaînage avant (approche 2) ; mêmes clauses, buts, preuves et options que
-  `backward_chaining.py` sauf `--why`, `--id` (`--pl`, `--trace`, `--max N` faits, `--share`, `--shortest`,
+  `backward_chaining.py` sauf `--id` (`--pl`, `--trace`, `--max N` faits, `--share`, `--shortest`, `--why`,
   `--term-depth N`, `--exclude`, `--write`, buts `?x` et `l = top`). Saturation semi-naïve à partir des faits
   (à chaque passe, une prémisse au moins vient de la passe précédente) ; première preuve trouvée = la
   moins de passes. Décompositions utilisées : celles dont la conclusion a une signature (tête, arité)
@@ -108,8 +108,13 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   4, avec propagation). `clauses.prf` `thm (imp p1 p1)` profondeur 5 : 0,17 s (chaînage arrière : plusieurs
   minutes) ; chaîne de 60 faits avec `ancestor` transitif : 0,3 s (chaînage arrière 1,5 s). Patch non appliqué
   du point 4 (évaluation par strates, `--strata`, pas de gain général) : `python/forward_chaining_4_strata.patch`.
-  33 cas dans `tests/expected/forward_chaining/` (+ script écrit). Exemples :
-  `sh tests/forward_chaining_tests.sh [pl-v1x]` (`pl-v15` par défaut ; 20 exemples et le script écrit, attendus
+  `--why` (point 6, aussi avec `--magic`) : explication à partir des faits calculés, même forme que
+  `backward_chaining.py --why` (prémisses sans fait, expliquées à leur tour ; toutes les prémisses ont des faits :
+  conclusion écartée, raison donnée ; sous-but plus profond que `--term-depth` ou avec un symbole exclu : pas
+  expliqué plus loin), puis feuilles et « relevant signatures without any fact » ; 200 lignes au plus,
+  20000 unifications par axiome (`clauses.prf` `thm (imp p1 p2)` profondeur 5 : 0,3 s). 40 cas dans
+  `tests/expected/forward_chaining/` (+ script écrit). Exemples :
+  `sh tests/forward_chaining_tests.sh [pl-v1x]` (`pl-v15` par défaut ; 22 exemples et le script écrit, attendus
   dans `tests/expected/forward_chaining_examples/` ; aussi lancé par `tests/run_tests.sh` avec la version testée,
   lignes `ok   forward_chaining_tests …`). Guide d'utilisation (syntaxe, exemples, chaque option : syntaxe, quand
   l'utiliser, exemples) : `docs/forward_chaining.md` (anglais) et `docs/forward_chaining_fr.md` (français).

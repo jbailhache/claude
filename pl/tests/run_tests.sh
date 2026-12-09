@@ -173,7 +173,7 @@ fc deriv32          ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --sh
 fc safe_mp          ../scripts/safe_logic.prf "imp p1 p1" --term-depth 4 --exclude p2,p3,bot --share
 fc rpa              ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" top --term-depth 3 --exclude p2,p3
 fc rpa_var          ../scripts/safe_logic.prf "imp (imp (imp ?p bot) bot) ?p" top --term-depth 3 --exclude p2,p3
-fc option           famille.prf "ancestor eve allan" --why
+fc option           famille.prf "ancestor eve allan" --id
 # --magic : saturation guidee par le but (magic sets)
 fc magic_trace      famille.prf "grandparent allan charles" --magic --trace
 fc magic_non        famille.prf "grandparent brenda eve" --magic
@@ -194,6 +194,14 @@ fc court_magic      "$T/court_avant.prf" "s" --shortest --magic
 fc court_var        "$T/court.prf" "ch ?x d" --shortest
 fc court_non        "$T/court.prf" "ch d a" --shortest
 fc court_deriv32    ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --shortest --share
+# --why (point 6) : explication d'un echec a partir des faits calcules
+fc why_ancestor     famille.prf "ancestor eve allan" --why
+fc why_var          "$T/court.prf" "ch d ?y" --why
+fc why_oui          famille.prf "grandparent allan charles" --why
+fc why_limite       "$T/nat.prf" "nat (s (s (s zero)))" --max 3 --why
+fc why_td           ../scripts/clauses.prf "thm (imp p1 p2)" --term-depth 5 --why
+fc why_exclude      ../scripts/safe_logic.prf "imp p1 p2" --term-depth 3 --exclude p2,p3,bot --why
+fc why_magic        famille.prf "ancestor eve allan" --magic --why
 rm -f "$TMP/ecrit.prf"
 fc ecrit            famille.prf "grandparent allan charles" --write "$TMP/ecrit.prf"
 if cmp -s "$TMP/ecrit.prf" "$ROOT/tests/expected/forward_chaining/ecrit.prf"; then echo "ok   forward_chaining ecrit (script écrit)"

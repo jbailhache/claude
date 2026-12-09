@@ -1,0 +1,7 @@
+no proof found (limit of 3 facts reached; 3 facts, 4 passes)
+why:
+  nat (s (s (s zero))):
+    by zs: premises proved, fact not deduced (limit reached): nat (s (s (s zero)))
+failed sub-goals that no axiom concludes (0): none
+relevant signatures without any fact (0): none
+exit code: 1

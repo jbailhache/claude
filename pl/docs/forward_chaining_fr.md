@@ -58,8 +58,9 @@ valeur (`--max N`) prend l'argument suivant.
 | `--write SORTIE.prf` | Écrit le script suivi du but et de sa preuve. |
 | `--magic` | Saturation guidée par le but (magic sets). |
 | `--shortest` | Donne une preuve la plus courte (le moins d'axiomes, puis la moins profonde). |
+| `--why` | En l'absence de preuve, explique pourquoi. |
 
-`--why` et `--id` n'existent que dans `backward_chaining.py` ; ici, elles provoquent
+`--id` (et `--depth`) n'existent que dans `backward_chaining.py` ; ici, elles provoquent
 l'erreur `unknown option` (code de sortie 2).
 
 ## 3. Sortie et codes de sortie
@@ -450,6 +451,76 @@ python3 forward_chaining.py ../tests/scripts/court.prf "ch ?x d" --shortest
 python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --shortest --share
 ```
 
+### `--why`
+
+**Syntaxe.** `--why` (sans valeur). Elle peut être combinée avec toutes les autres options.
+
+**Ce qu'elle fait.** Quand il n'y a pas de preuve (ou pas de réponse), le programme explique l'échec à
+partir des faits qu'il a calculés, sous la même forme que `backward_chaining.py --why`. Pour chaque
+axiome dont la conclusion s'unifie avec le but, il donne les prémisses qui n'ont aucun fait (les
+sous-buts en échec), et les explique à leur tour. Chaque sous-but n'est expliqué qu'une fois ; ensuite,
+il est marqué `(see above)`. L'explication peut aussi dire :
+
+| Ligne | Signification |
+|---|---|
+| `has facts` | Le sous-but a des faits : il n'a pas échoué. |
+| `no axiom concludes it` | Aucun axiome ne peut donner ce sous-but (il manque peut-être un axiome ou un fait). |
+| `deeper than N, no such fact is kept (--term-depth)` | Le sous-but est plus profond que `--term-depth` : il ne peut avoir aucun fait. |
+| `contains an excluded symbol, no such fact is kept (--exclude)` | Le sous-but contient un symbole de `--exclude`. |
+| `premises proved, fact deeper than N discarded: …` | Toutes les prémisses ont des faits, mais la conclusion a été écartée (ou : symbole exclu, limite atteinte). |
+| `(and maybe others: too many combinations of facts)` | La recherche des prémisses en échec a été coupée (plus de 20000 unifications pour cet axiome). |
+
+Deux lignes de résumé terminent l'explication : les sous-buts en échec qu'aucun axiome ne conclut, et
+les signatures pertinentes (symbole de tête et nombre d'arguments) qui n'ont aucun fait. Avec
+`--magic`, seuls les faits qui répondent à une demande sont calculés : cette dernière ligne est alors
+moins parlante. L'explication est coupée après 200 lignes. Quand une preuve est trouvée, `--why` ne
+change rien.
+
+**Quand l'utiliser.** Quand un but qui devait être démontrable échoue, pour trouver l'axiome ou le fait
+qui manque, ou pour voir si `--term-depth` ou `--exclude` en est la cause.
+
+**Exemples.**
+
+```
+python3 forward_chaining.py famille.prf "ancestor eve allan" --why
+```
+```
+no proof (saturation complete: 23 facts, 5 passes)
+why:
+  ancestor eve allan:
+    by anc1: needs parent eve allan
+      parent eve allan: no axiom concludes it
+    by anc2: needs parent eve _1
+      parent eve _1: no axiom concludes it
+    by anc3: needs ancestor eve _1
+      ancestor eve _1:
+        ...
+failed sub-goals that no axiom concludes (2): parent eve allan, parent eve _1
+relevant signatures without any fact (0): none
+```
+
+```
+python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p2)" --term-depth 5 --why
+```
+```
+no proof found (facts with terms deeper than 5 discarded; 723 facts, 6 passes)
+why:
+  thm (imp p1 p2):
+    by MP: needs thm (imp _1 (imp p1 p2))
+      thm (imp _1 (imp p1 p2)):
+        by AK: needs prop p2
+          prop p2: no axiom concludes it
+...
+                  thm (imp _1 (imp _2 (imp _3 (imp _4 (imp p1 p2))))): deeper than 5, no such fact is kept (--term-depth)
+failed sub-goals that no axiom concludes (1): prop p2
+relevant signatures without any fact (0): none
+```
+
+```
+python3 forward_chaining.py ../tests/scripts/nat.prf "nat (s (s (s zero)))" --max 3 --why
+python3 forward_chaining.py ../tests/scripts/court.prf "ch d ?y" --why
+```
+
 ## 6. Choisir entre chaînage avant et chaînage arrière
 
 | Situation | Conseil |
@@ -458,7 +529,7 @@ python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-dept
 | But avec beaucoup de variables, toutes les réponses voulues (`thm ?x`, `ancestor ?x ?y`) | `forward_chaining.py` sans `--magic`. |
 | But avec des arguments clos dans un grand espace de recherche | `backward_chaining.py`, ou `forward_chaining.py --magic`. |
 | Preuve la plus courte voulue | `--shortest` avec l'un ou l'autre programme ; `forward_chaining.py --shortest` est souvent plus rapide. |
-| Explication d'un échec | `backward_chaining.py --why`. |
+| Explication d'un échec | `--why` avec l'un ou l'autre programme. |
 | Axiomes récursifs à gauche (`anc3` de `famille.prf`) | Les deux programmes les traitent. |
 
 ## 7. Performances

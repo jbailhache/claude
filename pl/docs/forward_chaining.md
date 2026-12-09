@@ -56,8 +56,9 @@ argument.
 | `--write OUT.prf` | Write the script followed by the goal and its proof. |
 | `--magic` | Goal-directed saturation (magic sets). |
 | `--shortest` | Give a shortest proof (fewest axiom uses, then least depth). |
+| `--why` | When there is no proof, explain why. |
 
-`--why` and `--id` belong to `backward_chaining.py` only; here they cause the error
+`--id` (and `--depth`) belong to `backward_chaining.py` only; here they cause the error
 `unknown option` (exit code 2).
 
 ## 3. Output and exit codes
@@ -439,6 +440,75 @@ python3 forward_chaining.py ../tests/scripts/court.prf "ch ?x d" --shortest
 python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --shortest --share
 ```
 
+### `--why`
+
+**Syntax.** `--why` (no value). It can be combined with every other option.
+
+**What it does.** When there is no proof (or no answer), the program explains the failure from the
+facts it has computed, in the same form as `backward_chaining.py --why`. For each axiom whose
+conclusion unifies with the goal, it gives the premises that have no fact (the failed sub-goals), and
+explains them in turn. Each sub-goal is explained once; later it is marked `(see above)`. The
+explanation can also say:
+
+| Line | Meaning |
+|---|---|
+| `has facts` | The sub-goal has facts: it did not fail. |
+| `no axiom concludes it` | No axiom can give this sub-goal (an axiom or a fact may be missing). |
+| `deeper than N, no such fact is kept (--term-depth)` | The sub-goal is deeper than `--term-depth`: it can have no fact. |
+| `contains an excluded symbol, no such fact is kept (--exclude)` | The sub-goal contains a symbol of `--exclude`. |
+| `premises proved, fact deeper than N discarded: …` | All the premises have facts, but the conclusion was discarded (also: excluded symbol, limit reached). |
+| `(and maybe others: too many combinations of facts)` | The search for failed premises was cut (more than 20000 unifications for this axiom). |
+
+Two summary lines end the explanation: the failed sub-goals that no axiom concludes, and the
+relevant signatures (head symbol and number of arguments) that have no fact at all. With `--magic`,
+only the facts that answer a demand are computed, so this last line is less meaningful. The
+explanation is cut after 200 lines. When a proof is found, `--why` changes nothing.
+
+**When to use it.** When a goal you expected to be provable fails, to find the missing axiom or
+fact, or to see whether `--term-depth` or `--exclude` is the cause.
+
+**Examples.**
+
+```
+python3 forward_chaining.py famille.prf "ancestor eve allan" --why
+```
+```
+no proof (saturation complete: 23 facts, 5 passes)
+why:
+  ancestor eve allan:
+    by anc1: needs parent eve allan
+      parent eve allan: no axiom concludes it
+    by anc2: needs parent eve _1
+      parent eve _1: no axiom concludes it
+    by anc3: needs ancestor eve _1
+      ancestor eve _1:
+        ...
+failed sub-goals that no axiom concludes (2): parent eve allan, parent eve _1
+relevant signatures without any fact (0): none
+```
+
+```
+python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p2)" --term-depth 5 --why
+```
+```
+no proof found (facts with terms deeper than 5 discarded; 723 facts, 6 passes)
+why:
+  thm (imp p1 p2):
+    by MP: needs thm (imp _1 (imp p1 p2))
+      thm (imp _1 (imp p1 p2)):
+        by AK: needs prop p2
+          prop p2: no axiom concludes it
+...
+                  thm (imp _1 (imp _2 (imp _3 (imp _4 (imp p1 p2))))): deeper than 5, no such fact is kept (--term-depth)
+failed sub-goals that no axiom concludes (1): prop p2
+relevant signatures without any fact (0): none
+```
+
+```
+python3 forward_chaining.py ../tests/scripts/nat.prf "nat (s (s (s zero)))" --max 3 --why
+python3 forward_chaining.py ../tests/scripts/court.prf "ch d ?y" --why
+```
+
 ## 6. Choosing between forward and backward chaining
 
 | Situation | Advice |
@@ -447,7 +517,7 @@ python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-dept
 | Goal with many variables, all the answers wanted (`thm ?x`, `ancestor ?x ?y`) | `forward_chaining.py` without `--magic`. |
 | Goal with closed arguments in a large search space | `backward_chaining.py`, or `forward_chaining.py --magic`. |
 | Shortest proof wanted | `--shortest` with either program; `forward_chaining.py --shortest` is often faster. |
-| Explanation of a failure | `backward_chaining.py --why`. |
+| Explanation of a failure | `--why` with either program. |
 | Left-recursive axioms (`anc3` of `famille.prf`) | Both programs handle them. |
 
 ## 7. Performance

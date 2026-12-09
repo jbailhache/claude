@@ -1,0 +1,6 @@
+no proof found (facts with terms deeper than 3 or with an excluded symbol (bot, p2, p3) discarded; 11 facts, 5 passes)
+why:
+  imp p1 p2: contains an excluded symbol, no such fact is kept (--exclude)
+failed sub-goals that no axiom concludes (0): none
+relevant signatures without any fact (0): none
+exit code: 1

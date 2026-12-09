@@ -1,2 +1,2 @@
-unknown option: --why (--why, --id are backward_chaining.py options)
+unknown option: --id (--id is a backward_chaining.py option)
 exit code: 2

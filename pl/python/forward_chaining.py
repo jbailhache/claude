@@ -45,10 +45,17 @@
 # proof is replaced and the fact is treated as new in the next pass, so that the facts deduced from it
 # are rebuilt (sizes only decrease: this ends). The goal does not stop the search (complete fixed
 # point). With --magic too. "shortest proof" only if no fact is discarded and the limit is not reached.
+# --why (point 6): when there is no proof, explanation from the facts computed, as with
+# backward_chaining.py --why: for each axiom whose conclusion unifies with the goal, the premises
+# without any fact (failed sub-goals), explained in turn; if all the premises have facts, why the
+# conclusion is missing (deeper than --term-depth, excluded symbol, limit); a sub-goal deeper than
+# --term-depth or with an excluded symbol is not explained further. Then the failed sub-goals that no
+# axiom concludes, and the relevant signatures without any fact. At most 200 lines; the combinations
+# of facts are enumerated up to 20000 unifications per axiom (beyond: "maybe others").
 #
 # Usage (from python/):
 #   python3 forward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--share]
-#                               [--term-depth N] [--exclude S1,S2,...] [--write OUT.prf] [--magic] [--shortest]
+#                               [--term-depth N] [--exclude S1,S2,...] [--write OUT.prf] [--magic] [--shortest] [--why]
 #   example: python3 forward_chaining.py famille.prf "grandparent allan charles"
 #   example: python3 forward_chaining.py famille.prf "ancestor allan ?x"
 #   example: python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5
@@ -109,10 +116,18 @@
 # (les tailles ne font que diminuer : cela termine). Le but n'arrete pas la recherche (point fixe
 # complet). Aussi avec --magic. "shortest proof" seulement si aucun fait n'est ecarte et si la limite
 # n'est pas atteinte.
+# --why (point 6) : en l'absence de preuve, explication a partir des faits calcules, comme avec
+# backward_chaining.py --why : pour chaque axiome dont la conclusion s'unifie avec le but, les premisses
+# sans fait (sous-buts en echec), expliquees a leur tour ; si toutes les premisses ont des faits, la
+# raison pour laquelle la conclusion manque (plus profonde que --term-depth, symbole exclu, limite) ; un
+# sous-but plus profond que --term-depth ou avec un symbole exclu n'est pas explique plus loin. Puis les
+# sous-buts qu'aucun axiome ne conclut, et les signatures pertinentes sans aucun fait. 200 lignes au
+# plus ; les combinaisons de faits sont enumerees jusqu'a 20000 unifications par axiome (au-dela :
+# "maybe others").
 #
 # Utilisation (depuis python/) :
 #   python3 forward_chaining.py FICHIER.prf "l" ["r"] [--pl CHEMIN_DE_PL] [--trace] [--max N] [--share]
-#                               [--term-depth N] [--exclude S1,S2,...] [--write SORTIE.prf] [--magic] [--shortest]
+#                               [--term-depth N] [--exclude S1,S2,...] [--write SORTIE.prf] [--magic] [--shortest] [--why]
 #   exemple : python3 forward_chaining.py famille.prf "grandparent allan charles"
 #   exemple : python3 forward_chaining.py famille.prf "ancestor allan ?x"
 #   exemple : python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5
@@ -269,6 +284,7 @@ class Saturation:
     def __init__(self, clauses, but, max_faits=100000, trace=False, prof_termes=None, exclus=frozenset(),
                  court=False):
         self.regles = regles(clauses, but)    # (nom, n, premisses, C, valeur de la clause)
+        self.clauses = clauses
         self.court = court                # --shortest : garder pour chaque fait sa preuve la plus courte
         self.mesures = {}                 # fait -> (taille, profondeur) de sa preuve
         self.ameliores = []               # faits anciens dont la preuve a ete raccourcie pendant la passe
@@ -606,8 +622,128 @@ class Saturation:
         complet = sature and not self.ecartes
         return reps, complet, self.message(complet)
 
-    def explique(self, but):
-        print('--why is not available with forward chaining')
+    # ------------------------------------------------------------ explication d'un "non" (--why)
+    def faits_de(self, g, s={}, compte=None):
+        """Les substitutions qui unifient le but g (sous s) avec un fait calcule ; compte[0] : nombre
+        d'unifications essayees."""
+        res = []
+        for fait in self.candidats(g, s):
+            if compte is not None:
+                compte[0] += 1
+            nv = self.faits[fait][1]
+            s1 = unifie(g, renomme(fait, self.frais(nv)) if nv else fait, s)
+            if s1 is not None:
+                res.append(s1)
+        return res
+
+    def explique(self, but, max_lignes=200, max_essais=20000, max_total=500000):
+        """Affiche pourquoi but n'a pas de preuve, a partir des faits calcules, comme --why de
+        backward_chaining.py : pour chaque axiome dont la conclusion s'unifie avec le but, les premisses
+        sans fait (sous-buts en echec), expliquees a leur tour ; si toutes les premisses ont des faits, la
+        raison pour laquelle la conclusion manque (ecartee par --term-depth ou --exclude, limite). Chaque
+        sous-but n'est explique qu'une fois. Puis les sous-buts qu'aucun axiome ne conclut, et les
+        signatures pertinentes qui n'ont aucun fait. Les combinaisons de faits sont enumerees au plus
+        max_essais unifications par axiome (au-dela, les premisses en echec deja trouvees sont donnees
+        comme partielles), max_total en tout."""
+        index = getattr(self, 'index', None) or bc.Index(self.clauses)
+        vus, feuilles = set(), []
+        compte = {'lignes': 0}
+        essais = [0]                      # unifications pour l'axiome courant
+        total = [0]
+        class Assez(Exception):
+            pass
+        class Coupe(Exception):
+            pass
+        def ecrit(ligne):
+            if compte['lignes'] >= max_lignes:
+                raise Assez('after %d lines' % max_lignes)
+            compte['lignes'] += 1
+            print(ligne)
+        def affiche(t):
+            return show(sans_variables(bc.nomme_libres(canonique(t, {})), None))
+        def echecs(premisses, s, res, ok, choix):
+            """Ajoute a res les premisses sans fait rencontrees en resolvant premisses sous s (dans
+            l'ordre du chainage arriere), et a ok les substitutions ou toutes ont un fait."""
+            if not premisses:
+                ok.append(s); return
+            if essais[0] > max_essais:
+                raise Coupe
+            i = min(range(len(premisses)), key=lambda j: priorite(resout(premisses[j], s))) if choix else 0
+            g = resout(premisses[i], s)
+            reste = premisses[:i] + premisses[i + 1:]
+            ss = self.faits_de(g, compte=essais)
+            if not ss:
+                if all(g != h for h in res):
+                    res.append(g)
+                return
+            for s1 in ss:
+                s2 = unifie(g, resout(g, s1), s)
+                if s2 is not None:
+                    echecs(reste, s2, res, ok, choix)
+        def raison(inst):
+            if self.prof_termes is not None and prof_but(inst) > self.prof_termes:
+                return 'fact deeper than %d discarded' % self.prof_termes
+            if self.exclus and contient(inst, self.exclus):
+                return 'fact with an excluded symbol discarded'
+            if self.limite_atteinte:
+                return 'fact not deduced (limit reached)'
+            return 'fact not deduced'
+        def explique(g, marge):
+            k = canonique(g, {})
+            if k in vus:
+                ecrit(marge + affiche(g) + ' (see above)'); return
+            vus.add(k)
+            if self.faits_de(g):
+                ecrit(marge + affiche(g) + ': has facts'); return
+            if self.prof_termes is not None and prof_but(g) > self.prof_termes:
+                ecrit(marge + affiche(g) + ': deeper than %d, no such fact is kept (--term-depth)' % self.prof_termes); return
+            if self.exclus and contient(g, self.exclus):
+                ecrit(marge + affiche(g) + ': contains an excluded symbol, no such fact is kept (--exclude)'); return
+            lignes = []
+            for e in index.candidats(g):
+                nom, n = e[1], e[2]
+                base = self.frais(n)
+                for s1, premisses, _ in bc.essais(e, g, base, {}):
+                    res, ok, coupe = [], [], False
+                    essais[0] = 0
+                    try:
+                        echecs(premisses, s1, res, ok, any(p[0] == '?' for p in e[3]))
+                    except Coupe:
+                        coupe = True
+                    total[0] += essais[0]
+                    if total[0] > max_total:
+                        raise Assez('after %d unifications with facts' % max_total)
+                    lignes.append((nom, res, ok, coupe))
+            if not lignes:
+                feuilles.append(affiche(g))
+                ecrit(marge + affiche(g) + ': no axiom concludes it'); return
+            ecrit(marge + affiche(g) + ':')
+            for nom, res, ok, coupe in lignes:
+                if ok:            # toutes les premisses ont des faits : la conclusion a ete ecartee
+                    inst = resout(g, ok[0])
+                    ecrit(marge + '  by %s: premises proved, %s: %s' % (nom, raison(inst), affiche(inst)))
+                    continue
+                if coupe and not res:
+                    ecrit(marge + '  by %s: too many combinations of facts, not explained' % nom)
+                    continue
+                ecrit(marge + '  by %s: needs %s%s' % (nom, ', '.join(affiche(h) for h in res),
+                                                     ' (and maybe others: too many combinations of facts)' if coupe else ''))
+                for h in res:
+                    explique(h, marge + '    ')
+        print('why:')
+        try:
+            explique(but, '  ')
+        except RecursionError:
+            print('(explanation stopped: sub-goals nested too deeply)')
+        except Assez as x:
+            print('(explanation stopped %s)' % x)
+        print('failed sub-goals that no axiom concludes (%d): %s' % (len(feuilles), ', '.join(feuilles) or 'none'))
+        # signatures du but et des conclusions des regles utilisees (les premisses qu'aucun axiome ne
+        # conclut sont deja dans les feuilles) ; avec --magic, seuls les faits demandes sont calcules
+        sigs = {tete(but)} | {tete(r[3]) for r in self.regles}
+        vides = sorted('%s/%d' % k for k in sigs if k is not None and not self.par_tete.get(k))
+        print('relevant signatures without any fact (%d): %s%s' % (len(vides), ', '.join(vides) or 'none',
+              ' (--magic: only the facts that answer a demand are computed)' if vides and hasattr(self, 'demandes') else ''))
 
 # ---------------------------------------------------------------- magic sets (--magic)
 class Magique(Saturation):
@@ -755,11 +891,12 @@ def main(argv):
         elif argv[i] == '--trace': opts['trace'] = True; i += 1
         elif argv[i] == '--magic': opts['magic'] = True; i += 1
         elif argv[i] == '--shortest': opts['court'] = True; i += 1
+        elif argv[i] == '--why': opts['why'] = True; i += 1
         elif argv[i].startswith('--'):
-            print('unknown option: %s (--why, --id are backward_chaining.py options)' % argv[i]); return 2
+            print('unknown option: %s (--id is a backward_chaining.py option)' % argv[i]); return 2
         else: args.append(argv[i]); i += 1
     if len(args) < 2:
-        print('usage: python3 forward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--share] [--term-depth N] [--exclude S1,S2,...] [--write OUT.prf] [--magic] [--shortest]'); return 2
+        print('usage: python3 forward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--share] [--term-depth N] [--exclude S1,S2,...] [--write OUT.prf] [--magic] [--shortest] [--why]'); return 2
     fichier, l_txt = args[0], args[1]
     if opts['write'] and os.path.exists(opts['write']) and os.path.samefile(opts['write'], fichier):
         print('--write: the output file must differ from the input script'); return 2
@@ -786,7 +923,10 @@ def main(argv):
         return bc.ecrit_si_demande(code, fichier, l_txt, opts, PROGRAMME)
     arbre, info = sat.cherche(but)
     if arbre is None:
-        print(info); return 1
+        print(info)
+        if opts['why']:
+            sat.explique(but)
+        return 1
     preuve = bc.texte_partage(arbre, opts)
     if opts['court']:             # comme backward_chaining.py --shortest
         complet, message = info

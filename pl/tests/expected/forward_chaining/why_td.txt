@@ -1,0 +1,28 @@
+no proof found (facts with terms deeper than 5 discarded; 723 facts, 6 passes)
+why:
+  thm (imp p1 p2):
+    by MP: needs thm (imp _1 (imp p1 p2))
+      thm (imp _1 (imp p1 p2)):
+        by AK: needs prop p2
+          prop p2: no axiom concludes it
+        by MP: needs thm (imp _1 (imp _2 (imp p1 p2)))
+          thm (imp _1 (imp _2 (imp p1 p2))):
+            by AK: needs prop (imp p1 p2)
+              prop (imp p1 p2):
+                by PIMP: needs prop p2
+                  prop p2 (see above)
+            by AS: needs prop p2
+              prop p2 (see above)
+            by MP: needs thm (imp _1 (imp _2 (imp _3 (imp p1 p2))))
+              thm (imp _1 (imp _2 (imp _3 (imp p1 p2)))):
+                by AK: needs prop (imp _1 (imp p1 p2))
+                  prop (imp _1 (imp p1 p2)):
+                    by PIMP: needs prop (imp p1 p2) (and maybe others: too many combinations of facts)
+                      prop (imp p1 p2) (see above)
+                by AS: needs prop (imp p1 p2) (and maybe others: too many combinations of facts)
+                  prop (imp p1 p2) (see above)
+                by MP: needs thm (imp _1 (imp _2 (imp _3 (imp _4 (imp p1 p2)))))
+                  thm (imp _1 (imp _2 (imp _3 (imp _4 (imp p1 p2))))): deeper than 5, no such fact is kept (--term-depth)
+failed sub-goals that no axiom concludes (1): prop p2
+relevant signatures without any fact (0): none
+exit code: 1
