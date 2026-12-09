@@ -39,10 +39,16 @@
 # later, with more bindings), with the fewest candidate facts. Same answers, and "saturation complete" is still a definitive no; --max counts facts + demands. Without
 # --term-depth, demands can grow without end (fonction_infinie.prf), as calls in backward chaining.
 # For a goal whose arguments are all variables (thm ?x), --magic is useless and much slower.
+# --shortest (point 5): each proof given is a shortest one (fewest axiom uses, then least depth), as with
+# backward_chaining.py --shortest (the proof with the fewest passes can use more axioms). The size and
+# depth of the proof of each fact are kept; when a known fact is deduced again with a shorter proof, its
+# proof is replaced and the fact is treated as new in the next pass, so that the facts deduced from it
+# are rebuilt (sizes only decrease: this ends). The goal does not stop the search (complete fixed
+# point). With --magic too. "shortest proof" only if no fact is discarded and the limit is not reached.
 #
 # Usage (from python/):
 #   python3 forward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--share]
-#                               [--term-depth N] [--exclude S1,S2,...] [--write OUT.prf] [--magic]
+#                               [--term-depth N] [--exclude S1,S2,...] [--write OUT.prf] [--magic] [--shortest]
 #   example: python3 forward_chaining.py famille.prf "grandparent allan charles"
 #   example: python3 forward_chaining.py famille.prf "ancestor allan ?x"
 #   example: python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5
@@ -95,10 +101,18 @@
 # non definitif ; --max compte faits + demandes. Sans --term-depth, les demandes peuvent croitre sans fin
 # (fonction_infinie.prf), comme les appels en chainage arriere. Pour un but dont tous les arguments sont
 # des variables (thm ?x), --magic est inutile et beaucoup plus lent.
+# --shortest (point 5) : chaque preuve donnee est l'une des plus courtes (le moins d'axiomes, puis le
+# moins profonde), comme avec backward_chaining.py --shortest (la preuve qui a le moins de passes peut
+# utiliser plus d'axiomes). La taille et la profondeur de la preuve de chaque fait sont gardees ; quand
+# un fait connu est deduit de nouveau avec une preuve plus courte, sa preuve est remplacee et le fait est
+# traite comme nouveau a la passe suivante, pour que les faits qui en sont deduits soient reconstruits
+# (les tailles ne font que diminuer : cela termine). Le but n'arrete pas la recherche (point fixe
+# complet). Aussi avec --magic. "shortest proof" seulement si aucun fait n'est ecarte et si la limite
+# n'est pas atteinte.
 #
 # Utilisation (depuis python/) :
 #   python3 forward_chaining.py FICHIER.prf "l" ["r"] [--pl CHEMIN_DE_PL] [--trace] [--max N] [--share]
-#                               [--term-depth N] [--exclude S1,S2,...] [--write SORTIE.prf] [--magic]
+#                               [--term-depth N] [--exclude S1,S2,...] [--write SORTIE.prf] [--magic] [--shortest]
 #   exemple : python3 forward_chaining.py famille.prf "grandparent allan charles"
 #   exemple : python3 forward_chaining.py famille.prf "ancestor allan ?x"
 #   exemple : python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5
@@ -226,6 +240,11 @@ def resout_canon(t, s, noms):
         return t
     return (t[0],) + tuple(resout_canon(u, s, noms) for u in t[1:])
 
+def mesure_res(ms):
+    """Mesure (taille, profondeur) d'une preuve dont les sous-preuves ont les mesures ms : taille = nombre
+    d'utilisations d'axiomes (comme taille de backward_chaining.py), puis profondeur."""
+    return (1 + sum(m[0] for m in ms), 1 + max([m[1] for m in ms] or [0]))
+
 def construit(nom, args, preuves, c, f):
     """L'arbre (nom, args, sous-preuves, c) avec f appliquee a ses termes, comme map_arbre ; preuves est
     une liste de (arbre, clos) : l'arbre d'un fait clos n'a pas de variable et il est deja canonique, f ne
@@ -247,8 +266,12 @@ def nb_variables(t):
     return max([nb_variables(u) for u in t[1:]] or [0])
 
 class Saturation:
-    def __init__(self, clauses, but, max_faits=100000, trace=False, prof_termes=None, exclus=frozenset()):
+    def __init__(self, clauses, but, max_faits=100000, trace=False, prof_termes=None, exclus=frozenset(),
+                 court=False):
         self.regles = regles(clauses, but)    # (nom, n, premisses, C, valeur de la clause)
+        self.court = court                # --shortest : garder pour chaque fait sa preuve la plus courte
+        self.mesures = {}                 # fait -> (taille, profondeur) de sa preuve
+        self.ameliores = []               # faits anciens dont la preuve a ete raccourcie pendant la passe
         self.max_faits = max_faits
         self.trace = trace
         self.prof_termes = prof_termes
@@ -348,8 +371,10 @@ class Saturation:
             self.ecartes += 1; return True
         return False
 
-    def ajoute(self, fait, arbre, nv):
+    def ajoute(self, fait, arbre, nv, m):
         self.faits[fait] = (arbre, nv)
+        self.mesures[fait] = m
+        self.numero[fait] = len(self.ordre)
         self.ordre.append(fait)
         k = tete(fait)
         self.tetes[fait] = k
@@ -363,7 +388,7 @@ class Saturation:
         self.nouveaux.add(fait)
         if self.trace:
             print('fact: ' + show(sans_variables(fait, None)))
-        if self.but is not None:
+        if self.but is not None and not self.court:
             s = unifie(self.but, renomme(fait, self.frais(nv)) if nv else fait, {})
             if s is not None:
                 self.trouve = (fait, s)
@@ -379,7 +404,8 @@ class Saturation:
 
     def joint(self, premisses, s, restants, contraintes, choix, garde, res, concl=None):
         """Generateur de s : chaque premisse i de restants est unifiee avec un fait (anciens si
-        contraintes[i] == 'old', delta si 'delta', tous sinon) ; res[i] = (arbre, valeur, fait clos).
+        contraintes[i] == 'old', delta si 'delta', tous sinon) ; res[i] = (arbre, valeur, fait clos,
+        mesure de sa preuve).
         Elagage : des que la conclusion concl serait ecartee (--term-depth, --exclude), on coupe ; les
         valeurs Wi qui l'entourent ne font que l'approfondir."""
         if concl is not None and len(restants) < len(premisses) and self.ecarte(concl, s):
@@ -409,7 +435,7 @@ class Saturation:
             s1 = filtre(p, c2, s) if self.faits[fait][1] == 0 else unifie(p, c2, s)
             if s1 is None:
                 continue
-            res[i] = (a2, v2, self.faits[fait][1] == 0)
+            res[i] = (a2, v2, self.faits[fait][1] == 0, self.mesures[fait])
             yield from self.joint(premisses, s1, reste, contraintes, choix, garde, res, concl)
 
     def applique(self, regle, premiere):
@@ -437,7 +463,7 @@ class Saturation:
         """Ajoute la conclusion W1 (... (Wk C)) = V de la regle (Wi : valeurs des premisses)."""
         nom, n, premisses, c, valeur = regle
         g = renomme(c, base)
-        for _, w, _ in reversed(res):
+        for _, w, _, _ in reversed(res):
             if w != IDENT:
                 g = ('a', w, g)
         g = emballe(g, valeur)
@@ -445,11 +471,30 @@ class Saturation:
             return                        # teste sans construire le fait
         noms = {}
         fait = resout_canon(g, s, noms)
+        m = mesure_res([r[3] for r in res])
+        if self.court and fait in self.faits:
+            if m < self.mesures[fait]:    # --shortest : preuve plus courte d'un fait connu
+                arbre = construit(nom, [('?', base + i) for i in range(n)], [(r[0], r[2]) for r in res],
+                                  renomme(c, base), lambda t: resout_canon(t, s, noms))
+                self.raccourcit(fait, arbre, len(noms), m)
+            return
         if not self.admis(fait):
             return                        # fait deja connu ou ecarte : inutile de construire sa preuve
-        arbre = construit(nom, [('?', base + i) for i in range(n)], [(a, clos) for a, _, clos in res],
+        arbre = construit(nom, [('?', base + i) for i in range(n)], [(r[0], r[2]) for r in res],
                           renomme(c, base), lambda t: resout_canon(t, s, noms))
-        self.ajoute(fait, arbre, len(noms))
+        self.ajoute(fait, arbre, len(noms), m)
+
+    def raccourcit(self, fait, arbre, nv, m):
+        """--shortest : remplace la preuve du fait par une plus courte. Le fait est traite comme nouveau a
+        la passe suivante : les faits deduits de lui sont reconstruits et gardent la nouvelle preuve si elle
+        est plus courte (les mesures ne font que diminuer : cela termine)."""
+        self.faits[fait] = (arbre, nv)
+        self.mesures[fait] = m
+        if fait not in self.nouveaux:
+            self.nouveaux.add(fait)
+            self.ameliores.append(fait)
+        if self.trace:
+            print('shorter proof: ' + show(sans_variables(fait, None)))
 
     def sature(self):
         """Passes jusqu'a la saturation (ou au but, ou a la limite) ; renvoie True si saturation."""
@@ -463,9 +508,16 @@ class Saturation:
                     return False
             self.anciens |= self.delta
             self.delta = self.nouveaux
-            self.delta_ordre = self.ordre[debut:]
+            self.delta_ordre = self.delta_suivant(debut)
             if not self.nouveaux:
                 return True
+
+    def delta_suivant(self, debut):
+        """Les faits de la passe, dans l'ordre de decouverte : ceux dont la preuve a ete raccourcie
+        (--shortest), puis les nouveaux."""
+        res = sorted(self.ameliores, key=self.numero.get) + self.ordre[debut:]
+        self.ameliores = []
+        return res
 
     def message(self, complet):
         info = '%d facts, %d passes' % (len(self.faits), self.passes)
@@ -486,6 +538,8 @@ class Saturation:
         """But sans variable : renvoie (arbre, nb de passes) ou (None, message)."""
         self.but = but
         self.but_initial = but
+        if self.court:
+            return self.cherche_court(but)
         try:
             self.sature()
         except Fini:
@@ -500,6 +554,28 @@ class Saturation:
         complet = not self.limite_atteinte and not self.ecartes
         return None, ('no proof (%s)' if complet else 'no proof found (%s)') % self.message(complet)
 
+    def cherche_court(self, but):
+        """--shortest, but sans variable : saturation complete, puis la preuve la plus courte parmi les
+        faits qui s'unifient avec le but. Renvoie (arbre, (nb de passes, complet)) ou (None, message)."""
+        try:
+            sature = self.sature()
+        except RecursionError:
+            return None, 'no proof found (terms nested too deeply)'
+        meilleur = None
+        for fait in self.ordre:
+            arbre, nv = self.faits[fait]
+            base = self.frais(nv)
+            s = unifie(but, renomme(fait, base), {})
+            if s is not None and (meilleur is None or self.mesures[fait] < meilleur[0]):
+                meilleur = (self.mesures[fait], fait, arbre, nv, base, s)
+        complet = sature and not self.ecartes
+        if meilleur is None:
+            return None, ('no proof (%s)' if complet else 'no proof found (%s)') % self.message(complet)
+        _, fait, arbre, nv, base, s = meilleur
+        if nv:
+            arbre = map_arbre(lambda t: resout(renomme(t, base), s), arbre)
+        return arbre, (complet, self.message(complet))
+
     def toutes(self, but):
         """But avec variables : (liste de (reponse, arbre, nb de variables), complet, message),
         comme Tabulation.toutes de backward_chaining.py."""
@@ -508,7 +584,7 @@ class Saturation:
             sature = self.sature()
         except RecursionError:
             return [], False, 'terms nested too deeply'
-        reps, vues = [], set()
+        reps, vues = [], {}               # vues : reponse -> (rang dans reps, mesure)
         for fait in self.ordre:
             arbre, nv = self.faits[fait]
             base = self.frais(nv)
@@ -517,12 +593,16 @@ class Saturation:
                 continue
             noms = {}
             rep = canonique(resout(but, s), noms)
-            if rep in vues:
-                continue
-            vues.add(rep)
+            if rep in vues and not (self.court and self.mesures[fait] < vues[rep][1]):
+                continue                  # --shortest : un autre fait peut donner une preuve plus courte
             if nv:                        # un fait clos a un arbre clos : rien a resoudre
                 arbre = map_arbre(lambda t: canonique(resout(renomme(t, base), s), noms), arbre)
-            reps.append((rep, arbre, len(noms)))
+            if rep in vues:
+                reps[vues[rep][0]] = (rep, arbre, len(noms))
+                vues[rep] = (vues[rep][0], self.mesures[fait])
+            else:
+                vues[rep] = (len(reps), self.mesures[fait])
+                reps.append((rep, arbre, len(noms)))
         complet = sature and not self.ecartes
         return reps, complet, self.message(complet)
 
@@ -601,7 +681,7 @@ class Magique(Saturation):
             s1 = filtre(g, f2, s) if self.faits[fait][1] == 0 else unifie(g, f2, s)
             if s1 is None:
                 continue
-            res[i] = (a2, self.faits[fait][1] == 0)
+            res[i] = (a2, self.faits[fait][1] == 0, self.mesures[fait])
             yield from self.joint_m(premisses, s1, reste, contraintes, choix, res, pos + 1, dd)
 
     def sature(self):
@@ -641,18 +721,24 @@ class Magique(Saturation):
                                 return False
             self.anciens |= self.delta
             self.delta = self.nouveaux
-            self.delta_ordre = self.ordre[debut:]
+            self.delta_ordre = self.delta_suivant(debut)
             if not self.nouveaux and not self.nouv_dem:
                 return True
 
     def conclut_m(self, nom, n, base, c, dd, s, res):
         noms = {}
         fait = resout_canon(dd, s, noms)
+        m = mesure_res([r[2] for r in res])
+        if self.court and fait in self.faits:
+            if m < self.mesures[fait]:
+                self.raccourcit(fait, construit(nom, [('?', base + i) for i in range(n)], [r[:2] for r in res],
+                                                c, lambda t: resout_canon(t, s, noms)), len(noms), m)
+            return
         if not self.admis(fait):
             return
-        arbre = construit(nom, [('?', base + i) for i in range(n)], res, c,
+        arbre = construit(nom, [('?', base + i) for i in range(n)], [r[:2] for r in res], c,
                           lambda t: resout_canon(t, s, noms))
-        self.ajoute(fait, arbre, len(noms))
+        self.ajoute(fait, arbre, len(noms), m)
 
 # ---------------------------------------------------------------- programme principal
 def main(argv):
@@ -668,11 +754,12 @@ def main(argv):
         elif argv[i] == '--pl': opts['pl'] = argv[i + 1]; i += 2
         elif argv[i] == '--trace': opts['trace'] = True; i += 1
         elif argv[i] == '--magic': opts['magic'] = True; i += 1
+        elif argv[i] == '--shortest': opts['court'] = True; i += 1
         elif argv[i].startswith('--'):
-            print('unknown option: %s (--why, --shortest, --id are backward_chaining.py options)' % argv[i]); return 2
+            print('unknown option: %s (--why, --id are backward_chaining.py options)' % argv[i]); return 2
         else: args.append(argv[i]); i += 1
     if len(args) < 2:
-        print('usage: python3 forward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--share] [--term-depth N] [--exclude S1,S2,...] [--write OUT.prf] [--magic]'); return 2
+        print('usage: python3 forward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--share] [--term-depth N] [--exclude S1,S2,...] [--write OUT.prf] [--magic] [--shortest]'); return 2
     fichier, l_txt = args[0], args[1]
     if opts['write'] and os.path.exists(opts['write']) and os.path.samefile(opts['write'], fichier):
         print('--write: the output file must differ from the input script'); return 2
@@ -693,7 +780,7 @@ def main(argv):
               ' ^x... (... = V), V closed (e.g. top)'); return 2
     but = emballe(l, r)
     moteur = Magique if opts['magic'] else Saturation
-    sat = moteur(clauses, but, opts['max'], opts['trace'], opts['prof_termes'], opts['exclus'])
+    sat = moteur(clauses, but, opts['max'], opts['trace'], opts['prof_termes'], opts['exclus'], opts['court'])
     if noms:
         code = bc.toutes_reponses(clauses, but, noms, r, r_txt, fichier, opts, sat)
         return bc.ecrit_si_demande(code, fichier, l_txt, opts, PROGRAMME)
@@ -701,7 +788,12 @@ def main(argv):
     if arbre is None:
         print(info); return 1
     preuve = bc.texte_partage(arbre, opts)
-    print('proof (depth %d, %d passes): %s' % (bc.profondeur(arbre), info, preuve))
+    if opts['court']:             # comme backward_chaining.py --shortest
+        complet, message = info
+        print('proof (depth %d, size %d): %s' % (bc.profondeur(arbre), bc.taille(arbre), preuve))
+        print(('shortest proof (%s)' if complet else 'proof possibly not the shortest (%s)') % message)
+    else:
+        print('proof (depth %d, %d passes): %s' % (bc.profondeur(arbre), info, preuve))
     code = 0 if bc.verifie(preuve, l, r, l_txt, r_txt, fichier, opts['pl'], opts['lemmes']) else 3
     opts['ecrits'].append(('', l_txt, r_txt, preuve))
     return bc.ecrit_si_demande(code, fichier, l_txt, opts, PROGRAMME)

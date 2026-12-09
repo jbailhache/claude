@@ -1,0 +1,5 @@
+proof (depth 4, size 4): $($($(fa r ; r1) q ; q1) s ; s1)
+shortest proof (saturation complete: 7 facts, 7 demands, 10 passes)
+faith check: ok
+pl check: ok
+exit code: 0

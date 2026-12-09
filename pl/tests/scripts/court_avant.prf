@@ -1,0 +1,12 @@
+# Preuve la plus courte en chainage avant (forward_chaining.py --shortest).
+# La preuve qui demande le moins de passes n'est pas toujours la plus courte : q est deduit a la
+# passe 2 par big (5 axiomes), et a la passe 3 par r (3 axiomes) ; s, deduit de q, doit alors etre
+# reconstruit avec la nouvelle preuve de q.
+& fa (a = [*]).
+& fb (b = [*]).
+& fc (c = [*]).
+& fd (d = [*]).
+& big (a (b (c (d q))) = [*]).
+& s1 (q s = [*]).
+& r1 (a r = [*]).
+& q1 (r q = [*]).

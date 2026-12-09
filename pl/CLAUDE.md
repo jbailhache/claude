@@ -66,7 +66,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `tests/run_tests.sh` avec la version testée, lignes `ok   rpa …`). Testé par `tests/run_tests.sh` (66 cas, attendus dans `tests/expected/backward_chaining/`, scripts `famille.prf` et `tests/scripts/`).
   Guide d'utilisation : `docs/backward_chaining.md` (anglais) et `docs/backward_chaining_fr.md` (français).
   `forward_chaining.py` : chaînage avant (approche 2) ; mêmes clauses, buts, preuves et options que
-  `backward_chaining.py` sauf `--why`, `--shortest`, `--id` (`--pl`, `--trace`, `--max N` faits, `--share`,
+  `backward_chaining.py` sauf `--why`, `--id` (`--pl`, `--trace`, `--max N` faits, `--share`, `--shortest`,
   `--term-depth N`, `--exclude`, `--write`, buts `?x` et `l = top`). Saturation semi-naïve à partir des faits
   (à chaque passe, une prémisse au moins vient de la passe précédente) ; première preuve trouvée = la
   moins de passes. Décompositions utilisées : celles dont la conclusion a une signature (tête, arité)
@@ -99,8 +99,17 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   --term-depth 3` sans `--exclude` : 0,08 s (sans `--magic` : 1,3 s) ; `safe_logic` `imp p1 p1` : 0,06 s ;
   `clauses.prf` `thm (imp p1 p1)` : 0,85 s (0,05 s sans) ; `thm ?x` profondeur 5 : 75 s, 5878 demandes
   (but sans argument clos : `--magic` inutile) ; sans `--term-depth`, demandes infinies possibles
-  (`fonction_infinie.prf`, comme le chaînage arrière). 27 cas dans `tests/expected/forward_chaining/` (+ script écrit). Exemples :
-  `sh tests/forward_chaining_tests.sh [pl-v1x]` (`pl-v15` par défaut ; 18 exemples et le script écrit, attendus
+  (`fonction_infinie.prf`, comme le chaînage arrière). `--shortest` (point 5, aussi avec `--magic`) : mesure (taille, profondeur) gardée
+  pour chaque fait ; fait connu redéduit avec une preuve plus courte → preuve remplacée et fait remis dans le
+  delta (passe suivante : les faits qui en dépendent sont reconstruits) ; pas d'arrêt au but (point fixe
+  complet) ; pour une réponse, le fait de plus petite mesure parmi ceux qui s'unifient. Mêmes tailles et
+  profondeurs que `backward_chaining.py --shortest` (test aléatoire : 90 programmes, 7 buts chacun, avec et sans
+  `--magic`) ; script `tests/scripts/court_avant.prf` (preuve la moins de passes : 5 axiomes ; la plus courte :
+  4, avec propagation). `clauses.prf` `thm (imp p1 p1)` profondeur 5 : 0,17 s (chaînage arrière : plusieurs
+  minutes) ; chaîne de 60 faits avec `ancestor` transitif : 0,3 s (chaînage arrière 1,5 s). Patch non appliqué
+  du point 4 (évaluation par strates, `--strata`, pas de gain général) : `python/forward_chaining_4_strata.patch`.
+  33 cas dans `tests/expected/forward_chaining/` (+ script écrit). Exemples :
+  `sh tests/forward_chaining_tests.sh [pl-v1x]` (`pl-v15` par défaut ; 20 exemples et le script écrit, attendus
   dans `tests/expected/forward_chaining_examples/` ; aussi lancé par `tests/run_tests.sh` avec la version testée,
   lignes `ok   forward_chaining_tests …`). Guide d'utilisation (syntaxe, exemples, chaque option : syntaxe, quand
   l'utiliser, exemples) : `docs/forward_chaining.md` (anglais) et `docs/forward_chaining_fr.md` (français).

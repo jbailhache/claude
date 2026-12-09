@@ -1,0 +1,4 @@
+proof (depth 3, 3 passes): $($(fa (fb (fc (fd q))) ; big) s ; s1)
+faith check: ok
+pl check: ok
+exit code: 0

@@ -187,6 +187,13 @@ fc magic_ak_rpa     ../scripts/safe_logic.prf "top (imp p1 (imp (imp (imp p1 bot
 # faits clos (point 3) : chaine de 40 faits
 fc chaine           "$T/chaine.prf" "ancestor n0 n40" --share
 fc magic_chaine     "$T/chaine.prf" "ancestor n0 n40" --share --magic
+# --shortest (point 5) : la preuve qui a le moins de passes n'est pas la plus courte ; propagation
+fc court_premiere   "$T/court_avant.prf" "s"
+fc court            "$T/court_avant.prf" "s" --shortest --trace
+fc court_magic      "$T/court_avant.prf" "s" --shortest --magic
+fc court_var        "$T/court.prf" "ch ?x d" --shortest
+fc court_non        "$T/court.prf" "ch d a" --shortest
+fc court_deriv32    ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --shortest --share
 rm -f "$TMP/ecrit.prf"
 fc ecrit            famille.prf "grandparent allan charles" --write "$TMP/ecrit.prf"
 if cmp -s "$TMP/ecrit.prf" "$ROOT/tests/expected/forward_chaining/ecrit.prf"; then echo "ok   forward_chaining ecrit (script écrit)"

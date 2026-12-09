@@ -1,0 +1,14 @@
+fact: a
+fact: b
+fact: c
+fact: d
+fact: q
+fact: r
+fact: s
+shorter proof: q
+shorter proof: s
+proof (depth 4, size 4): $($($(fa r ; r1) q ; q1) s ; s1)
+shortest proof (saturation complete: 7 facts, 5 passes)
+faith check: ok
+pl check: ok
+exit code: 0

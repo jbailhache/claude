@@ -48,15 +48,16 @@ argument.
 | Option | Short description |
 |---|---|
 | `--pl PATH` | Also check each proof with the C implementation. |
-| `--trace` | Print each fact found (and, with `--magic`, each demand). |
+| `--trace` | Print each fact found (and, with `--magic`, each demand; with `--shortest`, each replaced proof). |
 | `--max N` | Stop after N facts (+ demands with `--magic`); default 100000. |
 | `--share` | Define each repeated sub-proof once, as a lemma. |
 | `--term-depth N` | Discard facts whose terms are deeper than N. |
 | `--exclude S1,S2,…` | Discard facts that contain one of these symbols. |
 | `--write OUT.prf` | Write the script followed by the goal and its proof. |
 | `--magic` | Goal-directed saturation (magic sets). |
+| `--shortest` | Give a shortest proof (fewest axiom uses, then least depth). |
 
-`--why`, `--shortest` and `--id` belong to `backward_chaining.py` only; here they cause the error
+`--why` and `--id` belong to `backward_chaining.py` only; here they cause the error
 `unknown option` (exit code 2).
 
 ## 3. Output and exit codes
@@ -69,7 +70,8 @@ faith check: ok
 ```
 
 The depth is that of the proof tree. The number of passes is the number of saturation passes
-needed: each fact keeps its first proof, so the proof found has the least number of passes.
+needed: each fact keeps its first proof, so the proof found has the least number of passes (it is
+not always the shortest one: see `--shortest`).
 
 **Goal with variables.** The program prints every answer, each with its proof and its checks, then
 the number of answers:
@@ -150,7 +152,8 @@ python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-dept
 **Syntax.** `--trace` (no value).
 
 **When to use it.** Use it to understand how the search progresses, or why it does not end: each new
-fact is printed as `fact: ...`, and with `--magic` each new demand as `demand: ...`. On a large
+fact is printed as `fact: ...`, with `--magic` each new demand as `demand: ...`, and with `--shortest`
+each replaced proof as `shorter proof: ...`. On a large
 search the output is very long; use it with small scripts, or together with `--max`.
 
 **Examples.**
@@ -374,6 +377,68 @@ python3 forward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp ?p bot) bot
 python3 forward_chaining.py famille.prf "ancestor allan ?x" --magic
 ```
 
+### `--shortest`
+
+**Syntax.** `--shortest` (no value). It can be combined with every other option, `--magic` included.
+
+**What it does.** Without this option, each fact keeps its first proof, the one with the least number
+of passes. That proof is not always the shortest: a fact found in pass 2 by an axiom with five
+premises has a proof of 6 axiom uses, while a proof found in pass 3 can have only 3. With `--shortest`,
+each proof given has the fewest axiom uses, then the least depth, as with `backward_chaining.py
+--shortest`. When a known fact is found again with a shorter proof, its proof is replaced, and the
+facts deduced from it are rebuilt in the next pass. The search does not stop at the goal: it goes on
+until the saturation is complete.
+
+The proof line gives the size (number of axiom uses) instead of the number of passes, and a second
+line says whether the proof is surely the shortest:
+
+| Message | Meaning |
+|---|---|
+| `shortest proof (saturation complete …)` | No fact was discarded: no shorter proof exists. |
+| `proof possibly not the shortest (…)` | Facts were discarded by `--term-depth` or `--exclude`, or the limit was reached: a shorter proof might use them. |
+
+With a goal with variables, the last line says `full list, shortest proofs` or `list possibly
+incomplete, proofs possibly not the shortest`. With `--trace`, each replaced proof is printed as
+`shorter proof: ...`.
+
+**When to use it.** When the length of the proof matters (to read it, or to write it with `--write`).
+It is often much faster than `backward_chaining.py --shortest`:
+
+| Goal | `backward_chaining.py --shortest` | `forward_chaining.py --shortest` |
+|---|---|---|
+| `thm (imp p1 p1)`, `--term-depth 5` (`clauses.prf`) | several minutes | 0.17 s |
+| chain of 60 facts, transitive `ancestor` (`anc4`: `ancestor x y`, `ancestor y z`), `ancestor n0 n60` | 1.5 s | 0.3 s |
+
+**Examples.** `tests/scripts/court_avant.prf` has the facts `a`, `b`, `c`, `d` and the axioms
+`big (a (b (c (d q))))`, `s1 (q s)`, `r1 (a r)`, `q1 (r q)`:
+
+```
+python3 forward_chaining.py ../tests/scripts/court_avant.prf s
+```
+```
+proof (depth 3, 3 passes): $($(fa (fb (fc (fd q))) ; big) s ; s1)
+faith check: ok
+```
+
+```
+python3 forward_chaining.py ../tests/scripts/court_avant.prf s --shortest --trace
+```
+```
+fact: a
+...
+fact: s
+shorter proof: q
+shorter proof: s
+proof (depth 4, size 4): $($($(fa r ; r1) q ; q1) s ; s1)
+shortest proof (saturation complete: 7 facts, 5 passes)
+faith check: ok
+```
+
+```
+python3 forward_chaining.py ../tests/scripts/court.prf "ch ?x d" --shortest
+python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --shortest --share
+```
+
 ## 6. Choosing between forward and backward chaining
 
 | Situation | Advice |
@@ -381,7 +446,7 @@ python3 forward_chaining.py famille.prf "ancestor allan ?x" --magic
 | Script without function symbol (Datalog) | Both programs end; a "no" is definitive. |
 | Goal with many variables, all the answers wanted (`thm ?x`, `ancestor ?x ?y`) | `forward_chaining.py` without `--magic`. |
 | Goal with closed arguments in a large search space | `backward_chaining.py`, or `forward_chaining.py --magic`. |
-| Shortest proof wanted | `backward_chaining.py --shortest` (with `forward_chaining.py`, the proof found has the least number of passes). |
+| Shortest proof wanted | `--shortest` with either program; `forward_chaining.py --shortest` is often faster. |
 | Explanation of a failure | `backward_chaining.py --why`. |
 | Left-recursive axioms (`anc3` of `famille.prf`) | Both programs handle them. |
 

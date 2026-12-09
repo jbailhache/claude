@@ -74,6 +74,9 @@ fc rpa          "$H" "imp (imp (imp p1 bot) bot) p1" top --term-depth 3 --exclud
 fc rpa_var      "$H" "imp (imp (imp ?p bot) bot) ?p" top --term-depth 3 --exclude p2,p3
 # 14. Option of backward_chaining.py only: refused
 fc option       famille.prf "ancestor eve allan" --why
+# 15. Shortest proof: the proof with the fewest passes (big, 5 axioms) is not the shortest one (r, then q)
+fc court_premiere "$T/court_avant.prf" "s"
+fc court        "$T/court_avant.prf" "s" --shortest --trace
 # --magic: goal-directed saturation (magic sets)
 fc magic_trace  famille.prf "grandparent allan charles" --magic --trace
 fc magic_ak_rpa "$H" "top (imp p1 (imp (imp (imp p1 bot) bot) p1))" --term-depth 5 --exclude p2,p3 --magic

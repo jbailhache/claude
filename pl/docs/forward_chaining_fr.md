@@ -50,15 +50,16 @@ valeur (`--max N`) prend l'argument suivant.
 | Option | Description courte |
 |---|---|
 | `--pl CHEMIN` | Vérifie aussi chaque preuve avec l'implémentation en C. |
-| `--trace` | Affiche chaque fait trouvé (et, avec `--magic`, chaque demande). |
+| `--trace` | Affiche chaque fait trouvé (et, avec `--magic`, chaque demande ; avec `--shortest`, chaque preuve remplacée). |
 | `--max N` | S'arrête après N faits (+ demandes avec `--magic`) ; 100000 par défaut. |
 | `--share` | Définit une seule fois, comme lemme, chaque sous-preuve répétée. |
 | `--term-depth N` | Écarte les faits dont les termes sont plus profonds que N. |
 | `--exclude S1,S2,…` | Écarte les faits qui contiennent l'un de ces symboles. |
 | `--write SORTIE.prf` | Écrit le script suivi du but et de sa preuve. |
 | `--magic` | Saturation guidée par le but (magic sets). |
+| `--shortest` | Donne une preuve la plus courte (le moins d'axiomes, puis la moins profonde). |
 
-`--why`, `--shortest` et `--id` n'existent que dans `backward_chaining.py` ; ici, elles provoquent
+`--why` et `--id` n'existent que dans `backward_chaining.py` ; ici, elles provoquent
 l'erreur `unknown option` (code de sortie 2).
 
 ## 3. Sortie et codes de sortie
@@ -72,7 +73,7 @@ faith check: ok
 
 La profondeur est celle de l'arbre de preuve. Le nombre de passes est le nombre de passes de
 saturation nécessaires : chaque fait garde sa première preuve, donc la preuve trouvée a le moins de
-passes.
+passes (ce n'est pas toujours la plus courte : voir `--shortest`).
 
 **But avec variables.** Le programme affiche toutes les réponses, chacune avec sa preuve et ses
 vérifications, puis le nombre de réponses :
@@ -155,8 +156,9 @@ python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-dept
 **Syntaxe.** `--trace` (sans valeur).
 
 **Quand l'utiliser.** Pour comprendre comment la recherche progresse, ou pourquoi elle ne se termine
-pas : chaque fait nouveau est affiché sous la forme `fact: ...`, et, avec `--magic`, chaque demande
-nouvelle sous la forme `demand: ...`. Sur une grande recherche, la sortie est très longue ; à
+pas : chaque fait nouveau est affiché sous la forme `fact: ...`, avec `--magic` chaque demande
+nouvelle sous la forme `demand: ...`, et avec `--shortest` chaque preuve remplacée sous la forme
+`shorter proof: ...`. Sur une grande recherche, la sortie est très longue ; à
 utiliser sur de petits scripts, ou avec `--max`.
 
 **Exemples.**
@@ -384,6 +386,70 @@ python3 forward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp ?p bot) bot
 python3 forward_chaining.py famille.prf "ancestor allan ?x" --magic
 ```
 
+### `--shortest`
+
+**Syntaxe.** `--shortest` (sans valeur). Elle peut être combinée avec toutes les autres options, y
+compris `--magic`.
+
+**Ce qu'elle fait.** Sans cette option, chaque fait garde sa première preuve, celle qui a le moins de
+passes. Cette preuve n'est pas toujours la plus courte : un fait trouvé à la passe 2 par un axiome à
+cinq prémisses a une preuve de 6 utilisations d'axiomes, alors qu'une preuve trouvée à la passe 3 peut
+n'en avoir que 3. Avec `--shortest`, chaque preuve donnée a le moins d'utilisations d'axiomes, puis la
+plus petite profondeur, comme avec `backward_chaining.py --shortest`. Quand un fait connu est trouvé de
+nouveau avec une preuve plus courte, sa preuve est remplacée, et les faits qui en sont déduits sont
+reconstruits à la passe suivante. La recherche ne s'arrête pas au but : elle continue jusqu'à ce que la
+saturation soit complète.
+
+La ligne de la preuve donne la taille (le nombre d'utilisations d'axiomes) au lieu du nombre de passes,
+et une deuxième ligne dit si la preuve est sûrement la plus courte :
+
+| Message | Signification |
+|---|---|
+| `shortest proof (saturation complete …)` | Aucun fait n'a été écarté : il n'existe pas de preuve plus courte. |
+| `proof possibly not the shortest (…)` | Des faits ont été écartés par `--term-depth` ou `--exclude`, ou la limite a été atteinte : une preuve plus courte pourrait les utiliser. |
+
+Pour un but avec variables, la dernière ligne dit `full list, shortest proofs` ou `list possibly
+incomplete, proofs possibly not the shortest`. Avec `--trace`, chaque preuve remplacée est affichée sous
+la forme `shorter proof: ...`.
+
+**Quand l'utiliser.** Quand la longueur de la preuve compte (pour la lire, ou pour l'écrire avec
+`--write`). C'est souvent beaucoup plus rapide que `backward_chaining.py --shortest` :
+
+| But | `backward_chaining.py --shortest` | `forward_chaining.py --shortest` |
+|---|---|---|
+| `thm (imp p1 p1)`, `--term-depth 5` (`clauses.prf`) | plusieurs minutes | 0,17 s |
+| chaîne de 60 faits, `ancestor` transitif (`anc4` : `ancestor x y`, `ancestor y z`), `ancestor n0 n60` | 1,5 s | 0,3 s |
+
+**Exemples.** `tests/scripts/court_avant.prf` contient les faits `a`, `b`, `c`, `d` et les axiomes
+`big (a (b (c (d q))))`, `s1 (q s)`, `r1 (a r)`, `q1 (r q)` :
+
+```
+python3 forward_chaining.py ../tests/scripts/court_avant.prf s
+```
+```
+proof (depth 3, 3 passes): $($(fa (fb (fc (fd q))) ; big) s ; s1)
+faith check: ok
+```
+
+```
+python3 forward_chaining.py ../tests/scripts/court_avant.prf s --shortest --trace
+```
+```
+fact: a
+...
+fact: s
+shorter proof: q
+shorter proof: s
+proof (depth 4, size 4): $($($(fa r ; r1) q ; q1) s ; s1)
+shortest proof (saturation complete: 7 facts, 5 passes)
+faith check: ok
+```
+
+```
+python3 forward_chaining.py ../tests/scripts/court.prf "ch ?x d" --shortest
+python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --shortest --share
+```
+
 ## 6. Choisir entre chaînage avant et chaînage arrière
 
 | Situation | Conseil |
@@ -391,7 +457,7 @@ python3 forward_chaining.py famille.prf "ancestor allan ?x" --magic
 | Script sans symbole de fonction (Datalog) | Les deux programmes se terminent ; un « non » est définitif. |
 | But avec beaucoup de variables, toutes les réponses voulues (`thm ?x`, `ancestor ?x ?y`) | `forward_chaining.py` sans `--magic`. |
 | But avec des arguments clos dans un grand espace de recherche | `backward_chaining.py`, ou `forward_chaining.py --magic`. |
-| Preuve la plus courte voulue | `backward_chaining.py --shortest` (avec `forward_chaining.py`, la preuve trouvée a le moins de passes). |
+| Preuve la plus courte voulue | `--shortest` avec l'un ou l'autre programme ; `forward_chaining.py --shortest` est souvent plus rapide. |
 | Explication d'un échec | `backward_chaining.py --why`. |
 | Axiomes récursifs à gauche (`anc3` de `famille.prf`) | Les deux programmes les traitent. |
 
