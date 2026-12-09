@@ -251,6 +251,14 @@ eqs peano           "$T/combinateurs.prf" "add (suc (suc zero)) (suc zero)" "suc
 eqs etoile          "$T/combinateurs.prf" "f a" "[*]"
 eqs horn            famille.prf "grandparent allan charles" "[*]"
 eqs variables       "$T/groupe.prf" "mul a ?x" "a"
+# Sens expansifs (amelioration 1 : x -> mul x e, e -> mul (inv ?x) ?x) et recherche meilleur d'abord
+# (amelioration 3) ; --breadth : en largeur niveau par niveau (chaine la plus courte) ; --no-expand
+eqs inverse         "$T/groupe.prf" "inv (inv a)" "a"
+eqs inverse_e       "$T/groupe.prf" "inv e" "e"
+eqs inverse_mul     "$T/groupe.prf" "inv (mul a b)" "mul (inv b) (inv a)"
+eqs largeur         "$T/groupe.prf" "inv (inv a)" "a" --breadth
+eqs sans_expansion  "$T/groupe.prf" "inv (inv a)" "a" --no-expand
+eqs option          "$T/groupe.prf" "inv (inv a)" "a" --depth 3
 rm -f "$TMP/ecrit.prf"
 eqs ecrit           "$T/groupe.prf" "mul (inv a) (mul a b)" "b" --write "$TMP/ecrit.prf"
 if cmp -s "$TMP/ecrit.prf" "$ROOT/tests/expected/equational_search/ecrit.prf"; then echo "ok   equational_search ecrit (script écrit)"

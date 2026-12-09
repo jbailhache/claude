@@ -142,12 +142,24 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   lignes `ok   forward_chaining_tests …`). Guide d'utilisation (syntaxe, exemples, chaque option : syntaxe, quand
   l'utiliser, exemples) : `docs/forward_chaining.md` (anglais) et `docs/forward_chaining_fr.md` (français).
   `equational_search.py` : buts `l = r` quelconques par réécriture (point 9) ; `python3 equational_search.py
-  FICHIER.prf "l" "r" [--pl ../src/pl-v15] [--max N] [--max-size N] [--trace] [--write SORTIE.prf]`. Axiomes
-  `^x… (L = R)` utilisés dans les deux sens (source non réduite à une variable, variables de la cible dans la
-  source), réécriture d'un sous-terme (aussi sous lambda), termes en forme normale β (identifiés à βη près),
-  recherche en largeur bidirectionnelle ; preuve `$(l ; C1[A t…] ; … )` revérifiée par `faith` et `pl`. Si
-  `r` est `[*]`, chaînage arrière d'abord. « no proof found » n'est jamais définitif. Exemples
-  `tests/scripts/groupe.prf`, `combinateurs.prf` ; 13 cas dans `tests/expected/equational_search/` (`lambda` :
+  FICHIER.prf "l" "r" [--pl ../src/pl-v15] [--max N] [--max-size N] [--trace] [--write SORTIE.prf]
+  [--no-expand] [--breadth]`. Axiomes `^x… (L = R)` utilisés dans les deux sens, réécriture d'un sous-terme
+  (aussi sous lambda), termes en forme normale β (identifiés à βη près), recherche bidirectionnelle ; preuve
+  `$(l ; C1[A t…] ; … )` revérifiée par `faith` et `pl`. Sens expansifs (amélioration 1 ; `--no-expand` : sens
+  ordinaires seulement, comme avant) : source variable seule (`x -> mul x e`) appliquée aux positions
+  d'argument (pas à la fonction d'une application), variables de la cible absentes de la source
+  (`e -> mul (inv ?x) ?x`) prises parmi les sous-termes clos en position d'argument de `l` et `r`
+  (`candidats`). Recherche meilleur d'abord (amélioration 3) : priorité = taille du terme + coût depuis son
+  extrémité (étape ordinaire 1, expansive `POIDS` = 20 ; au-delà de 20, plus de changement) ; un terme est
+  développé d'abord par les sens ordinaires, ses expansions seulement quand il ressort une seconde fois
+  (priorité + 19) : les buts sans expansion gardent les mêmes preuves et les mêmes nombres de termes.
+  `--breadth` : en largeur niveau par niveau (la plus petite frontière), niveau fini à la rencontre :
+  chaîne la plus courte, mais coûteuse avec expansions. `inv (inv a) = a` 97 termes, `inv e = e` 8,
+  `inv (mul a b) = mul (inv b) (inv a)` 9 étapes, 747 termes, 0,13 s (avec un coût expansif de 1 :
+  25934 termes ; `--breadth` : pas trouvé en 200000) ; `mul a b = mul b a` : limite de 20000 termes, 2,8 s.
+  Option inconnue refusée. Si `r` est `[*]`, chaînage arrière d'abord. « no proof found » n'est jamais
+  définitif. Exemples `tests/scripts/groupe.prf`, `combinateurs.prf` ; 19 cas dans
+  `tests/expected/equational_search/` (`lambda` :
   pas avec `pl-v12`, qui ne calcule pas la conclusion d'une instance d'axiome sous deux lambdas). Guide
   d'utilisation : `docs/equational_search.md` (anglais) et `docs/equational_search_fr.md` (français).
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`

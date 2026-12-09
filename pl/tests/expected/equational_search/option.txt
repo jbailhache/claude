@@ -1,0 +1,2 @@
+unknown option: --depth
+exit code: 2

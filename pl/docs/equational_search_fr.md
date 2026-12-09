@@ -28,18 +28,37 @@ gauche (`<-`). Une étape remplace un sous-terme du terme courant par l'autre c�
 l'équation. Le sous-terme peut être n'importe où dans le terme, y compris sous une lambda. Les termes
 sont gardés en forme normale β et comparés à βη près.
 
-**Restrictions.** Un sens d'une équation n'est utilisé que si :
-- son côté source n'est pas une variable seule (`neutre_g` n'est jamais utilisé comme
-  `x -> mul e x` à partir d'un terme quelconque), et
-- toutes les variables de son côté cible apparaissent dans son côté source.
+**Sens expansifs.** Certains sens font grandir les termes à partir de rien :
+- un sens dont le côté source est une variable seule, comme `neutre_d <-` (`x` devient `mul x e`),
+  est appliqué à tout sous-terme en position d'argument (pas à la fonction d'une application, comme
+  `mul` ou `mul a` dans `mul a b`) ;
+- un sens dont le côté cible a des variables absentes du côté source, comme `inv_g <-` (`e` devient
+  `mul (inv ?x) ?x`), prend pour valeur de chacune de ces variables chaque sous-terme en position
+  d'argument de `l` et de `r` (clos, c'est-à-dire indépendant des lambdas qui l'entourent).
 
-Le sens `<-` de `neutre_g` (`x` devient `mul e x`) n'est donc jamais appliqué à `l`. Il peut pourtant
-apparaître dans une preuve, parce que la recherche réécrit aussi `r` vers `l` (voir le troisième
-exemple de la section 4).
+Ces sens sont nécessaires aux preuves classiques, comme `inv (inv a) = a` :
 
-**Recherche.** La recherche est en largeur et bidirectionnelle : depuis `l` et depuis `r` en même
-temps, jusqu'à atteindre un terme des deux côtés. Les chaînes de peu d'étapes sont donc trouvées en
-premier.
+```
+  inv (inv a)
+  = mul (inv (inv a)) e   [neutre_d <-]
+  = mul (inv (inv a)) (mul (inv a) a)   [inv_g <-]
+  = mul (mul (inv (inv a)) (inv a)) a   [assoc <-]
+  = mul e a   [inv_g ->]
+  = a   [neutre_g ->]
+```
+
+Avec `--no-expand`, ils ne sont pas utilisés (seulement les sens ordinaires : source qui n'est pas une
+variable seule, toutes les variables de la cible dans la source).
+
+**Recherche.** La recherche est bidirectionnelle : depuis `l` et depuis `r` en même temps, jusqu'à
+atteindre un terme des deux côtés. Par défaut, elle est **meilleur d'abord** : chaque côté garde ses
+termes rangés par priorité, la taille du terme plus le nombre d'étapes depuis `l` (ou `r`), une étape
+expansive comptant 20 ; le côté dont le meilleur terme a la plus petite priorité le développe. Un terme
+est d'abord développé par les sens ordinaires seulement ; ses expansions ne sont produites que lorsqu'il
+ressort une seconde fois, avec sa priorité augmentée de 19. Les sens expansifs ne sont donc essayés que
+s'il ne reste aucun terme moins coûteux, et les buts qui n'en ont pas besoin sont trouvés aussi vite
+que sans eux. Avec `--breadth`, la recherche est en largeur, niveau par niveau, et donne une chaîne
+du moins d'étapes possible.
 
 **Preuve.** La preuve a la forme `$(l ; p1 ; … ; pk)`, où chaque `pi` est une instance `A t1 … tn`
 d'un axiome placée dans son contexte (congruence). La transitivité généralisée `;` enchaîne les étapes
@@ -71,8 +90,8 @@ Les variables dans le but (`?x`) ne sont pas traitées : `l` et `r` doivent êtr
 peuvent contenir des lambdas).
 
 Les options peuvent être placées n'importe où sur la ligne de commande. Une option qui prend une
-valeur (`--max N`) prend l'argument suivant. Une option inconnue n'est pas refusée mais lue comme un
-argument, ce qui donne le message d'utilisation.
+valeur (`--max N`) prend l'argument suivant. Une option inconnue est refusée (`unknown option: …`,
+code de sortie 2).
 
 | Option | Description courte |
 |---|---|
@@ -81,6 +100,8 @@ argument, ce qui donne le message d'utilisation.
 | `--max N` | S'arrête après N termes explorés ; 20000 par défaut. |
 | `--max-size N` | N'explore pas les termes de plus de N nœuds ; 60 par défaut. |
 | `--write SORTIE.prf` | Écrit le script suivi du but et de sa preuve. |
+| `--no-expand` | N'utilise pas les sens expansifs. |
+| `--breadth` | Recherche en largeur : une chaîne du moins d'étapes possible. |
 
 ## 3. Sortie et codes de sortie
 
@@ -163,13 +184,36 @@ Dans le dernier exemple, le chaînage arrière trouve directement la preuve :
 proof (backward chaining, depth 2): $(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles)
 ```
 
+Avec les sens expansifs, les conséquences classiques des axiomes de groupe sont aussi démontrées :
+
+```
+python3 equational_search.py ../tests/scripts/groupe.prf "inv (inv a)" "a"
+python3 equational_search.py ../tests/scripts/groupe.prf "inv e" "e"
+python3 equational_search.py ../tests/scripts/groupe.prf "inv (mul a b)" "mul (inv b) (inv a)"
+```
+
+La dernière demande 9 étapes (747 termes explorés, 0,13 s) :
+
+```
+  inv (mul a b)
+  = mul (inv (mul a b)) e   [neutre_d <-]
+  = mul (inv (mul a b)) (mul a (inv a))   [inv_d <-]
+  = mul (mul (inv (mul a b)) a) (inv a)   [assoc <-]
+  = mul (mul (inv (mul a b)) (mul a e)) (inv a)   [neutre_d <-]
+  = mul (mul (inv (mul a b)) (mul a (mul b (inv b)))) (inv a)   [inv_d <-]
+  = mul (mul (inv (mul a b)) (mul (mul a b) (inv b))) (inv a)   [assoc <-]
+  = mul (mul (mul (inv (mul a b)) (mul a b)) (inv b)) (inv a)   [assoc <-]
+  = mul (mul e (inv b)) (inv a)   [inv_g ->]
+  = mul (inv b) (inv a)   [neutre_g ->]
+```
+
 Un but qui n'est pas vrai dans tout groupe n'est pas démontré :
 
 ```
 python3 equational_search.py ../tests/scripts/groupe.prf "mul a b" "mul b a"
 ```
 ```
-no proof found (search space exhausted: 2 terms of at most 60 nodes reachable from l and r)
+no proof found (limit of 20000 terms reached)
 ```
 
 ## 5. Options
@@ -223,11 +267,18 @@ proof (3 rewriting steps, 5 terms explored): ...
 ```
 
 ```
-python3 equational_search.py ../tests/scripts/groupe.prf "mul a b" "mul b a" --trace
+python3 equational_search.py ../tests/scripts/groupe.prf "mul a b" "mul b a" --trace --max 6
+```
+```
+l: mul e (mul a b)
+l: mul (mul a b) e
+l: mul (mul e a) b
+l: mul (mul a e) b
+no proof found (limit of 6 terms reached)
 ```
 
-Aucun terme n'est affiché : aucune équation ne s'applique à `mul a b` ni à `mul b a`, dans aucun
-sens, compte tenu des restrictions de la section 1.
+Aucun sens ordinaire ne s'applique à `mul a b` ni à `mul b a` : seuls les sens expansifs
+(section 1) produisent ici des termes.
 
 ### `--max N`
 
@@ -274,10 +325,11 @@ recherche ne commence même pas.
 python3 equational_search.py ../tests/scripts/groupe.prf "mul (mul a b) (mul (inv b) (inv a))" "e" --max-size 15
 ```
 ```
-no proof found (search space exhausted: 2 terms of at most 15 nodes reachable from l and r)
+no proof found (search space exhausted: 649 terms of at most 15 nodes reachable from l and r)
 ```
 
-Ici, `l` a 17 nœuds et n'est pas exploré ; avec `--max-size 17`, la preuve est trouvée.
+Ici, `l` a 17 nœuds et n'est pas exploré (les 649 termes viennent de `r` = `e`, par expansions) ;
+avec `--max-size 17`, la preuve est trouvée.
 
 ```
 python3 equational_search.py ../tests/scripts/groupe.prf "mul a b" "mul b a" --max-size 9
@@ -314,6 +366,61 @@ $((((mul (inv a) (mul a b) ; assoc (inv a) a b) ; mul (inv_g a) b) ; neutre_g b)
 
 ```
 python3 equational_search.py ../tests/scripts/combinateurs.prf "s k k a" "a" --write skk.prf
+```
+
+### `--no-expand`
+
+**Syntaxe.** `--no-expand` (sans valeur).
+
+**Ce qu'elle fait.** Seuls les sens ordinaires sont utilisés : un sens dont le côté source est une
+variable seule, ou dont le côté cible a une variable absente du côté source, n'est pas utilisé (voir
+la section 1). C'était le comportement de la première version du programme.
+
+**Quand l'utiliser.** Quand on sait que le but n'a besoin d'aucune expansion (un calcul, une mise en
+forme normale) : l'espace de recherche est alors beaucoup plus petit, et un échec est atteint plus
+vite, souvent avec « search space exhausted ». Sans elle, un but qui n'a besoin d'aucune expansion est
+trouvé avec la même preuve et le même nombre de termes, puisque les expansions viennent en dernier.
+
+**Exemples.**
+
+```
+python3 equational_search.py ../tests/scripts/groupe.prf "inv (inv a)" "a" --no-expand
+```
+```
+no proof found (search space exhausted: 2 terms of at most 60 nodes reachable from l and r)
+```
+
+```
+python3 equational_search.py ../tests/scripts/groupe.prf "mul a b" "mul b a" --no-expand
+```
+```
+no proof found (search space exhausted: 2 terms of at most 60 nodes reachable from l and r)
+```
+
+### `--breadth`
+
+**Syntaxe.** `--breadth` (sans valeur).
+
+**Ce qu'elle fait.** La recherche est en largeur, niveau par niveau : le côté dont la frontière (les
+termes atteints au dernier niveau) est la plus petite développe un niveau entier ; quand les deux
+recherches se rejoignent, le niveau est terminé et la rencontre du moins d'étapes au total est gardée.
+La chaîne trouvée a donc le moins d'étapes de réécriture possible (parmi les chaînes passant par des
+termes d'au plus `--max-size` nœuds).
+
+**Quand l'utiliser.** Quand la longueur de la chaîne compte. Elle est beaucoup plus coûteuse avec les
+expansions, qui sont alors toutes essayées à chaque niveau : `inv (inv a) = a` explore 316 termes
+(97 par défaut), `mul (mul a b) (mul (inv b) (inv a)) = e` 10041 termes (10 par défaut), et
+`inv (mul a b) = mul (inv b) (inv a)` n'est pas trouvé en 200000 termes (747 par défaut). Avec
+`--no-expand`, elle donne les mêmes résultats que la recherche par défaut sur les exemples de la
+section 4.
+
+**Exemples.**
+
+```
+python3 equational_search.py ../tests/scripts/groupe.prf "inv (inv a)" "a" --breadth
+```
+```
+proof (5 rewriting steps, 316 terms explored): ...
 ```
 
 ## 6. Choisir un programme de recherche

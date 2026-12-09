@@ -1,0 +1,14 @@
+proof (9 rewriting steps, 747 terms explored): $((((((((((inv (mul a b) ; neutre_d (inv (mul a b))) ; mul (inv (mul a b)) (inv_d a)) ; assoc (inv (mul a b)) a (inv a)) ; mul (mul (inv (mul a b)) (neutre_d a)) (inv a)) ; mul (mul (inv (mul a b)) (mul a (inv_d b))) (inv a)) ; mul (mul (inv (mul a b)) (assoc a b (inv b))) (inv a)) ; mul (assoc (inv (mul a b)) (mul a b) (inv b)) (inv a)) ; mul (mul (inv_g (mul a b)) (inv b)) (inv a)) ; mul (neutre_g (inv b)) (inv a)))
+  inv (mul a b)
+  = mul (inv (mul a b)) e   [neutre_d <-]
+  = mul (inv (mul a b)) (mul a (inv a))   [inv_d <-]
+  = mul (mul (inv (mul a b)) a) (inv a)   [assoc <-]
+  = mul (mul (inv (mul a b)) (mul a e)) (inv a)   [neutre_d <-]
+  = mul (mul (inv (mul a b)) (mul a (mul b (inv b)))) (inv a)   [inv_d <-]
+  = mul (mul (inv (mul a b)) (mul (mul a b) (inv b))) (inv a)   [assoc <-]
+  = mul (mul (mul (inv (mul a b)) (mul a b)) (inv b)) (inv a)   [assoc <-]
+  = mul (mul e (inv b)) (inv a)   [inv_g ->]
+  = mul (inv b) (inv a)   [neutre_g ->]
+faith check: ok
+pl check: ok
+exit code: 0
