@@ -394,3 +394,16 @@ python3 forward_chaining.py famille.prf "ancestor allan ?x" --magic
 | Preuve la plus courte voulue | `backward_chaining.py --shortest` (avec `forward_chaining.py`, la preuve trouvée a le moins de passes). |
 | Explication d'un échec | `backward_chaining.py --why`. |
 | Axiomes récursifs à gauche (`anc3` de `famille.prf`) | Les deux programmes les traitent. |
+
+## 7. Performances
+
+Quelques temps mesurés, sans `--magic` :
+
+| Script et but | Faits | Temps |
+|---|---|---|
+| Chaîne de 150 faits `parent`, `ancestor` (récursion à droite), but sans réponse | 11475 | 0,25 s |
+| Arbre binaire de 511 nœuds, même génération `sg`, but sans réponse | 87890 | 2,8 s |
+| Chaîne de 60 faits `parent`, `"ancestor ?x ?y"` (1830 réponses) | 1890 | 2,3 s |
+
+Quand le but a beaucoup de réponses, l'essentiel du temps est passé à vérifier chaque preuve avec
+`faith.py` (et avec l'implémentation en C si `--pl` est donné), et non dans la saturation elle-même.

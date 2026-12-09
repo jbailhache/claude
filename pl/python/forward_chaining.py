@@ -24,6 +24,12 @@
 # (clauses with a variable premise: within each priority class). A join is cut as soon as the
 # conclusion would be discarded (--term-depth, --exclude), tested without building the resolved term;
 # a ground fact is matched without occurs check.
+# Ground facts (point 3): the proof tree of a ground fact has no variable and is already canonical; it
+# is reused as it is in the trees of the facts deduced from it (otherwise each new fact would traverse
+# all its sub-proofs: a quadratic cost on a chain of facts), and it is not renamed. A premise that must
+# come from the previous pass looks at the facts of that pass directly when they are fewer than the
+# candidates of the index. With --magic, the semi-naive constraints are attached to the premises, not
+# to the evaluation order (which changes with the number of candidates).
 # --magic: goal-directed saturation (magic sets, in the general form of "magic templates"). Demands
 # (goals with variables, the first one being the goal) are saturated together with the facts: a clause is
 # applied only to a demand its conclusion unifies with (all decompositions, chosen by the demand as in
@@ -71,6 +77,13 @@
 # puis celle qui a le moins de faits candidats (clauses a premisse variable : dans chaque classe de
 # priorite). Une jointure est coupee des que la conclusion serait ecartee (--term-depth, --exclude),
 # teste sans construire le terme resolu ; un fait clos est filtre sans test d'occurrence.
+# Faits clos (point 3) : l'arbre de preuve d'un fait clos n'a pas de variable et il est deja canonique ;
+# il est repris tel quel dans les arbres des faits qui en sont deduits (sinon chaque fait nouveau
+# reparcourrait toutes ses sous-preuves : un cout quadratique sur une chaine de faits), et il n'est pas
+# renomme. Une premisse qui doit venir de la passe precedente parcourt directement les faits de cette
+# passe quand ils sont moins nombreux que les candidats de l'index. Avec --magic, les contraintes
+# semi-naives sont attachees aux premisses, et non a l'ordre d'evaluation (qui change avec le nombre de
+# candidats).
 # --magic : saturation guidee par le but (magic sets, sous la forme generale des "magic templates"). On
 # sature en meme temps que les faits des demandes (buts avec variables, la premiere etant le but) : une
 # clause n'est appliquee qu'a une demande dont sa conclusion s'unifie (toutes les decompositions,
@@ -203,6 +216,24 @@ def filtre(p, f, s):
             return None
     return s
 
+def resout_canon(t, s, noms):
+    """canonique(resout(t, s), noms) en un seul parcours (meme numerotation : ordre d'apparition des
+    variables dans le terme resolu)."""
+    t = marche(t, s)
+    if t[0] == '?':
+        return ('?', noms.setdefault(t[1], len(noms)))
+    if t[0] in ('v', 's'):
+        return t
+    return (t[0],) + tuple(resout_canon(u, s, noms) for u in t[1:])
+
+def construit(nom, args, preuves, c, f):
+    """L'arbre (nom, args, sous-preuves, c) avec f appliquee a ses termes, comme map_arbre ; preuves est
+    une liste de (arbre, clos) : l'arbre d'un fait clos n'a pas de variable et il est deja canonique, f ne
+    le change pas, il est repris tel quel (sans ce raccourci, chaque fait deduit reparcourrait toutes
+    ses sous-preuves : un cout quadratique sur une chaine de faits). L'ordre de parcours (arguments,
+    sous-preuves, puis c) est celui de map_arbre : la numerotation canonique des variables est la meme."""
+    return (nom, [f(a) for a in args], [p if clos else map_arbre(f, p) for p, clos in preuves], f(c))
+
 class Fini(Exception):
     """Le but est trouve (recherche d'un but sans variable)."""
 
@@ -231,6 +262,8 @@ class Saturation:
         self.generiques = []              # faits dont C a une variable en tete
         self.anciens = set()              # faits connus avant la passe precedente
         self.delta = set()                # faits trouves a la passe precedente
+        self.delta_ordre = []             # les memes, dans l'ordre ou ils ont ete trouves
+        self.tetes = {}                   # fait -> tete de C (signature), ou None
         self.ecartes = 0
         self.limite_atteinte = False
         self.compteur = nb_variables(but)  # variables fraiches : apres celles du but (?0, ?1, ...)
@@ -280,6 +313,21 @@ class Saturation:
             return [x for _, x in l2] + self.generiques
         return [x for _, x in merge(l1, l2)] + self.generiques
 
+    def candidats_p(self, p, s, contrainte):
+        """Les faits candidats pour la premisse p (sous s). Pour une premisse qui doit venir de la passe
+        precedente, si ces faits sont moins nombreux que les candidats de l'index, on les parcourt
+        directement (la fin de self.ordre) : meme suite de faits que les candidats de l'index filtres
+        par delta (ceux de meme tete dans l'ordre de decouverte, puis ceux de tete variable), les faits
+        de forme differente etant rejetes par l'unification."""
+        if contrainte == 'delta' and len(self.delta_ordre) < self.nb_candidats(p, s):
+            h, args = arguments_s(deballe(p)[0], s)
+            if h[0] != 's':
+                return self.delta_ordre
+            k = (h[1], len(args))
+            return ([f for f in self.delta_ordre if self.tetes[f] == k] +
+                    [f for f in self.delta_ordre if self.tetes[f] is None])
+        return self.candidats(p, s)
+
     def admis(self, fait):
         """Le fait est-il nouveau et garde (--term-depth, --exclude, --max) ?"""
         if fait in self.faits:
@@ -304,6 +352,7 @@ class Saturation:
         self.faits[fait] = (arbre, nv)
         self.ordre.append(fait)
         k = tete(fait)
+        self.tetes[fait] = k
         (self.generiques if k is None else self.par_tete.setdefault(k, [])).append(fait)
         if k is not None:
             rang = len(self.ordre)
@@ -315,7 +364,7 @@ class Saturation:
         if self.trace:
             print('fact: ' + show(sans_variables(fait, None)))
         if self.but is not None:
-            s = unifie(self.but, renomme(fait, self.frais(nv)), {})
+            s = unifie(self.but, renomme(fait, self.frais(nv)) if nv else fait, {})
             if s is not None:
                 self.trouve = (fait, s)
                 raise Fini
@@ -330,7 +379,7 @@ class Saturation:
 
     def joint(self, premisses, s, restants, contraintes, choix, garde, res, concl=None):
         """Generateur de s : chaque premisse i de restants est unifiee avec un fait (anciens si
-        contraintes[i] == 'old', delta si 'delta', tous sinon) ; res[i] = (arbre, valeur).
+        contraintes[i] == 'old', delta si 'delta', tous sinon) ; res[i] = (arbre, valeur, fait clos).
         Elagage : des que la conclusion concl serait ecartee (--term-depth, --exclude), on coupe ; les
         valeurs Wi qui l'entourent ne font que l'approfondir."""
         if concl is not None and len(restants) < len(premisses) and self.ecarte(concl, s):
@@ -346,8 +395,8 @@ class Saturation:
         else:          # la premisse qui a le moins de faits candidats
             i = min(restants, key=lambda j: (self.nb_candidats(premisses[j], s), j))
         reste = [j for j in restants if j != i]
-        p = resout(premisses[i], s)
-        for fait in self.candidats(p):
+        p = premisses[i]                  # non resolue : candidats, filtre et unifie suivent s
+        for fait in self.candidats_p(p, s, contraintes[i]):
             if contraintes[i] == 'delta' and fait not in self.delta:
                 continue
             if contraintes[i] == 'old' and fait not in self.anciens:
@@ -360,7 +409,7 @@ class Saturation:
             s1 = filtre(p, c2, s) if self.faits[fait][1] == 0 else unifie(p, c2, s)
             if s1 is None:
                 continue
-            res[i] = (a2, v2)
+            res[i] = (a2, v2, self.faits[fait][1] == 0)
             yield from self.joint(premisses, s1, reste, contraintes, choix, garde, res, concl)
 
     def applique(self, regle, premiere):
@@ -372,13 +421,13 @@ class Saturation:
             return
         choix = any(p[0] == '?' for p in premisses)
         garde = nom in bc.GARDEES
+        base = self.frais(n)      # un renommage pour toutes les jointures (chacune part de s = {})
+        ps = [renomme(p, base) for p in premisses]
+        concl = renomme(c, base) if self.prof_termes is not None or self.exclus else None
         for d in range(k):        # semi-naive : la premisse d vient de la passe precedente
             contraintes = ['old'] * d + ['delta'] + ['all'] * (k - d - 1)
-            base = self.frais(n)
-            ps = [renomme(p, base) for p in premisses]
             res = [None] * k
             ordre = [d] + [j for j in range(k) if j != d]
-            concl = renomme(c, base) if self.prof_termes is not None or self.exclus else None
             for s in self.joint(ps, {}, ordre, contraintes, choix, garde, res, concl):
                 self.conclut(regle, base, s, list(res))
                 if self.limite_atteinte:
@@ -388,18 +437,18 @@ class Saturation:
         """Ajoute la conclusion W1 (... (Wk C)) = V de la regle (Wi : valeurs des premisses)."""
         nom, n, premisses, c, valeur = regle
         g = renomme(c, base)
-        for _, w in reversed(res):
+        for _, w, _ in reversed(res):
             if w != IDENT:
                 g = ('a', w, g)
         g = emballe(g, valeur)
         if self.ecarte(g, s):
             return                        # teste sans construire le fait
         noms = {}
-        fait = canonique(resout(g, s), noms)
+        fait = resout_canon(g, s, noms)
         if not self.admis(fait):
             return                        # fait deja connu ou ecarte : inutile de construire sa preuve
-        arbre = (nom, [('?', base + i) for i in range(n)], [a for a, _ in res], renomme(c, base))
-        arbre = map_arbre(lambda t: canonique(resout(t, s), noms), arbre)
+        arbre = construit(nom, [('?', base + i) for i in range(n)], [(a, clos) for a, _, clos in res],
+                          renomme(c, base), lambda t: resout_canon(t, s, noms))
         self.ajoute(fait, arbre, len(noms))
 
     def sature(self):
@@ -407,12 +456,14 @@ class Saturation:
         while True:
             self.passes += 1
             self.nouveaux = set()
+            debut = len(self.ordre)
             for regle in self.regles:
                 self.applique(regle, self.passes == 1)
                 if self.limite_atteinte:
                     return False
             self.anciens |= self.delta
             self.delta = self.nouveaux
+            self.delta_ordre = self.ordre[debut:]
             if not self.nouveaux:
                 return True
 
@@ -441,7 +492,8 @@ class Saturation:
             fait, s = self.trouve
             arbre, nv = self.faits[fait]
             base = self.compteur - nv    # les variables fraiches donnees au fait dans ajoute
-            arbre = map_arbre(lambda t: resout(renomme(t, base), s), arbre)
+            if nv:                       # un fait clos a un arbre clos : rien a resoudre
+                arbre = map_arbre(lambda t: resout(renomme(t, base), s), arbre)
             return arbre, self.passes
         except RecursionError:
             return None, 'no proof found (terms nested too deeply)'
@@ -468,7 +520,8 @@ class Saturation:
             if rep in vues:
                 continue
             vues.add(rep)
-            arbre = map_arbre(lambda t: canonique(resout(renomme(t, base), s), noms), arbre)
+            if nv:                        # un fait clos a un arbre clos : rien a resoudre
+                arbre = map_arbre(lambda t: canonique(resout(renomme(t, base), s), noms), arbre)
             reps.append((rep, arbre, len(noms)))
         complet = sature and not self.ecartes
         return reps, complet, self.message(complet)
@@ -516,8 +569,10 @@ class Magique(Saturation):
             print('demand: ' + show(sans_variables(d, None)))
 
     def joint_m(self, premisses, s, restants, contraintes, choix, res, pos, dd):
-        """Comme joint, mais chaque premisse atteinte devient une demande ; contraintes est indexe par
-        le rang dans l'ordre d'evaluation (pos). Elagage : des que la conclusion (la demande dd
+        """Comme joint, mais chaque premisse atteinte devient une demande ; contraintes est indexe par la
+        premisse (et non par le rang d'evaluation pos : l'ordre d'evaluation depend du nombre de faits
+        candidats, qui change pendant la passe ; avec des contraintes par rang, une combinaison d'un fait
+        ancien et d'un fait nouveau pourrait n'etre acceptee par aucun motif, et etre perdue). Elagage : des que la conclusion (la demande dd
         instanciee) est trop profonde ou contient un symbole exclu, elle serait ecartee : on coupe."""
         if pos:
             if self.prof_termes is not None and but_trop_profond(dd, s, self.prof_termes):
@@ -537,16 +592,16 @@ class Magique(Saturation):
         reste = [j for j in restants if j != i]
         g = resout(premisses[i], s)
         self.demande(g)
-        for fait in self.candidats(g):
-            if contraintes[pos] == 'delta' and fait not in self.delta:
+        for fait in self.candidats_p(g, {}, contraintes[i]):
+            if contraintes[i] == 'delta' and fait not in self.delta:
                 continue
-            if contraintes[pos] == 'old' and fait not in self.anciens:
+            if contraintes[i] == 'old' and fait not in self.anciens:
                 continue
             f2, a2 = self.utilise(fait)
             s1 = filtre(g, f2, s) if self.faits[fait][1] == 0 else unifie(g, f2, s)
             if s1 is None:
                 continue
-            res[i] = a2
+            res[i] = (a2, self.faits[fait][1] == 0)
             yield from self.joint_m(premisses, s1, reste, contraintes, choix, res, pos + 1, dd)
 
     def sature(self):
@@ -556,12 +611,19 @@ class Magique(Saturation):
             self.passes += 1
             self.delta_dem, self.nouv_dem = self.nouv_dem, set()
             self.nouveaux = set()
+            debut = len(self.ordre)
+            # tetes des faits de la passe precedente : une demande ancienne ne reprend une clause que si
+            # l'une de ses premisses peut recevoir l'un de ces faits (meme tete, ou tete variable)
+            tetes_delta = {self.tetes[f] for f in self.delta_ordre}
             for d in list(self.demandes_ordre):
                 nouvelle = d in self.delta_dem
                 if not nouvelle and not self.delta:
                     continue              # ni demande ni fait nouveau : rien de nouveau a deduire
                 dd = renomme(d, self.frais(self.demandes[d]))
                 for e in self.index.candidats(dd):
+                    if not nouvelle and None not in tetes_delta and not any(
+                            tete(p) is None or tete(p) in tetes_delta for p in e[3]):
+                        continue
                     nom, n = e[1], e[2]
                     choix = any(p[0] == '?' for p in e[3])
                     base = self.frais(n)
@@ -579,16 +641,17 @@ class Magique(Saturation):
                                 return False
             self.anciens |= self.delta
             self.delta = self.nouveaux
+            self.delta_ordre = self.ordre[debut:]
             if not self.nouveaux and not self.nouv_dem:
                 return True
 
     def conclut_m(self, nom, n, base, c, dd, s, res):
         noms = {}
-        fait = canonique(resout(dd, s), noms)
+        fait = resout_canon(dd, s, noms)
         if not self.admis(fait):
             return
-        arbre = (nom, [('?', base + i) for i in range(n)], res, c)
-        arbre = map_arbre(lambda t: canonique(resout(t, s), noms), arbre)
+        arbre = construit(nom, [('?', base + i) for i in range(n)], res, c,
+                          lambda t: resout_canon(t, s, noms))
         self.ajoute(fait, arbre, len(noms))
 
 # ---------------------------------------------------------------- programme principal

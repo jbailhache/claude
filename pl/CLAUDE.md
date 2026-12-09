@@ -76,7 +76,15 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   signature de tête et, par position d'argument, par forme de l'argument (position la plus sélective, faits dans
   l'ordre de découverte : mêmes preuves) ; prémisse de la passe précédente d'abord, puis celle qui a le moins de
   candidats ; jointure coupée dès que la conclusion serait écartée, testé sans construire le terme résolu
-  (`trop_profond`, `contient_s`) ; fait clos filtré sans test d'occurrence (`filtre`). Non guidé par le but :
+  (`trop_profond`, `contient_s`) ; fait clos filtré sans test d'occurrence (`filtre`). Faits clos (point 3) :
+  arbre d'un fait clos repris tel quel (`construit` ; avant, chaque fait reparcourait ses sous-preuves :
+  quadratique), pas renommé ; prémisse `delta` parcourant directement les faits de la passe précédente
+  (`delta_ordre`) quand ils sont moins nombreux ; `resout_canon`. Chaîne de 150 faits `parent`, saturation de
+  `ancestor` (11475 faits) : 5,4 s → 0,25 s ; arbre de 511 nœuds, `sg` (87890 faits) : 12,4 s → 2,8 s ; mêmes
+  sorties. `--magic` : contraintes semi-naïves indexées par prémisse (et non par rang d'évaluation, qui dépend
+  du nombre de candidats depuis le point 2 : une combinaison ancien/nouveau pouvait n'être acceptée par aucun
+  motif) ; une demande ancienne ne reprend une clause que si une prémisse a la tête d'un fait de la passe
+  précédente. Non guidé par le but :
   `clauses.prf` `"thm (imp p1 p1)" --term-depth 5` 0,05 s (0,6 s avant le point 2), `"thm ?x" --term-depth 5`
   (46 réponses) 0,3 s, `safe_logic.prf` `"imp p1 p1" --term-depth 4 --exclude p2,p3,bot` 0,06 s (1,9 s),
   mais `top (imp p1 F)` à la profondeur 5 atteint la limite de 100 000 faits (chaînage arrière : 0,06 s) ;
@@ -91,7 +99,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   --term-depth 3` sans `--exclude` : 0,08 s (sans `--magic` : 1,3 s) ; `safe_logic` `imp p1 p1` : 0,06 s ;
   `clauses.prf` `thm (imp p1 p1)` : 0,85 s (0,05 s sans) ; `thm ?x` profondeur 5 : 75 s, 5878 demandes
   (but sans argument clos : `--magic` inutile) ; sans `--term-depth`, demandes infinies possibles
-  (`fonction_infinie.prf`, comme le chaînage arrière). 25 cas dans `tests/expected/forward_chaining/` (+ script écrit). Exemples :
+  (`fonction_infinie.prf`, comme le chaînage arrière). 27 cas dans `tests/expected/forward_chaining/` (+ script écrit). Exemples :
   `sh tests/forward_chaining_tests.sh [pl-v1x]` (`pl-v15` par défaut ; 18 exemples et le script écrit, attendus
   dans `tests/expected/forward_chaining_examples/` ; aussi lancé par `tests/run_tests.sh` avec la version testée,
   lignes `ok   forward_chaining_tests …`). Guide d'utilisation (syntaxe, exemples, chaque option : syntaxe, quand
