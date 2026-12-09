@@ -1,0 +1,634 @@
+diff --git a/pl/CLAUDE.md b/pl/CLAUDE.md
+index 3d43409..df39683 100644
+--- a/pl/CLAUDE.md
++++ b/pl/CLAUDE.md
+@@ -99,7 +99,15 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
+   --term-depth 3` sans `--exclude` : 0,08 s (sans `--magic` : 1,3 s) ; `safe_logic` `imp p1 p1` : 0,06 s ;
+   `clauses.prf` `thm (imp p1 p1)` : 0,85 s (0,05 s sans) ; `thm ?x` profondeur 5 : 75 s, 5878 demandes
+   (but sans argument clos : `--magic` inutile) ; sans `--term-depth`, demandes infinies possibles
+-  (`fonction_infinie.prf`, comme le chaînage arrière). 27 cas dans `tests/expected/forward_chaining/` (+ script écrit). Exemples :
++  (`fonction_infinie.prf`, comme le chaînage arrière). `--strata` (point 4, option, sans `--magic`) : évaluation
++  par strates (composantes fortement connexes du graphe de dépendance des signatures, une seule strate si une
++  conclusion est variable ; première passe d'une strate : toutes les jointures avec les faits connus avant la
++  passe ; ensuite semi-naïve sur les prémisses de la strate). Mêmes réponses (test aléatoire : 120 programmes),
++  mais preuve la moins de passes seulement dans sa strate, passes additionnées. Pas de gain général
++  (l'évaluation semi-naïve ne refait déjà pas les jointures avec les faits d'une strate saturée) : `sg` sans
++  réponse sur l'arbre de 511 nœuds 3,1 s → 2,4 s, mais but clos trouvé tôt plus lent (`sg n300 n400` 0,7 s →
++  1,5 s ; `thm (imp p1 p1)` 0,05 s → 0,17 s) ; donc option, désactivée par défaut. 32 cas dans
++  `tests/expected/forward_chaining/` (+ script écrit). Exemples :
+   `sh tests/forward_chaining_tests.sh [pl-v1x]` (`pl-v15` par défaut ; 18 exemples et le script écrit, attendus
+   dans `tests/expected/forward_chaining_examples/` ; aussi lancé par `tests/run_tests.sh` avec la version testée,
+   lignes `ok   forward_chaining_tests …`). Guide d'utilisation (syntaxe, exemples, chaque option : syntaxe, quand
+diff --git a/pl/docs/forward_chaining.md b/pl/docs/forward_chaining.md
+index e43c728..9135542 100644
+--- a/pl/docs/forward_chaining.md
++++ b/pl/docs/forward_chaining.md
+@@ -48,13 +48,14 @@ argument.
+ | Option | Short description |
+ |---|---|
+ | `--pl PATH` | Also check each proof with the C implementation. |
+-| `--trace` | Print each fact found (and, with `--magic`, each demand). |
++| `--trace` | Print each fact found (and, with `--magic`, each demand; with `--strata`, each stratum). |
+ | `--max N` | Stop after N facts (+ demands with `--magic`); default 100000. |
+ | `--share` | Define each repeated sub-proof once, as a lemma. |
+ | `--term-depth N` | Discard facts whose terms are deeper than N. |
+ | `--exclude S1,S2,…` | Discard facts that contain one of these symbols. |
+ | `--write OUT.prf` | Write the script followed by the goal and its proof. |
+ | `--magic` | Goal-directed saturation (magic sets). |
++| `--strata` | Saturation stratum by stratum. |
+ 
+ `--why`, `--shortest` and `--id` belong to `backward_chaining.py` only; here they cause the error
+ `unknown option` (exit code 2).
+@@ -69,7 +70,8 @@ faith check: ok
+ ```
+ 
+ The depth is that of the proof tree. The number of passes is the number of saturation passes
+-needed: each fact keeps its first proof, so the proof found has the least number of passes.
++needed: each fact keeps its first proof, so the proof found has the least number of passes (with
++`--strata`: within its stratum; see `--strata`).
+ 
+ **Goal with variables.** The program prints every answer, each with its proof and its checks, then
+ the number of answers:
+@@ -374,6 +376,55 @@ python3 forward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp ?p bot) bot
+ python3 forward_chaining.py famille.prf "ancestor allan ?x" --magic
+ ```
+ 
++### `--strata`
++
++**Syntax.** `--strata` (no value). It cannot be combined with `--magic` (error, exit code 2).
++
++**What it does.** The saturation is made stratum by stratum. A signature (head symbol and number of
++arguments) depends on the signatures of the premises of the axioms that conclude it (a variable
++premise depends on every signature). A stratum is a group of signatures that depend on each other
++(a strongly connected component of this graph), and it is computed after the strata it depends on.
++For example, in `famille.prf`, the `parent` facts form a first stratum, and `ancestor` a second one.
++If a conclusion is a variable (`MP` of `safe_logic.prf`), it can have any signature, and there is
++only one stratum. With `--trace`, a line `stratum: …` is printed at the start of each stratum.
++
++The answers are the same as without `--strata`. Two things change:
++- the proof of a fact has the least number of passes only within its stratum, not overall, so the
++  proof found can be longer (it is still checked by `faith.py`);
++- the number of passes printed is the sum of the passes of all the strata.
++
++**When to use it.** Rarely. The semi-naive evaluation already avoids redoing the joins with the facts
++of a stratum that is saturated, so `--strata` does not save much. It is a little faster on some
++complete saturations, and slower when the goal has no variable and is found early, because a lower
++stratum is first computed completely.
++
++| Goal | Without `--strata` | With `--strata` |
++|---|---|---|
++| tree of 511 nodes, `sg`, goal without answer (87890 facts) | 3.1 s | 2.4 s |
++| tree of 511 nodes, `sg n300 n400` | 0.7 s | 1.5 s |
++| `thm (imp p1 p1)`, `--term-depth 5` (`clauses.prf`) | 0.05 s | 0.17 s |
++| `thm ?x`, `--term-depth 5` (`clauses.prf`) | 0.25 s | 0.25 s |
++
++**Examples.**
++
++```
++python3 forward_chaining.py famille.prf "grandparent allan charles" --strata --trace
++```
++```
++stratum: parent/2
++fact: parent allan brenda
++...
++stratum: grandparent/2
++fact: grandparent allan charles
++proof (depth 2, 2 passes): $(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles)
++faith check: ok
++```
++
++```
++python3 forward_chaining.py famille.prf "ancestor allan ?x" --strata
++python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --share --strata
++```
++
+ ## 6. Choosing between forward and backward chaining
+ 
+ | Situation | Advice |
+diff --git a/pl/docs/forward_chaining_fr.md b/pl/docs/forward_chaining_fr.md
+index ffee68f..ee1d913 100644
+--- a/pl/docs/forward_chaining_fr.md
++++ b/pl/docs/forward_chaining_fr.md
+@@ -50,13 +50,14 @@ valeur (`--max N`) prend l'argument suivant.
+ | Option | Description courte |
+ |---|---|
+ | `--pl CHEMIN` | Vérifie aussi chaque preuve avec l'implémentation en C. |
+-| `--trace` | Affiche chaque fait trouvé (et, avec `--magic`, chaque demande). |
++| `--trace` | Affiche chaque fait trouvé (et, avec `--magic`, chaque demande ; avec `--strata`, chaque strate). |
+ | `--max N` | S'arrête après N faits (+ demandes avec `--magic`) ; 100000 par défaut. |
+ | `--share` | Définit une seule fois, comme lemme, chaque sous-preuve répétée. |
+ | `--term-depth N` | Écarte les faits dont les termes sont plus profonds que N. |
+ | `--exclude S1,S2,…` | Écarte les faits qui contiennent l'un de ces symboles. |
+ | `--write SORTIE.prf` | Écrit le script suivi du but et de sa preuve. |
+ | `--magic` | Saturation guidée par le but (magic sets). |
++| `--strata` | Saturation strate par strate. |
+ 
+ `--why`, `--shortest` et `--id` n'existent que dans `backward_chaining.py` ; ici, elles provoquent
+ l'erreur `unknown option` (code de sortie 2).
+@@ -72,7 +73,7 @@ faith check: ok
+ 
+ La profondeur est celle de l'arbre de preuve. Le nombre de passes est le nombre de passes de
+ saturation nécessaires : chaque fait garde sa première preuve, donc la preuve trouvée a le moins de
+-passes.
++passes (avec `--strata` : dans sa strate ; voir `--strata`).
+ 
+ **But avec variables.** Le programme affiche toutes les réponses, chacune avec sa preuve et ses
+ vérifications, puis le nombre de réponses :
+@@ -384,6 +385,57 @@ python3 forward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp ?p bot) bot
+ python3 forward_chaining.py famille.prf "ancestor allan ?x" --magic
+ ```
+ 
++### `--strata`
++
++**Syntaxe.** `--strata` (sans valeur). Elle ne peut pas être combinée avec `--magic` (erreur, code de
++sortie 2).
++
++**Ce qu'elle fait.** La saturation est faite strate par strate. Une signature (symbole de tête et
++nombre d'arguments) dépend des signatures des prémisses des axiomes qui la concluent (une prémisse
++variable dépend de toutes les signatures). Une strate est un groupe de signatures qui dépendent les
++unes des autres (une composante fortement connexe de ce graphe), et elle est calculée après les
++strates dont elle dépend. Par exemple, dans `famille.prf`, les faits `parent` forment une première
++strate, et `ancestor` une deuxième. Si une conclusion est une variable (`MP` de `safe_logic.prf`), elle
++peut avoir n'importe quelle signature, et il n'y a qu'une strate. Avec `--trace`, une ligne
++`stratum: …` est affichée au début de chaque strate.
++
++Les réponses sont les mêmes que sans `--strata`. Deux choses changent :
++- la preuve d'un fait a le moins de passes seulement dans sa strate, et non en tout : la preuve
++  trouvée peut être plus longue (elle est toujours vérifiée par `faith.py`) ;
++- le nombre de passes affiché est la somme des passes de toutes les strates.
++
++**Quand l'utiliser.** Rarement. L'évaluation semi-naïve évite déjà de refaire les jointures avec les
++faits d'une strate saturée, et `--strata` fait donc peu gagner. Elle est un peu plus rapide sur
++certaines saturations complètes, et plus lente quand le but n'a pas de variable et qu'il est trouvé
++tôt, parce qu'une strate inférieure est d'abord calculée entièrement.
++
++| But | Sans `--strata` | Avec `--strata` |
++|---|---|---|
++| arbre de 511 nœuds, `sg`, but sans réponse (87890 faits) | 3,1 s | 2,4 s |
++| arbre de 511 nœuds, `sg n300 n400` | 0,7 s | 1,5 s |
++| `thm (imp p1 p1)`, `--term-depth 5` (`clauses.prf`) | 0,05 s | 0,17 s |
++| `thm ?x`, `--term-depth 5` (`clauses.prf`) | 0,25 s | 0,25 s |
++
++**Exemples.**
++
++```
++python3 forward_chaining.py famille.prf "grandparent allan charles" --strata --trace
++```
++```
++stratum: parent/2
++fact: parent allan brenda
++...
++stratum: grandparent/2
++fact: grandparent allan charles
++proof (depth 2, 2 passes): $(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles)
++faith check: ok
++```
++
++```
++python3 forward_chaining.py famille.prf "ancestor allan ?x" --strata
++python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --share --strata
++```
++
+ ## 6. Choisir entre chaînage avant et chaînage arrière
+ 
+ | Situation | Conseil |
+diff --git a/pl/python/forward_chaining.py b/pl/python/forward_chaining.py
+index c699ff2..7092f7f 100644
+--- a/pl/python/forward_chaining.py
++++ b/pl/python/forward_chaining.py
+@@ -39,10 +39,20 @@
+ # later, with more bindings), with the fewest candidate facts. Same answers, and "saturation complete" is still a definitive no; --max counts facts + demands. Without
+ # --term-depth, demands can grow without end (fonction_infinie.prf), as calls in backward chaining.
+ # For a goal whose arguments are all variables (thm ?x), --magic is useless and much slower.
++# --strata (point 4): evaluation by strata. Dependency graph of the signatures (the conclusion of a rule
++# depends on its premises; on every signature for a variable premise); a stratum is a strongly connected
++# component, computed after those it depends on (a variable conclusion: one stratum). In the first pass
++# of a stratum, all joins are made with the facts known before the pass; in the next passes, only the
++# premises of the stratum can take a fact from the previous pass. Same answers, but a proof is no longer
++# the one with the fewest passes overall (only within its stratum), and "N passes" counts the passes of
++# all the strata. Not faster in general: semi-naive evaluation already avoids redoing the joins with the
++# facts of a saturated stratum; a little faster on some complete saturations (sg on a tree of 511
++# nodes: 3.1 s -> 2.4 s), slower for a ground goal found early (a lower stratum is computed completely
++# first: sg n300 n400 0.7 s -> 1.5 s). Not with --magic.
+ #
+ # Usage (from python/):
+ #   python3 forward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--share]
+-#                               [--term-depth N] [--exclude S1,S2,...] [--write OUT.prf] [--magic]
++#                               [--term-depth N] [--exclude S1,S2,...] [--write OUT.prf] [--magic | --strata]
+ #   example: python3 forward_chaining.py famille.prf "grandparent allan charles"
+ #   example: python3 forward_chaining.py famille.prf "ancestor allan ?x"
+ #   example: python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5
+@@ -95,10 +105,21 @@
+ # non definitif ; --max compte faits + demandes. Sans --term-depth, les demandes peuvent croitre sans fin
+ # (fonction_infinie.prf), comme les appels en chainage arriere. Pour un but dont tous les arguments sont
+ # des variables (thm ?x), --magic est inutile et beaucoup plus lent.
++# --strata (point 4) : evaluation par strates. Graphe de dependance des signatures (la conclusion d'une
++# regle depend de ses premisses ; de toutes les signatures pour une premisse variable) ; une strate est
++# une composante fortement connexe, calculee apres celles dont elle depend (une conclusion variable :
++# une seule strate). A la premiere passe d'une strate, toutes les jointures sont faites avec les faits
++# connus avant la passe ; aux passes suivantes, seules les premisses de la strate peuvent recevoir un
++# fait de la passe precedente. Memes reponses, mais une preuve n'est plus celle qui a le moins de passes
++# en tout (seulement dans sa strate), et "N passes" compte les passes de toutes les strates. Pas plus
++# rapide en general : l'evaluation semi-naive evite deja de refaire les jointures avec les faits d'une
++# strate saturee ; un peu plus rapide sur certaines saturations completes (sg sur un arbre de 511
++# noeuds : 3,1 s -> 2,4 s), plus lent pour un but clos trouve tot (une strate inferieure est d'abord
++# calculee entierement : sg n300 n400 0,7 s -> 1,5 s). Pas avec --magic.
+ #
+ # Utilisation (depuis python/) :
+ #   python3 forward_chaining.py FICHIER.prf "l" ["r"] [--pl CHEMIN_DE_PL] [--trace] [--max N] [--share]
+-#                               [--term-depth N] [--exclude S1,S2,...] [--write SORTIE.prf] [--magic]
++#                               [--term-depth N] [--exclude S1,S2,...] [--write SORTIE.prf] [--magic | --strata]
+ #   exemple : python3 forward_chaining.py famille.prf "grandparent allan charles"
+ #   exemple : python3 forward_chaining.py famille.prf "ancestor allan ?x"
+ #   exemple : python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5
+@@ -234,6 +255,60 @@ def construit(nom, args, preuves, c, f):
+     sous-preuves, puis c) est celui de map_arbre : la numerotation canonique des variables est la meme."""
+     return (nom, [f(a) for a in args], [p if clos else map_arbre(f, p) for p, clos in preuves], f(c))
+ 
++def composantes(noeuds, succ):
++    """Composantes fortement connexes du graphe (Tarjan, iteratif), chacune apres celles dont elle
++    depend : succ[x] = les noeuds dont x depend. A egalite, l'ordre de noeuds est garde."""
++    index, bas, pile, sur, res, n = {}, {}, [], set(), [], 0
++    for r in noeuds:
++        if r in index:
++            continue
++        travail = [(r, iter(succ[r]))]
++        index[r] = bas[r] = n; n += 1; pile.append(r); sur.add(r)
++        while travail:
++            x, it = travail[-1]
++            for y in it:
++                if y not in index:
++                    index[y] = bas[y] = n; n += 1; pile.append(y); sur.add(y)
++                    travail.append((y, iter(succ[y])))
++                    break
++                if y in sur:
++                    bas[x] = min(bas[x], index[y])
++            else:
++                travail.pop()
++                if travail:
++                    bas[travail[-1][0]] = min(bas[travail[-1][0]], bas[x])
++                if bas[x] == index[x]:
++                    comp = []
++                    while True:
++                        y = pile.pop(); sur.discard(y); comp.append(y)
++                        if y == x:
++                            break
++                    res.append(comp)
++    return res
++
++def strates(regles_):
++    """Les strates : liste de (regles, signatures), dans l'ordre ou les calculer. Graphe de dependance
++    des signatures : la conclusion d'une regle depend de ses premisses (d'une premisse variable : de
++    toutes les signatures) ; une strate est une composante fortement connexe, calculee apres celles dont
++    elle depend. Une conclusion variable (MP de safe_logic.prf) peut avoir toute signature : une seule
++    strate."""
++    if any(tete(c) is None for _, _, _, c, _ in regles_):
++        return [(list(regles_), None)]
++    noeuds = []
++    for _, _, _, c, _ in regles_:
++        if tete(c) not in noeuds:
++            noeuds.append(tete(c))
++    succ = {k: [] for k in noeuds}
++    for _, _, ps, c, _ in regles_:
++        for p in ps:
++            ks = noeuds if tete(p) is None else [tete(p)] if tete(p) in succ else []
++            succ[tete(c)] += [k for k in ks if k not in succ[tete(c)]]
++    res = []
++    for comp in composantes(noeuds, succ):
++        sigs = set(comp)
++        res.append(([r for r in regles_ if tete(r[3]) in sigs], sigs))
++    return res
++
+ class Fini(Exception):
+     """Le but est trouve (recherche d'un but sans variable)."""
+ 
+@@ -247,8 +322,13 @@ def nb_variables(t):
+     return max([nb_variables(u) for u in t[1:]] or [0])
+ 
+ class Saturation:
+-    def __init__(self, clauses, but, max_faits=100000, trace=False, prof_termes=None, exclus=frozenset()):
++    def __init__(self, clauses, but, max_faits=100000, trace=False, prof_termes=None, exclus=frozenset(),
++                 par_strates=False):
+         self.regles = regles(clauses, but)    # (nom, n, premisses, C, valeur de la clause)
++        # [(regles, signatures)] dans l'ordre du calcul ; sans --strata, une seule strate (signatures None)
++        self.strates = strates(self.regles) if par_strates else [(self.regles, None)]
++        self.par_strates = par_strates
++        self.strate = None                # signatures de la strate courante (None : toutes)
+         self.max_faits = max_faits
+         self.trace = trace
+         self.prof_termes = prof_termes
+@@ -413,6 +493,9 @@ class Saturation:
+             yield from self.joint(premisses, s1, reste, contraintes, choix, garde, res, concl)
+ 
+     def applique(self, regle, premiere):
++        """Applique la regle a la premiere passe de la strate (toutes les combinaisons de faits) ou a une
++        passe suivante (semi-naive : une premisse au moins recoit un fait de la passe precedente ; seules
++        les premisses de la strate courante peuvent en recevoir, les autres ont tous leurs faits)."""
+         nom, n, premisses, c, valeur = regle
+         k = len(premisses)
+         if k == 0:
+@@ -421,18 +504,28 @@ class Saturation:
+             return
+         choix = any(p[0] == '?' for p in premisses)
+         garde = nom in bc.GARDEES
++        ds = [j for j, p in enumerate(premisses) if self.dans_strate(p)]
++        if premiere:              # premisses de la strate : faits connus avant la passe seulement
++            motifs = [(['old' if j in ds else 'all' for j in range(k)], list(range(k)))]
++        else:
++            motifs = [(['old' if j in ds and j < d else 'delta' if j == d else 'all' for j in range(k)],
++                       [d] + [j for j in range(k) if j != d]) for d in ds]
++        if not motifs:
++            return
+         base = self.frais(n)      # un renommage pour toutes les jointures (chacune part de s = {})
+         ps = [renomme(p, base) for p in premisses]
+         concl = renomme(c, base) if self.prof_termes is not None or self.exclus else None
+-        for d in range(k):        # semi-naive : la premisse d vient de la passe precedente
+-            contraintes = ['old'] * d + ['delta'] + ['all'] * (k - d - 1)
++        for contraintes, ordre in motifs:
+             res = [None] * k
+-            ordre = [d] + [j for j in range(k) if j != d]
+             for s in self.joint(ps, {}, ordre, contraintes, choix, garde, res, concl):
+                 self.conclut(regle, base, s, list(res))
+                 if self.limite_atteinte:
+                     return
+ 
++    def dans_strate(self, p):
++        """La premisse p peut-elle recevoir un fait de la strate courante ?"""
++        return self.strate is None or tete(p) is None or tete(p) in self.strate
++
+     def conclut(self, regle, base, s, res):
+         """Ajoute la conclusion W1 (... (Wk C)) = V de la regle (Wi : valeurs des premisses)."""
+         nom, n, premisses, c, valeur = regle
+@@ -452,23 +545,38 @@ class Saturation:
+         self.ajoute(fait, arbre, len(noms))
+ 
+     def sature(self):
+-        """Passes jusqu'a la saturation (ou au but, ou a la limite) ; renvoie True si saturation."""
+-        while True:
+-            self.passes += 1
+-            self.nouveaux = set()
+-            debut = len(self.ordre)
+-            for regle in self.regles:
+-                self.applique(regle, self.passes == 1)
+-                if self.limite_atteinte:
+-                    return False
+-            self.anciens |= self.delta
+-            self.delta = self.nouveaux
+-            self.delta_ordre = self.ordre[debut:]
+-            if not self.nouveaux:
+-                return True
++        """Strate apres strate, passes jusqu'a la saturation (ou au but, ou a la limite) ; renvoie True si
++        saturation. Au debut d'une strate, tous les faits connus sont complets : la premiere passe fait
++        toutes les jointures, les suivantes sont semi-naives sur les faits de la strate. Une strate sans
++        regle recursive (aucune premisse dans la strate) n'a qu'une passe."""
++        for regles_s, sigs in self.strates:
++            self.strate = sigs
++            self.anciens, self.delta, self.delta_ordre = set(self.faits), set(), []
++            recursive = sigs is None or any(self.dans_strate(p) for r in regles_s for p in r[2])
++            if self.trace and self.par_strates:
++                print('stratum: ' + (', '.join(sorted('%s/%d' % k for k in sigs)) if sigs is not None
++                                     else 'all signatures (a conclusion is a variable)'))
++            premiere = True
++            while True:
++                self.passes += 1
++                self.nouveaux = set()
++                debut = len(self.ordre)
++                for regle in regles_s:
++                    self.applique(regle, premiere)
++                    if self.limite_atteinte:
++                        return False
++                self.anciens |= self.delta
++                self.delta = self.nouveaux
++                self.delta_ordre = self.ordre[debut:]
++                premiere = False
++                if not self.nouveaux or not recursive:
++                    break
++        return True
+ 
+     def message(self, complet):
+         info = '%d facts, %d passes' % (len(self.faits), self.passes)
++        if self.par_strates:
++            info = '%d facts, %d strata, %d passes' % (len(self.faits), len(self.strates), self.passes)
+         if hasattr(self, 'demandes'):
+             info = '%d facts, %d demands, %d passes' % (len(self.faits), len(self.demandes), self.passes)
+         if self.limite_atteinte:
+@@ -658,7 +766,7 @@ class Magique(Saturation):
+ def main(argv):
+     args, opts, i = [], {'pl': None, 'trace': False, 'max': 100000, 'court': False, 'write': None,
+                          'ecrits': [], 'share': False, 'lemmes': '', 'why': False, 'prof_termes': None,
+-                         'exclus': frozenset(), 'magic': False}, 0
++                         'exclus': frozenset(), 'magic': False, 'strata': False}, 0
+     while i < len(argv):
+         if argv[i] == '--max': opts['max'] = int(argv[i + 1]); i += 2
+         elif argv[i] == '--write': opts['write'] = argv[i + 1]; i += 2
+@@ -668,11 +776,14 @@ def main(argv):
+         elif argv[i] == '--pl': opts['pl'] = argv[i + 1]; i += 2
+         elif argv[i] == '--trace': opts['trace'] = True; i += 1
+         elif argv[i] == '--magic': opts['magic'] = True; i += 1
++        elif argv[i] == '--strata': opts['strata'] = True; i += 1
+         elif argv[i].startswith('--'):
+             print('unknown option: %s (--why, --shortest, --id are backward_chaining.py options)' % argv[i]); return 2
+         else: args.append(argv[i]); i += 1
+     if len(args) < 2:
+-        print('usage: python3 forward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--share] [--term-depth N] [--exclude S1,S2,...] [--write OUT.prf] [--magic]'); return 2
++        print('usage: python3 forward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--share] [--term-depth N] [--exclude S1,S2,...] [--write OUT.prf] [--magic | --strata]'); return 2
++    if opts['magic'] and opts['strata']:
++        print('--magic and --strata cannot be used together'); return 2
+     fichier, l_txt = args[0], args[1]
+     if opts['write'] and os.path.exists(opts['write']) and os.path.samefile(opts['write'], fichier):
+         print('--write: the output file must differ from the input script'); return 2
+@@ -692,8 +803,11 @@ def main(argv):
+         print('goal not handled: the right-hand side must be [*] or the right-hand side of an axiom'
+               ' ^x... (... = V), V closed (e.g. top)'); return 2
+     but = emballe(l, r)
+-    moteur = Magique if opts['magic'] else Saturation
+-    sat = moteur(clauses, but, opts['max'], opts['trace'], opts['prof_termes'], opts['exclus'])
++    if opts['magic']:
++        sat = Magique(clauses, but, opts['max'], opts['trace'], opts['prof_termes'], opts['exclus'])
++    else:
++        sat = Saturation(clauses, but, opts['max'], opts['trace'], opts['prof_termes'], opts['exclus'],
++                         opts['strata'])
+     if noms:
+         code = bc.toutes_reponses(clauses, but, noms, r, r_txt, fichier, opts, sat)
+         return bc.ecrit_si_demande(code, fichier, l_txt, opts, PROGRAMME)
+diff --git a/pl/tests/expected/forward_chaining/strata_deriv32.txt b/pl/tests/expected/forward_chaining/strata_deriv32.txt
+new file mode 100644
+index 0000000..85b750e
+--- /dev/null
++++ b/pl/tests/expected/forward_chaining/strata_deriv32.txt
+@@ -0,0 +1,10 @@
++& lemma1 ($(P1 (P1 (thm (imp p1 (imp p1 p1)))) ; AK p1 p1 ; P1 (P1 [*]))).
++& lemma2 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*]))).
++& lemma3 ($(P1 (lemma2 (thm (imp p1 (imp (imp p1 p1) p1)))) ; AK p1 (imp p1 p1) ; P1 (lemma2 [*]))).
++& lemma4 ($(P1 (lemma2 (P1 (thm (imp (imp p1 (imp (imp p1 p1) p1)) (imp (imp p1 (imp p1 p1)) (imp p1 p1)))))) ; AS p1 (imp p1 p1) p1 ; P1 (lemma2 (P1 [*])))).
++& lemma5 ($(lemma4 (lemma3 (thm (imp (imp p1 (imp p1 p1)) (imp p1 p1)))) ; MP (imp p1 (imp (imp p1 p1) p1)) (imp (imp p1 (imp p1 p1)) (imp p1 p1)) ; lemma4 (lemma3 [*]))).
++sharing: 5 lemma(s), 607 characters instead of 2202
++proof (depth 5, 9 passes): $(lemma5 (lemma1 (thm (imp p1 p1))) ; MP (imp p1 (imp p1 p1)) (imp p1 p1) ; lemma5 (lemma1 [*]))
++faith check: ok
++pl check: ok
++exit code: 0
+diff --git a/pl/tests/expected/forward_chaining/strata_magic.txt b/pl/tests/expected/forward_chaining/strata_magic.txt
+new file mode 100644
+index 0000000..a69e585
+--- /dev/null
++++ b/pl/tests/expected/forward_chaining/strata_magic.txt
+@@ -0,0 +1,2 @@
++--magic and --strata cannot be used together
++exit code: 2
+diff --git a/pl/tests/expected/forward_chaining/strata_safe_mp.txt b/pl/tests/expected/forward_chaining/strata_safe_mp.txt
+new file mode 100644
+index 0000000..df5bd13
+--- /dev/null
++++ b/pl/tests/expected/forward_chaining/strata_safe_mp.txt
+@@ -0,0 +1,78 @@
++stratum: all signatures (a conclusion is a variable)
++fact: prop p1
++fact: prop (imp p1 p1)
++fact: imp p1 (imp p1 p1)
++fact: imp p1 (imp (imp p1 p1) p1)
++fact: imp (imp p1 (imp p1 p1)) (imp (imp p1 p1) (imp p1 p1))
++fact: imp (imp p1 (imp p1 (imp p1 p1))) (imp (imp p1 p1) (imp p1 (imp p1 p1)))
++fact: imp (imp p1 (imp (imp p1 p1) p1)) (imp (imp p1 (imp p1 p1)) (imp p1 p1))
++fact: imp (imp p1 (imp (imp p1 p1) (imp p1 p1))) (imp (imp p1 (imp p1 p1)) (imp p1 (imp p1 p1)))
++fact: prop (imp (imp p1 p1) p1)
++fact: prop (imp (imp p1 p1) (imp p1 p1))
++fact: prop (imp p1 (imp p1 p1))
++fact: imp (imp p1 p1) (imp p1 (imp p1 p1))
++fact: imp (imp p1 p1) (imp (imp p1 p1) (imp p1 p1))
++fact: imp (imp p1 p1) (imp (imp (imp p1 p1) p1) (imp p1 p1))
++fact: imp (imp p1 p1) (imp (imp (imp p1 p1) (imp p1 p1)) (imp p1 p1))
++fact: imp (imp p1 p1) (imp (imp p1 (imp p1 p1)) (imp p1 p1))
++fact: imp (imp (imp p1 p1) (imp p1 p1)) (imp (imp (imp p1 p1) p1) (imp (imp p1 p1) p1))
++fact: imp (imp (imp p1 p1) (imp p1 (imp p1 p1))) (imp (imp (imp p1 p1) p1) (imp (imp p1 p1) (imp p1 p1)))
++fact: imp (imp (imp p1 p1) (imp (imp p1 p1) p1)) (imp (imp (imp p1 p1) (imp p1 p1)) (imp (imp p1 p1) p1))
++fact: imp (imp (imp p1 p1) (imp (imp p1 p1) (imp p1 p1))) (imp (imp (imp p1 p1) (imp p1 p1)) (imp (imp p1 p1) (imp p1 p1)))
++fact: prop (imp (imp (imp p1 p1) p1) p1)
++fact: prop (imp (imp (imp p1 p1) p1) (imp p1 p1))
++fact: prop (imp (imp (imp p1 p1) p1) (imp (imp p1 p1) p1))
++fact: prop (imp (imp (imp p1 p1) p1) (imp (imp p1 p1) (imp p1 p1)))
++fact: prop (imp (imp (imp p1 p1) p1) (imp p1 (imp p1 p1)))
++fact: prop (imp (imp (imp p1 p1) (imp p1 p1)) p1)
++fact: prop (imp (imp (imp p1 p1) (imp p1 p1)) (imp p1 p1))
++fact: prop (imp (imp (imp p1 p1) (imp p1 p1)) (imp (imp p1 p1) p1))
++fact: prop (imp (imp (imp p1 p1) (imp p1 p1)) (imp (imp p1 p1) (imp p1 p1)))
++fact: prop (imp (imp (imp p1 p1) (imp p1 p1)) (imp p1 (imp p1 p1)))
++fact: prop (imp (imp p1 (imp p1 p1)) p1)
++fact: prop (imp (imp p1 (imp p1 p1)) (imp p1 p1))
++fact: prop (imp (imp p1 (imp p1 p1)) (imp (imp p1 p1) p1))
++fact: prop (imp (imp p1 (imp p1 p1)) (imp (imp p1 p1) (imp p1 p1)))
++fact: prop (imp (imp p1 (imp p1 p1)) (imp p1 (imp p1 p1)))
++fact: prop (imp p1 (imp (imp p1 p1) p1))
++fact: prop (imp (imp p1 p1) (imp (imp p1 p1) p1))
++fact: prop (imp p1 (imp (imp p1 p1) (imp p1 p1)))
++fact: prop (imp (imp p1 p1) (imp (imp p1 p1) (imp p1 p1)))
++fact: prop (imp p1 (imp p1 (imp p1 p1)))
++fact: prop (imp (imp p1 p1) (imp p1 (imp p1 p1)))
++fact: imp (imp p1 p1) (imp p1 p1)
++fact: imp (imp (imp p1 p1) p1) (imp p1 (imp (imp p1 p1) p1))
++fact: imp (imp (imp p1 p1) p1) (imp (imp p1 p1) (imp (imp p1 p1) p1))
++fact: imp (imp (imp p1 p1) p1) (imp (imp (imp p1 p1) p1) (imp (imp p1 p1) p1))
++fact: imp (imp (imp p1 p1) p1) (imp (imp (imp p1 p1) (imp p1 p1)) (imp (imp p1 p1) p1))
++fact: imp (imp (imp p1 p1) p1) (imp (imp p1 (imp p1 p1)) (imp (imp p1 p1) p1))
++fact: imp (imp (imp p1 p1) (imp p1 p1)) (imp p1 (imp (imp p1 p1) (imp p1 p1)))
++fact: imp (imp (imp p1 p1) (imp p1 p1)) (imp (imp p1 p1) (imp (imp p1 p1) (imp p1 p1)))
++fact: imp (imp (imp p1 p1) (imp p1 p1)) (imp (imp (imp p1 p1) p1) (imp (imp p1 p1) (imp p1 p1)))
++fact: imp (imp (imp p1 p1) (imp p1 p1)) (imp (imp (imp p1 p1) (imp p1 p1)) (imp (imp p1 p1) (imp p1 p1)))
++fact: imp (imp (imp p1 p1) (imp p1 p1)) (imp (imp p1 (imp p1 p1)) (imp (imp p1 p1) (imp p1 p1)))
++fact: imp (imp p1 (imp p1 p1)) (imp p1 (imp p1 (imp p1 p1)))
++fact: imp (imp p1 (imp p1 p1)) (imp (imp p1 p1) (imp p1 (imp p1 p1)))
++fact: imp (imp p1 (imp p1 p1)) (imp (imp (imp p1 p1) p1) (imp p1 (imp p1 p1)))
++fact: imp (imp p1 (imp p1 p1)) (imp (imp (imp p1 p1) (imp p1 p1)) (imp p1 (imp p1 p1)))
++fact: imp (imp p1 (imp p1 p1)) (imp (imp p1 (imp p1 p1)) (imp p1 (imp p1 p1)))
++fact: imp p1 (imp (imp (imp p1 p1) p1) p1)
++fact: imp p1 (imp (imp (imp p1 p1) (imp p1 p1)) p1)
++fact: imp p1 (imp (imp p1 (imp p1 p1)) p1)
++fact: imp (imp p1 (imp p1 p1)) (imp p1 p1)
++fact: imp (imp (imp p1 p1) (imp p1 p1)) (imp (imp p1 p1) (imp p1 p1))
++fact: imp (imp (imp p1 p1) p1) (imp (imp p1 p1) (imp p1 p1))
++fact: imp (imp (imp p1 p1) p1) (imp (imp p1 p1) p1)
++fact: imp (imp (imp p1 p1) p1) (imp p1 (imp p1 p1))
++fact: imp (imp (imp p1 p1) (imp p1 p1)) (imp p1 (imp p1 p1))
++fact: imp (imp p1 (imp p1 p1)) (imp p1 (imp p1 p1))
++fact: imp p1 (imp (imp p1 p1) (imp p1 p1))
++fact: imp p1 (imp p1 (imp p1 p1))
++fact: imp p1 p1
++& lemma1 ($(prop1 (prop1 (prop (imp p1 p1))) ; propimp p1 p1)).
++& lemma2 ($(prop1 (lemma1 (prop (imp p1 (imp p1 p1)))) ; propimp p1 (imp p1 p1))).
++sharing: 2 lemma(s), 887 characters instead of 1299
++proof (depth 6, 6 passes): $(lemma2 (lemma1 ($($(prop1 ($(lemma1 (prop1 (prop (imp (imp p1 p1) p1))) ; propimp (imp p1 p1) p1) (prop (imp p1 (imp (imp p1 p1) p1)))) ; propimp p1 (imp (imp p1 p1) p1)) ($(lemma2 (lemma1 (prop (imp (imp p1 (imp p1 p1)) (imp p1 p1)))) ; propimp (imp p1 (imp p1 p1)) (imp p1 p1)) ($(prop1 (lemma1 (prop1 (imp (imp p1 (imp (imp p1 p1) p1)) (imp (imp p1 (imp p1 p1)) (imp p1 p1))))) ; AS p1 (imp p1 p1) p1 ; prop1 (lemma1 (prop1 [*]))) ($(prop1 (lemma1 (imp p1 (imp (imp p1 p1) p1))) ; AK p1 (imp p1 p1) ; prop1 (lemma1 [*])) (imp (imp p1 (imp p1 p1)) (imp p1 p1))))) ; MP (imp p1 (imp (imp p1 p1) p1)) (imp (imp p1 (imp p1 p1)) (imp p1 p1))) ($(prop1 (prop1 (imp p1 (imp p1 p1))) ; AK p1 p1 ; prop1 (prop1 [*])) (imp p1 p1)))) ; MP (imp p1 (imp p1 p1)) (imp p1 p1))
++faith check: ok
++pl check: ok
++exit code: 0
+diff --git a/pl/tests/expected/forward_chaining/strata_trace.txt b/pl/tests/expected/forward_chaining/strata_trace.txt
+new file mode 100644
+index 0000000..09cc6fc
+--- /dev/null
++++ b/pl/tests/expected/forward_chaining/strata_trace.txt
+@@ -0,0 +1,14 @@
++stratum: parent/2
++fact: parent allan brenda
++fact: parent brenda charles
++fact: parent charles dave
++fact: parent dave eve
++fact: parent allan frank
++fact: parent frank gina
++fact: parent gina hugo
++stratum: grandparent/2
++fact: grandparent allan charles
++proof (depth 2, 2 passes): $(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles)
++faith check: ok
++pl check: ok
++exit code: 0
+diff --git a/pl/tests/expected/forward_chaining/strata_var.txt b/pl/tests/expected/forward_chaining/strata_var.txt
+new file mode 100644
+index 0000000..8f4b0fd
+--- /dev/null
++++ b/pl/tests/expected/forward_chaining/strata_var.txt
+@@ -0,0 +1,30 @@
++answer 1: ancestor allan brenda   (x = brenda)
++proof (depth 2): $(f1 (ancestor allan brenda) ; anc1 allan brenda)
++faith check: ok
++pl check: ok
++answer 2: ancestor allan frank   (x = frank)
++proof (depth 2): $(f5 (ancestor allan frank) ; anc1 allan frank)
++faith check: ok
++pl check: ok
++answer 3: ancestor allan charles   (x = charles)
++proof (depth 3): $(f1 ($(f2 (ancestor brenda charles) ; anc1 brenda charles) (ancestor allan charles)) ; anc2 allan brenda charles)
++faith check: ok
++pl check: ok
++answer 4: ancestor allan gina   (x = gina)
++proof (depth 3): $(f5 ($(f6 (ancestor frank gina) ; anc1 frank gina) (ancestor allan gina)) ; anc2 allan frank gina)
++faith check: ok
++pl check: ok
++answer 5: ancestor allan dave   (x = dave)
++proof (depth 4): $(f1 ($(f2 ($(f3 (ancestor charles dave) ; anc1 charles dave) (ancestor brenda dave)) ; anc2 brenda charles dave) (ancestor allan dave)) ; anc2 allan brenda dave)
++faith check: ok
++pl check: ok
++answer 6: ancestor allan hugo   (x = hugo)
++proof (depth 4): $(f5 ($(f6 ($(f7 (ancestor gina hugo) ; anc1 gina hugo) (ancestor frank hugo)) ; anc2 frank gina hugo) (ancestor allan hugo)) ; anc2 allan frank hugo)
++faith check: ok
++pl check: ok
++answer 7: ancestor allan eve   (x = eve)
++proof (depth 5): $(f1 ($(f2 ($(f3 ($(f4 (ancestor dave eve) ; anc1 dave eve) (ancestor charles eve)) ; anc2 charles dave eve) (ancestor brenda eve)) ; anc2 brenda charles eve) (ancestor allan eve)) ; anc2 allan brenda eve)
++faith check: ok
++pl check: ok
++7 answer(s), full list (saturation complete: 23 facts, 2 strata, 6 passes)
++exit code: 0
+diff --git a/pl/tests/run_tests.sh b/pl/tests/run_tests.sh
+index 8b994d6..5ff1925 100644
+--- a/pl/tests/run_tests.sh
++++ b/pl/tests/run_tests.sh
+@@ -187,6 +187,12 @@ fc magic_ak_rpa     ../scripts/safe_logic.prf "top (imp p1 (imp (imp (imp p1 bot
+ # faits clos (point 3) : chaine de 40 faits
+ fc chaine           "$T/chaine.prf" "ancestor n0 n40" --share
+ fc magic_chaine     "$T/chaine.prf" "ancestor n0 n40" --share --magic
++# --strata : evaluation par strates (point 4)
++fc strata_trace     famille.prf "grandparent allan charles" --strata --trace
++fc strata_var       famille.prf "ancestor allan ?x" --strata
++fc strata_deriv32   ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --share --strata
++fc strata_safe_mp   ../scripts/safe_logic.prf "imp p1 p1" --term-depth 4 --exclude p2,p3,bot --share --strata --trace
++fc strata_magic     famille.prf "ancestor allan ?x" --strata --magic
+ rm -f "$TMP/ecrit.prf"
+ fc ecrit            famille.prf "grandparent allan charles" --write "$TMP/ecrit.prf"
+ if cmp -s "$TMP/ecrit.prf" "$ROOT/tests/expected/forward_chaining/ecrit.prf"; then echo "ok   forward_chaining ecrit (script écrit)"
