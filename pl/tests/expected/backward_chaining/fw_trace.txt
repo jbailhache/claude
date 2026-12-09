@@ -1,0 +1,10 @@
+forward: parent/2, 7 facts (saturation complete: 7 facts, 2 passes)
+call: grandparent allan charles
+call: parent allan ?1
+answer: parent allan brenda
+answer: parent allan frank
+call: parent brenda charles (forward: 1 answers)
+proof (depth 2, 1 passes): $(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles)
+faith check: ok
+pl check: ok
+exit code: 0

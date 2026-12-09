@@ -63,7 +63,18 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   noyau (MP avec `p` par RPA conclut `top q = [*]`) ; `"top (imp p1 (imp (imp (imp p1 bot) bot) p1))"
   --term-depth 5 --exclude p2,p3` : AK, RPA, MP en 0,06 s. Exemples avec RPA : `sh tests/rpa_tests.sh [pl-v1x]`
   (`pl-v15` par défaut ; 11 exemples et le script écrit par `--write`, attendus dans `tests/expected/rpa/` ; aussi lancé par
-  `tests/run_tests.sh` avec la version testée, lignes `ok   rpa …`). Testé par `tests/run_tests.sh` (66 cas, attendus dans `tests/expected/backward_chaining/`, scripts `famille.prf` et `tests/scripts/`).
+  `tests/run_tests.sh` avec la version testée, lignes `ok   rpa …`). `--forward P1,P2,… [--forward-max N]`
+  (point 8, combinaison avant/arrière) : prédicats saturés d'abord par `forward_chaining.Saturation` (mêmes
+  `--term-depth`, `--exclude`, `--shortest` ; signatures prises dans les règles pertinentes pour le but ; au-delà
+  de N faits, 5000 par défaut, le prédicat reste en chaînage arrière), puis leurs appels consultés dans les faits
+  (`reponses_avant`, mis dans la table) : appels clos toujours, appels avec variables seulement en point fixe
+  complet (`toutes` : but avec variables, `--shortest`) ; en recherche de la première preuve, donner tous les
+  faits d'un coup à `prop ?x` multiplie les combinaisons (`clauses.prf` `thm (imp p1 p1)` profondeur 5 : plus
+  d'une minute au lieu de 0,07 s). Mêmes réponses et preuves. `safe_logic.prf` avec `--forward prop` :
+  `imp p1 p1 --term-depth 4 --exclude p2,p3,bot --shortest` 0,64 s → 0,22 s, `imp ?p ?p` 0,61 s → 0,21 s,
+  RPA `?p` profondeur 3 4,4 s → 2,1 s ; recherche de la première preuve un peu plus lente (saturation en plus,
+  jusqu'à 1,6 s si elle atteint la limite). `--why` : appel consulté sans fait `no fact (forward saturation)`.
+  Testé par `tests/run_tests.sh` (73 cas, attendus dans `tests/expected/backward_chaining/`, scripts `famille.prf` et `tests/scripts/`).
   Guide d'utilisation : `docs/backward_chaining.md` (anglais) et `docs/backward_chaining_fr.md` (français).
   `forward_chaining.py` : chaînage avant (approche 2) ; mêmes clauses, buts, preuves et options que
   `backward_chaining.py` sauf `--id` (`--pl`, `--trace`, `--max N` faits, `--share`, `--shortest`, `--why`,

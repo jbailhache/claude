@@ -149,6 +149,14 @@ bc top_var          $H "imp (imp (imp ?p bot) bot) ?p" top --term-depth 3
 bcw top_mp          $H "top (imp p1 ($F))" --term-depth 5 --exclude p2,p3 --share
 bc top_non          $H "$F" --term-depth 3 --exclude p2,p3
 bc top_mauvais      $H "$F" bot
+# --forward (point 8) : predicats satures en avant, consultes par le chainage arriere
+bc fw_trace         famille.prf "grandparent allan charles" --forward parent --trace
+bc fw_why           famille.prf "ancestor eve allan" --forward parent --why
+bc fw_safe          $H "imp p1 p1" --term-depth 4 --exclude p2,p3,bot --forward prop --share
+bc fw_court         $H "imp p1 p1" --term-depth 4 --exclude p2,p3,bot --forward prop --shortest --share
+bc fw_var           $H "imp ?p ?p" --term-depth 4 --exclude p2,p3,bot --forward prop
+bc fw_max           $H "top (imp p1 (imp (imp (imp p1 bot) bot) p1))" --term-depth 5 --exclude p2,p3 --forward prop --forward-max 100
+bc fw_id            famille.prf "ancestor eve allan" --forward parent --id
 # Chaînage avant (python/forward_chaining.py, approche 2) : saturation semi-naïve à partir des faits,
 # mêmes clauses et mêmes preuves ; attendus dans tests/expected/forward_chaining/
 fc () { # nom script but [options...]

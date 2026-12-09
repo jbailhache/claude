@@ -14,7 +14,7 @@
 # and, with --pl, by pl-v15.
 #
 # Usage (from python/):
-#   python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--share] [--why] [--term-depth N] [--exclude S1,S2,...] [--write OUT.prf] [--id [--depth N]]
+#   python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--share] [--why] [--term-depth N] [--exclude S1,S2,...] [--forward P1,P2,... [--forward-max N]] [--write OUT.prf] [--id [--depth N]]
 #   example: python3 backward_chaining.py ../scripts/grandparent-v9a.prf "grandparent allan charles"
 # A goal may contain variables ?x: all answers are then listed, each with its proof
 #   example: python3 backward_chaining.py famille.prf "ancestor allan ?x"
@@ -28,6 +28,12 @@
 # unless answers were discarded
 # With --exclude S1,S2,..., answers containing one of these symbols are discarded (a "no" is then
 # no longer definitive): e.g. --exclude p2,p3,bot to search with p1 as the only atom
+# With --forward P1,P2,... (point 8, combination with forward chaining), the predicates P1, P2, ... are
+# first saturated by forward_chaining.py (same --term-depth, --exclude, --shortest), at most N facts each
+# (--forward-max N, default 5000; beyond, the predicate is left to backward chaining); their calls are
+# then looked up in these facts instead of being evaluated: ground calls always, calls with variables
+# only with the complete fixed point (goal with variables, --shortest), since giving all the facts at
+# once to a first-proof search multiplies the combinations. Same answers and proofs.
 # Higher order: a variable in function position in a premise chain, as in MP of scripts/safe_logic.prf
 #     ^p ^q (prop p (prop q (imp p q (p q))) = I)
 # is read as a premise p followed by the conclusion q (premises prop p, prop q, imp p q, p); the
@@ -60,7 +66,7 @@
 # et, avec --pl, par pl-v15.
 #
 # Utilisation (depuis python/) :
-#   python3 backward_chaining.py FICHIER.prf "l" ["r"] [--pl CHEMIN_DE_PL] [--trace] [--max N] [--shortest] [--share] [--why] [--term-depth N] [--exclude S1,S2,...] [--write SORTIE.prf] [--id [--depth N]]
+#   python3 backward_chaining.py FICHIER.prf "l" ["r"] [--pl CHEMIN_DE_PL] [--trace] [--max N] [--shortest] [--share] [--why] [--term-depth N] [--exclude S1,S2,...] [--forward P1,P2,... [--forward-max N]] [--write SORTIE.prf] [--id [--depth N]]
 #   exemple : python3 backward_chaining.py ../scripts/grandparent-v9a.prf "grandparent allan charles"
 # Un but peut contenir des variables ?x : toutes les reponses sont alors listees, chacune avec sa preuve
 #   exemple : python3 backward_chaining.py famille.prf "ancestor allan ?x"
@@ -74,6 +80,13 @@
 # toujours ; un "non" reste definitif sauf si des reponses ont ete ecartees
 # Avec --exclude S1,S2,..., les reponses contenant l'un de ces symboles sont ecartees (un "non" n'est
 # alors plus definitif) : par exemple --exclude p2,p3,bot pour chercher avec p1 pour seul atome
+# Avec --forward P1,P2,... (point 8, combinaison avec le chainage avant), les predicats P1, P2, ... sont
+# d'abord satures par forward_chaining.py (memes --term-depth, --exclude, --shortest), N faits au plus
+# chacun (--forward-max N, 5000 par defaut ; au-dela, le predicat reste en chainage arriere) ; leurs
+# appels sont alors consultes dans ces faits au lieu d'etre evalues : les appels clos toujours, les appels
+# avec variables seulement avec le point fixe complet (but avec variables, --shortest), car donner d'un
+# coup tous les faits a une recherche de la premiere preuve multiplie les combinaisons. Memes reponses et
+# memes preuves.
 # Ordre superieur : une variable en position de fonction dans la chaine des premisses, comme dans MP
 # de scripts/safe_logic.prf
 #     ^p ^q (prop p (prop q (imp p q (p q))) = I)
@@ -471,6 +484,11 @@ class Tabulation:
         self.change = False
         self.evalues = set()
         self.limite_atteinte = False
+        self.avant = None      # --forward : signature -> faits (fait, arbre, nb de variables) satures en avant
+        self.noms_avant = ()   # --forward : symboles de tete a saturer en avant
+        self.max_avant = 5000  # --forward-max : au-dela, le predicat reste en chainage arriere
+        self.avant_tous = False  # --forward : consulter aussi les appels avec variables (point fixe complet)
+        self.avant_incomplet = None   # message si la saturation en avant n'est pas complete
 
     def frais(self, n):
         base = self.compteur; self.compteur += n; return base
@@ -487,6 +505,87 @@ class Tabulation:
         if self.prof_termes is not None:
             # le but lui-meme et ses reponses ne doivent pas etre coupes
             self.prof_termes = max(self.prof_termes, prof_but(l))
+        if self.noms_avant and self.avant is None:
+            self.sature_avant(l)
+
+    # ------------------------------------------------------------ combinaison avec le chainage avant (--forward)
+    def sature_avant(self, l):
+        """--forward P1,P2,... : les predicats Pi (toutes les arites qu'ont les conclusions des clauses) sont
+        satures en avant (forward_chaining.py, memes --term-depth, --exclude, --max, --shortest) avant la
+        recherche ; un appel de l'un de ces predicats est alors une simple consultation des faits, sans
+        evaluation des clauses (les gardes prop de D+T, cheres en chainage arriere)."""
+        import forward_chaining as fc
+        sigs = []         # signatures de ces predicats parmi celles des regles pertinentes pour le but l
+        for _, _, ps, c, _ in fc.regles(self.clauses, l):
+            for k in [fc.tete(c)] + [fc.tete(p) for p in ps]:
+                if k is not None and k[0] in self.noms_avant and k not in sigs:
+                    sigs.append(k)
+        self.avant, incomplets = {}, []
+        for k in sigs:
+            but = recompose(('s', k[0]), [('?', i) for i in range(k[1])])
+            sat = fc.Saturation(self.clauses, but, self.max_avant, False, self.prof_termes, self.exclus,
+                                self.court)
+            try:
+                sature = sat.sature()
+            except RecursionError:
+                sature = False
+            if sat.limite_atteinte or not sature:
+                # trop de faits : le predicat reste en chainage arriere (rien n'est perdu)
+                print('forward: %s/%d not saturated (%s), left to backward chaining'
+                      % (k[0], k[1], sat.message(False)))
+                continue
+            if sat.ecartes:
+                incomplets.append('%s/%d: %s' % (k[0], k[1], sat.message(False)))
+            self.avant[k] = [(f, sat.faits[f][0], sat.faits[f][1]) for f in sat.ordre if fc.tete(f) == k]
+            if self.trace:
+                print('forward: %s/%d, %d facts (%s)' % (k[0], k[1], len(self.avant[k]), sat.message(not incomplets)))
+        if incomplets:
+            self.avant_incomplet = 'forward saturation incomplete for ' + '; '.join(incomplets)
+
+    def signature_avant(self, g, tous=False):
+        """La signature de g si elle est saturee en avant (--forward), sinon None. Quand la recherche
+        s'arrete a la premiere preuve (cherche), un appel avec variables (prop ?x) est evalue en chainage
+        arriere : lui donner d'un coup tous les faits multiplie les combinaisons des la premiere passe
+        (thm (imp p1 p1) de clauses.prf a la profondeur 5 : plus d'une minute au lieu de 0,07 s) ; ses
+        sous-appels clos restent des consultations. Avec le point fixe complet (toutes : buts avec
+        variables, --shortest), tous les faits seront de toute facon utilises : tous les appels sont
+        consultes."""
+        if not self.avant or (apparait_var(g) and not (self.avant_tous or tous)):
+            return None
+        h, args = epine(deballe(g)[0])
+        k = (h[1], len(args)) if h[0] == 's' else None
+        return k if k in self.avant else None
+
+    def reponses_avant(self, but, k):
+        """Reponses de l'appel but (de signature k saturee en avant) : les instances de but par les faits,
+        mises dans la table comme des reponses ordinaires."""
+        cle_ = canonique(but, {})
+        if cle_ in self.table:
+            return list(self.table[cle_])
+        res, vues = [], {}
+        for fait, arbre, nv in self.avant[k]:
+            base = self.frais(nv)
+            s = unifie(but, renomme(fait, base) if nv else fait, {})
+            if s is None:
+                continue
+            noms = {}
+            rep = canonique(resout(but, s), noms)
+            if nv:
+                arbre = map_arbre(lambda t: canonique(resout(renomme(t, base), s), noms), arbre)
+            if rep in vues:
+                i = vues[rep]
+                if self.court and self.mesure(arbre) < self.mesure(res[i][1]):
+                    res[i] = (rep, arbre, len(noms))
+                continue
+            vues[rep] = len(res)
+            res.append((rep, arbre, len(noms)))
+            if not noms:
+                self.clos[id(arbre)] = arbre
+        self.table[cle_] = res; self.vues[cle_] = vues
+        self.nb_reponses += len(res)
+        if self.trace:
+            print('call: %s (forward: %d answers)' % (show(sans_variables(but, None)), len(res)))
+        return list(res)
 
     def appel(self, g):
         """L'appel a tabuler pour le sous-but g : g lui-meme, ou g generalise avec --term-depth."""
@@ -498,6 +597,9 @@ class Tabulation:
 
     def reponses(self, but):
         """Reponses connues pour le but (en l'evaluant s'il ne l'a pas encore ete pendant cette passe)."""
+        sig = self.signature_avant(but)
+        if sig is not None:
+            return self.reponses_avant(but, sig)
         k = canonique(but, {})
         if self.limite_atteinte:
             return list(self.table.get(k, []))
@@ -622,7 +724,9 @@ class Tabulation:
             i = min(range(len(premisses)), key=lambda j: priorite(resout(premisses[j], s))) if choix else 0
             g = resout(premisses[i], s)
             reste = premisses[:i] + premisses[i + 1:]
-            reps = self.table.get(canonique(self.appel(g), {}))
+            a = self.appel(g)
+            sig = self.signature_avant(a, True)
+            reps = self.reponses_avant(a, sig) if sig is not None else self.table.get(canonique(a, {}))
             if not reps:                       # None (pas evalue) ou [] (aucune reponse)
                 if all(g != h for h in res):
                     res.append(g)
@@ -640,6 +744,15 @@ class Tabulation:
             if k in vus:
                 ecrit(marge + affiche(g) + ' (see above)'); return
             vus.add(k)
+            if self.signature_avant(g, True) is not None:
+                if self.reponses_avant(g, self.signature_avant(g, True)):
+                    ecrit(marge + affiche(g) + ': has answers'); return
+                if not any(True for e in self.index.candidats(g) for _ in essais(e, g, self.frais(e[2]), {})):
+                    feuilles.append(affiche(g))
+                    ecrit(marge + affiche(g) + ': no axiom concludes it'); return
+                ecrit(marge + affiche(g) + ': no fact (forward saturation%s)'
+                      % (', incomplete' if self.avant_incomplet else ''))
+                return
             if k not in self.table:
                 ecrit(marge + affiche(g) + ': not evaluated (limit reached)'); return
             if self.table[k]:
@@ -681,6 +794,7 @@ class Tabulation:
         """Calcule toutes les reponses du but l (point fixe complet).
         Renvoie (liste de (reponse, arbre, nb de variables), complet, message)."""
         passes = 0
+        self.avant_tous = True     # --forward : point fixe complet, tous les appels sont consultes
         self.debut(l)
         while True:
             passes += 1
@@ -695,6 +809,8 @@ class Tabulation:
             if not self.change:
                 if self.ecartees:
                     return reps, False, self.message_ecartees(passes)
+                if self.avant_incomplet:
+                    return reps, False, self.avant_incomplet
                 return reps, True, ('tabling complete: %d calls, %d answers, %d passes'
                                     % (len(self.table), self.nb_reponses, passes))
 
@@ -731,6 +847,8 @@ class Tabulation:
             if not self.change:
                 if self.ecartees:
                     return None, 'no proof found (%s)' % self.message_ecartees(passes)
+                if self.avant_incomplet:
+                    return None, 'no proof found (%s)' % self.avant_incomplet
                 return None, ('no proof (tabling complete: %d calls, %d answers, %d passes)'
                               % (len(self.table), self.nb_reponses, passes))
 
@@ -892,6 +1010,7 @@ def toutes_reponses(clauses, l, noms, r, r_txt, fichier, opts, tab=None):
     tab : le moteur (par defaut une Tabulation ; forward_chaining.py donne une Saturation)."""
     if tab is None:
         tab = Tabulation(clauses, opts['max'], opts['trace'], opts['court'], opts['prof_termes'], opts['exclus'])
+        tab.noms_avant = opts.get('avant', ()); tab.max_avant = opts.get('max_avant', 5000)
     reps, complet, info = tab.toutes(l)
     ok = True
     lemmes = None
@@ -1006,7 +1125,8 @@ def texte_partage(arbre, opts):
 def main(argv):
     args, opts, i = [], {'prof': 20, 'pl': None, 'trace': False, 'id': False, 'max': 100000, 'court': False,
                        'write': None, 'ecrits': [], 'share': False, 'lemmes': '',
-                       'why': False, 'prof_termes': None, 'exclus': frozenset()}, 0
+                       'why': False, 'prof_termes': None, 'exclus': frozenset(), 'avant': (),
+                       'max_avant': 5000}, 0
     while i < len(argv):
         if argv[i] == '--depth': opts['prof'] = int(argv[i + 1]); i += 2
         elif argv[i] == '--max': opts['max'] = int(argv[i + 1]); i += 2
@@ -1019,9 +1139,11 @@ def main(argv):
         elif argv[i] == '--exclude': opts['exclus'] = frozenset(x for x in argv[i + 1].split(',') if x); i += 2
         elif argv[i] == '--pl': opts['pl'] = argv[i + 1]; i += 2
         elif argv[i] == '--trace': opts['trace'] = True; i += 1
+        elif argv[i] == '--forward': opts['avant'] = tuple(x for x in argv[i + 1].split(',') if x); i += 2
+        elif argv[i] == '--forward-max': opts['max_avant'] = int(argv[i + 1]); i += 2
         else: args.append(argv[i]); i += 1
     if len(args) < 2:
-        print('usage: python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--share] [--why] [--term-depth N] [--exclude S1,S2,...] [--write OUT.prf] [--id [--depth N]]'); return 2
+        print('usage: python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--share] [--why] [--term-depth N] [--exclude S1,S2,...] [--forward P1,P2,... [--forward-max N]] [--write OUT.prf] [--id [--depth N]]'); return 2
     fichier, l_txt = args[0], args[1]
     if opts['write'] and os.path.exists(opts['write']) and os.path.samefile(opts['write'], fichier):
         print('--write: the output file must differ from the input script'); return 2
@@ -1055,6 +1177,8 @@ def main(argv):
         print('--term-depth requires tabling (without --id)'); return 2
     if opts['id'] and opts['exclus']:
         print('--exclude requires tabling (without --id)'); return 2
+    if opts['id'] and opts['avant']:
+        print('--forward requires tabling (without --id)'); return 2
     if opts['id']:
         # ancienne methode : approfondissement iteratif sans tabulation
         preuve, info = cherche(clauses, but, opts['prof'], opts['trace'])
@@ -1064,6 +1188,7 @@ def main(argv):
     elif opts['court']:
         # preuve la plus courte : il faut le point fixe complet (on ne s'arrete pas a la premiere preuve)
         tab = Tabulation(clauses, opts['max'], opts['trace'], True, opts['prof_termes'], opts['exclus'])
+        tab.noms_avant = opts['avant']; tab.max_avant = opts['max_avant']
         reps, complet, info = tab.toutes(but)
         if not reps:
             print(('no proof (%s)' if complet else 'no proof found (%s)') % info)
@@ -1076,6 +1201,7 @@ def main(argv):
         print(('shortest proof (%s)' if complet else 'proof possibly not the shortest (%s)') % info)
     else:
         tab = Tabulation(clauses, opts['max'], opts['trace'], False, opts['prof_termes'], opts['exclus'])
+        tab.noms_avant = opts['avant']; tab.max_avant = opts['max_avant']
         arbre, info = tab.cherche(but)
         if arbre is None:
             print(info)

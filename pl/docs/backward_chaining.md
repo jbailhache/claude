@@ -64,6 +64,7 @@ example as the right-hand side `r`), which gives a misleading error.
 | `--term-depth N` | Generalize calls and discard answers deeper than N. |
 | `--exclude S1,S2,…` | Discard answers that contain one of these symbols. |
 | `--write OUT.prf` | Write the script followed by the goal and its proof. |
+| `--forward P1,P2,… [--forward-max N]` | Saturate these predicates by forward chaining first, then look their calls up. |
 | `--id [--depth N]` | Old method: iterative deepening without tabling, up to depth N (default 20). |
 
 ## 3. Output and exit codes
@@ -437,6 +438,66 @@ python3 backward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-dep
 
 With `--share`, the lemmas are written before the proof.
 
+### `--forward P1,P2,…` and `--forward-max N`
+
+**Syntax.** `--forward P1,P2,…`, where `P1`, `P2`, … are predicate names (head symbols, such as
+`prop`), separated by commas; optionally `--forward-max N` (default 5000). Not with `--id` (error,
+exit code 2).
+
+**What it does.** It combines forward and backward chaining. Before the search, the predicates
+`P1`, `P2`, … are saturated by forward chaining (`forward_chaining.py`, with the same `--term-depth`,
+`--exclude` and `--shortest`). During the search, a call of one of these predicates is then looked up
+in the facts found, instead of being evaluated with the axioms. This applies:
+- always to ground calls (without variable), such as the guard `prop (imp p1 p1)`;
+- to calls with variables (`prop ?x`) only when the complete fixed point is computed anyway (goal
+  with variables, `--shortest`). When the search stops at the first proof, giving all the facts at
+  once to a call with variables multiplies the combinations from the first pass.
+
+If the saturation of a predicate reaches N facts, the predicate is left to backward chaining, and a
+line `forward: P/n not saturated (...), left to backward chaining` is printed; nothing is lost. If
+facts were discarded by `--term-depth` or `--exclude` during the saturation, the result says
+`forward saturation incomplete for ...`. With `--trace`, a line `forward: P/n, K facts (...)` gives
+the size of each saturation, and a call looked up in the facts is printed as `call: ... (forward: K
+answers)`. With `--why`, a looked-up call without fact is shown as `no fact (forward saturation)`.
+The answers and the proofs are the same as without the option.
+
+**When to use it.** For predicates that are cheap and finite to saturate, used as guards by many
+axioms: `prop` in `safe_logic.prf` with `--exclude`. The gain is real only when the complete fixed
+point is computed; for a search that stops at the first proof, the saturation can cost more than it
+saves:
+
+| Goal (`safe_logic.prf`) | Without | With `--forward prop` |
+|---|---|---|
+| `imp p1 p1`, `--term-depth 4 --exclude p2,p3,bot --shortest` | 0.64 s | 0.22 s |
+| `imp ?p ?p`, `--term-depth 4 --exclude p2,p3,bot` | 0.61 s | 0.21 s |
+| `imp (imp (imp ?p bot) bot) ?p top`, `--term-depth 3` | 4.4 s | 2.1 s |
+| `imp p1 p1`, `--term-depth 4 --exclude p2,p3,bot` | 0.17 s | 0.22 s |
+| `top (imp p1 (imp (imp (imp p1 bot) bot) p1))`, `--term-depth 5 --exclude p2,p3` | 0.05 s | 1.6 s (saturation stopped at 5000 facts) |
+
+**Examples.**
+
+```
+python3 backward_chaining.py famille.prf "grandparent allan charles" --forward parent --trace
+```
+```
+forward: parent/2, 7 facts (saturation complete: 7 facts, 2 passes)
+call: grandparent allan charles
+call: parent allan ?1
+answer: parent allan brenda
+answer: parent allan frank
+call: parent brenda charles (forward: 1 answers)
+proof (depth 2, 1 passes): $(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles)
+faith check: ok
+```
+
+The call `parent allan ?1` has a variable and the search stops at the first proof: it is evaluated
+by backward chaining; the ground call `parent brenda charles` is looked up.
+
+```
+python3 backward_chaining.py ../scripts/safe_logic.prf "imp ?p ?p" --term-depth 4 --exclude p2,p3,bot --forward prop
+python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 4 --exclude p2,p3,bot --forward prop --shortest
+```
+
 ### `--id` and `--depth N`
 
 **Syntax.** `--id`, optionally with `--depth N` (N is a positive integer, default 20).
@@ -471,6 +532,7 @@ no proof found up to depth 2
 | Script without function symbol (Datalog) | Both programs end; a "no" is definitive. |
 | Goal with closed arguments in a large search space (`top (imp p1 F)` in `safe_logic.prf`) | `backward_chaining.py` (or `forward_chaining.py --magic`). |
 | Goal with many variables, all the answers wanted (`thm ?x`) | `forward_chaining.py` without `--magic`. |
-| Shortest proof wanted | `backward_chaining.py --shortest`. |
-| Explanation of a failure | `backward_chaining.py --why`. |
+| Shortest proof wanted | `--shortest` with either program; `forward_chaining.py --shortest` is often faster. |
+| Explanation of a failure | `--why` with either program. |
 | Left-recursive axioms (`anc3` of `famille.prf`) | Both programs handle them. |
+| Guards that are cheap to saturate (`prop` with `--exclude`), complete fixed point | `backward_chaining.py --forward prop`. |

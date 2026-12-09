@@ -525,6 +525,7 @@ python3 forward_chaining.py ../tests/scripts/court.prf "ch d ?y" --why
 | Shortest proof wanted | `--shortest` with either program; `forward_chaining.py --shortest` is often faster. |
 | Explanation of a failure | `--why` with either program. |
 | Left-recursive axioms (`anc3` of `famille.prf`) | Both programs handle them. |
+| Guards that are cheap to saturate (`prop` with `--exclude`), complete fixed point | `backward_chaining.py --forward prop`: guards saturated forward, the rest backward. |
 
 ## 7. Performance
 
