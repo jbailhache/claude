@@ -174,6 +174,15 @@ fc safe_mp          ../scripts/safe_logic.prf "imp p1 p1" --term-depth 4 --exclu
 fc rpa              ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" top --term-depth 3 --exclude p2,p3
 fc rpa_var          ../scripts/safe_logic.prf "imp (imp (imp ?p bot) bot) ?p" top --term-depth 3 --exclude p2,p3
 fc option           famille.prf "ancestor eve allan" --why
+# --magic : saturation guidee par le but (magic sets)
+fc magic_trace      famille.prf "grandparent allan charles" --magic --trace
+fc magic_non        famille.prf "grandparent brenda eve" --magic
+fc magic_var        famille.prf "ancestor allan ?x" --magic
+fc magic_peano      "$T/peano.prf" "plus ?a ?b (s (s zero))" --term-depth 2 --magic
+fc magic_limite     "$T/fonction_infinie.prf" "p zero" --magic --max 50
+fc magic_deriv32    ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --share --magic
+fc magic_safe_mp    ../scripts/safe_logic.prf "imp p1 p1" --term-depth 4 --exclude p2,p3,bot --share --magic
+fc magic_rpa_var    ../scripts/safe_logic.prf "imp (imp (imp ?p bot) bot) ?p" top --term-depth 3 --magic
 rm -f "$TMP/ecrit.prf"
 fc ecrit            famille.prf "grandparent allan charles" --write "$TMP/ecrit.prf"
 if cmp -s "$TMP/ecrit.prf" "$ROOT/tests/expected/forward_chaining/ecrit.prf"; then echo "ok   forward_chaining ecrit (script écrit)"

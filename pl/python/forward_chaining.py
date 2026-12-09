@@ -17,14 +17,23 @@
 # Without function symbols (Datalog), the saturation always terminates and "no proof (saturation
 # complete ...)" is a definitive no. Otherwise use --term-depth N (facts deeper than N discarded) and
 # --exclude S1,S2,... (facts containing these symbols discarded); --max N limits the number of facts.
+# --magic: goal-directed saturation (magic sets, in the general form of "magic templates"). Demands
+# (goals with variables, the first one being the goal) are saturated together with the facts: a clause is
+# applied only to a demand its conclusion unifies with (all decompositions, chosen by the demand as in
+# backward chaining); each premise reached during the join, instantiated by the bindings already made,
+# becomes a demand (generalized if deeper than --term-depth); the fact produced is the instantiated
+# demand. Joins are cut as soon as the conclusion would be discarded (--term-depth, --exclude). Same
+# answers, and "saturation complete" is still a definitive no; --max counts facts + demands. Without
+# --term-depth, demands can grow without end (fonction_infinie.prf), as calls in backward chaining.
 #
 # Usage (from python/):
 #   python3 forward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--share]
-#                               [--term-depth N] [--exclude S1,S2,...] [--write OUT.prf]
+#                               [--term-depth N] [--exclude S1,S2,...] [--write OUT.prf] [--magic]
 #   example: python3 forward_chaining.py famille.prf "grandparent allan charles"
 #   example: python3 forward_chaining.py famille.prf "ancestor allan ?x"
 #   example: python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5
 #   example: python3 forward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" top --term-depth 3
+#   example: python3 forward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp ?p bot) bot) ?p" top --term-depth 3 --magic
 #
 # ------------------------------------------------------------------------------------------------
 #
@@ -47,14 +56,24 @@
 # Sans symbole de fonction (Datalog), la saturation termine toujours et "no proof (saturation complete
 # ...)" est un non definitif. Sinon, utiliser --term-depth N (faits plus profonds que N ecartes) et
 # --exclude S1,S2,... (faits contenant ces symboles ecartes) ; --max N limite le nombre de faits.
+# --magic : saturation guidee par le but (magic sets, sous la forme generale des "magic templates"). On
+# sature en meme temps que les faits des demandes (buts avec variables, la premiere etant le but) : une
+# clause n'est appliquee qu'a une demande dont sa conclusion s'unifie (toutes les decompositions,
+# choisies par la demande comme en chainage arriere) ; chaque premisse atteinte pendant la jointure,
+# instanciee par les liaisons deja faites, devient une demande (generalisee si elle depasse
+# --term-depth) ; le fait produit est la demande instanciee. Une jointure est coupee des que la
+# conclusion serait ecartee (--term-depth, --exclude). Memes reponses, et "saturation complete" reste un
+# non definitif ; --max compte faits + demandes. Sans --term-depth, les demandes peuvent croitre sans fin
+# (fonction_infinie.prf), comme les appels en chainage arriere.
 #
 # Utilisation (depuis python/) :
 #   python3 forward_chaining.py FICHIER.prf "l" ["r"] [--pl CHEMIN_DE_PL] [--trace] [--max N] [--share]
-#                               [--term-depth N] [--exclude S1,S2,...] [--write SORTIE.prf]
+#                               [--term-depth N] [--exclude S1,S2,...] [--write SORTIE.prf] [--magic]
 #   exemple : python3 forward_chaining.py famille.prf "grandparent allan charles"
 #   exemple : python3 forward_chaining.py famille.prf "ancestor allan ?x"
 #   exemple : python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5
 #   exemple : python3 forward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" top --term-depth 3
+#   exemple : python3 forward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp ?p bot) bot) ?p" top --term-depth 3 --magic
 import sys, os
 import backward_chaining as bc
 from backward_chaining import (IDENT, parse, nf, show, unifie, resout, renomme, canonique, sans_variables,
@@ -101,6 +120,14 @@ class Fini(Exception):
     """Le but est trouve (recherche d'un but sans variable)."""
 
 # ---------------------------------------------------------------- saturation
+def nb_variables(t):
+    """1 + le plus grand numero de variable logique de t (0 s'il n'y en a pas)."""
+    if t[0] == '?':
+        return t[1] + 1
+    if t[0] in ('v', 's'):
+        return 0
+    return max([nb_variables(u) for u in t[1:]] or [0])
+
 class Saturation:
     def __init__(self, clauses, but, max_faits=100000, trace=False, prof_termes=None, exclus=frozenset()):
         self.regles = regles(clauses, but)    # (nom, n, premisses, C, valeur de la clause)
@@ -116,7 +143,7 @@ class Saturation:
         self.delta = set()                # faits trouves a la passe precedente
         self.ecartes = 0
         self.limite_atteinte = False
-        self.compteur = 0
+        self.compteur = nb_variables(but)  # variables fraiches : apres celles du but (?0, ?1, ...)
         self.but = None                   # recherche d'un but sans variable : arret des qu'il est trouve
         self.trouve = None
         self.passes = 0
@@ -244,8 +271,10 @@ class Saturation:
 
     def message(self, complet):
         info = '%d facts, %d passes' % (len(self.faits), self.passes)
+        if hasattr(self, 'demandes'):
+            info = '%d facts, %d demands, %d passes' % (len(self.faits), len(self.demandes), self.passes)
         if self.limite_atteinte:
-            return 'limit of %d facts reached; %s' % (self.max_faits, info)
+            return 'limit of %d facts%s reached; %s' % (self.max_faits, ' + demands' if hasattr(self, 'demandes') else '', info)
         if self.ecartes:
             raisons = []
             if self.prof_termes is not None:
@@ -258,6 +287,7 @@ class Saturation:
     def cherche(self, but):
         """But sans variable : renvoie (arbre, nb de passes) ou (None, message)."""
         self.but = but
+        self.but_initial = but
         try:
             self.sature()
         except Fini:
@@ -274,6 +304,7 @@ class Saturation:
     def toutes(self, but):
         """But avec variables : (liste de (reponse, arbre, nb de variables), complet, message),
         comme Tabulation.toutes de backward_chaining.py."""
+        self.but_initial = but
         try:
             sature = self.sature()
         except RecursionError:
@@ -298,11 +329,116 @@ class Saturation:
     def explique(self, but):
         print('--why is not available with forward chaining')
 
+# ---------------------------------------------------------------- magic sets (--magic)
+class Magique(Saturation):
+    """Saturation guidee par le but (magic sets, sous la forme generale des "magic templates") : on
+    sature en meme temps des DEMANDES (buts avec variables, la premiere etant le but). Une clause n'est
+    appliquee qu'a une demande dont sa conclusion s'unifie (toutes les decompositions, choisies par la
+    demande comme en chainage arriere) ; quand la jointure atteint une premisse, celle-ci, instanciee
+    par les liaisons deja faites, devient une demande ; la conclusion produite est la demande instanciee.
+    Le calcul reste ascendant et semi-naif : a chaque passe, la demande ou un fait au moins est nouveau
+    (de la passe precedente). Avec --term-depth, une demande trop profonde est generalisee."""
+    def __init__(self, clauses, but, *args):
+        Saturation.__init__(self, clauses, but, *args)
+        self.index = bc.Index(clauses)
+        self.demandes = {}                # demande canonique -> nb de variables
+        self.demandes_ordre = []
+        self.delta_dem = set()
+        self.nouv_dem = set()
+
+    def demande(self, g):
+        if self.prof_termes is not None and prof_but(g) > self.prof_termes:
+            c, v = deballe(g)             # demande generalisee (aucun fait utile perdu)
+            h, args = epine(c)
+            g = emballe(bc.recompose(h, [bc.abstrait(a, self.prof_termes, self.frais) for a in args]), v)
+        noms = {}
+        d = canonique(g, noms)
+        if d in self.demandes:
+            return
+        if len(self.faits) + len(self.demandes) >= self.max_faits:
+            self.limite_atteinte = True; return
+        self.demandes[d] = len(noms)
+        self.demandes_ordre.append(d)
+        self.nouv_dem.add(d)
+        if self.trace:
+            print('demand: ' + show(sans_variables(d, None)))
+
+    def joint_m(self, premisses, s, restants, contraintes, choix, res, pos, dd):
+        """Comme joint, mais chaque premisse atteinte devient une demande ; contraintes est indexe par
+        le rang dans l'ordre d'evaluation (pos). Elagage : des que la conclusion (la demande dd
+        instanciee) est trop profonde ou contient un symbole exclu, elle serait ecartee : on coupe."""
+        if pos and (self.prof_termes is not None or self.exclus):
+            concl = resout(dd, s)
+            if self.prof_termes is not None and prof_but(concl) > self.prof_termes:
+                self.ecartes += 1; return
+            if self.exclus and contient(concl, self.exclus):
+                self.ecartes += 1; return
+        if not restants:
+            yield s
+            return
+        i = min(restants, key=lambda j: priorite(resout(premisses[j], s))) if choix else restants[0]
+        reste = [j for j in restants if j != i]
+        g = resout(premisses[i], s)
+        self.demande(g)
+        for fait in self.candidats(g):
+            if contraintes[pos] == 'delta' and fait not in self.delta:
+                continue
+            if contraintes[pos] == 'old' and fait not in self.anciens:
+                continue
+            f2, a2 = self.utilise(fait)
+            s1 = unifie(g, f2, s)
+            if s1 is None:
+                continue
+            res[i] = a2
+            yield from self.joint_m(premisses, s1, reste, contraintes, choix, res, pos + 1, dd)
+
+    def sature(self):
+        self.nouveaux = set()
+        self.demande(self.but_initial)
+        while True:
+            self.passes += 1
+            self.delta_dem, self.nouv_dem = self.nouv_dem, set()
+            self.nouveaux = set()
+            for d in list(self.demandes_ordre):
+                nouvelle = d in self.delta_dem
+                if not nouvelle and not self.delta:
+                    continue              # ni demande ni fait nouveau : rien de nouveau a deduire
+                dd = renomme(d, self.frais(self.demandes[d]))
+                for e in self.index.candidats(dd):
+                    nom, n = e[1], e[2]
+                    choix = any(p[0] == '?' for p in e[3])
+                    base = self.frais(n)
+                    for s1, premisses, c in bc.essais(e, dd, base, {}):
+                        k = len(premisses)
+                        if nouvelle:
+                            motifs = [['all'] * k]
+                        else:     # demande ancienne : un fait au moins de la passe precedente
+                            motifs = [['old'] * i + ['delta'] + ['all'] * (k - i - 1) for i in range(k)]
+                        for contraintes in motifs:
+                            res = [None] * k
+                            for s2 in self.joint_m(premisses, s1, list(range(k)), contraintes, choix, res, 0, dd):
+                                self.conclut_m(nom, n, base, c, dd, s2, list(res))
+                            if self.limite_atteinte:
+                                return False
+            self.anciens |= self.delta
+            self.delta = self.nouveaux
+            if not self.nouveaux and not self.nouv_dem:
+                return True
+
+    def conclut_m(self, nom, n, base, c, dd, s, res):
+        noms = {}
+        fait = canonique(resout(dd, s), noms)
+        if not self.admis(fait):
+            return
+        arbre = (nom, [('?', base + i) for i in range(n)], res, c)
+        arbre = map_arbre(lambda t: canonique(resout(t, s), noms), arbre)
+        self.ajoute(fait, arbre, len(noms))
+
 # ---------------------------------------------------------------- programme principal
 def main(argv):
     args, opts, i = [], {'pl': None, 'trace': False, 'max': 100000, 'court': False, 'write': None,
                          'ecrits': [], 'share': False, 'lemmes': '', 'why': False, 'prof_termes': None,
-                         'exclus': frozenset()}, 0
+                         'exclus': frozenset(), 'magic': False}, 0
     while i < len(argv):
         if argv[i] == '--max': opts['max'] = int(argv[i + 1]); i += 2
         elif argv[i] == '--write': opts['write'] = argv[i + 1]; i += 2
@@ -311,11 +447,12 @@ def main(argv):
         elif argv[i] == '--exclude': opts['exclus'] = frozenset(x for x in argv[i + 1].split(',') if x); i += 2
         elif argv[i] == '--pl': opts['pl'] = argv[i + 1]; i += 2
         elif argv[i] == '--trace': opts['trace'] = True; i += 1
+        elif argv[i] == '--magic': opts['magic'] = True; i += 1
         elif argv[i].startswith('--'):
             print('unknown option: %s (--why, --shortest, --id are backward_chaining.py options)' % argv[i]); return 2
         else: args.append(argv[i]); i += 1
     if len(args) < 2:
-        print('usage: python3 forward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--share] [--term-depth N] [--exclude S1,S2,...] [--write OUT.prf]'); return 2
+        print('usage: python3 forward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--share] [--term-depth N] [--exclude S1,S2,...] [--write OUT.prf] [--magic]'); return 2
     fichier, l_txt = args[0], args[1]
     if opts['write'] and os.path.exists(opts['write']) and os.path.samefile(opts['write'], fichier):
         print('--write: the output file must differ from the input script'); return 2
@@ -335,7 +472,8 @@ def main(argv):
         print('goal not handled: the right-hand side must be [*] or the right-hand side of an axiom'
               ' ^x... (... = V), V closed (e.g. top)'); return 2
     but = emballe(l, r)
-    sat = Saturation(clauses, but, opts['max'], opts['trace'], opts['prof_termes'], opts['exclus'])
+    moteur = Magique if opts['magic'] else Saturation
+    sat = moteur(clauses, but, opts['max'], opts['trace'], opts['prof_termes'], opts['exclus'])
     if noms:
         code = bc.toutes_reponses(clauses, but, noms, r, r_txt, fichier, opts, sat)
         return bc.ecrit_si_demande(code, fichier, l_txt, opts, PROGRAMME)

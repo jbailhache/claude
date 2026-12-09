@@ -1,0 +1,18 @@
+answer 1: imp (imp (imp p1 bot) bot) p1   (p = p1)
+proof (depth 2): $(prop1 (imp (imp (imp p1 bot) bot) p1) ; RPA p1)
+faith check: ok
+pl check: ok
+answer 2: imp (imp (imp p2 bot) bot) p2   (p = p2)
+proof (depth 2): $(prop2 (imp (imp (imp p2 bot) bot) p2) ; RPA p2)
+faith check: ok
+pl check: ok
+answer 3: imp (imp (imp p3 bot) bot) p3   (p = p3)
+proof (depth 2): $(prop3 (imp (imp (imp p3 bot) bot) p3) ; RPA p3)
+faith check: ok
+pl check: ok
+answer 4: imp (imp (imp bot bot) bot) bot   (p = bot)
+proof (depth 2): $(propbot (imp (imp (imp bot bot) bot) bot) ; RPA bot)
+faith check: ok
+pl check: ok
+4 answer(s), list possibly incomplete (facts with terms deeper than 3 discarded; 408 facts, 4 demands, 4 passes)
+exit code: 0

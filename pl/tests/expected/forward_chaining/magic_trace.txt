@@ -1,0 +1,12 @@
+demand: grandparent allan charles
+demand: parent allan ?0
+fact: parent allan brenda
+fact: parent allan frank
+demand: parent brenda charles
+demand: parent frank charles
+fact: parent brenda charles
+fact: grandparent allan charles
+proof (depth 2, 5 passes): $(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles)
+faith check: ok
+pl check: ok
+exit code: 0
