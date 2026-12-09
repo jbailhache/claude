@@ -1,0 +1,25 @@
+completion: failed (equation that cannot be oriented: inv (mul ?3 ?2) = mul (inv ?2) (inv ?3))
+precedence: mul > inv > e > a > b
+  neutre_g: mul e ?0 -> ?0
+  neutre_d: mul ?0 e -> ?0
+  inv_g: mul (inv ?0) ?0 -> e
+  kb1: inv e -> e
+  inv_d: mul ?0 (inv ?0) -> e
+  assoc: mul (mul ?0 ?1) ?2 -> mul ?0 (mul ?1 ?2)
+  kb2: mul (inv ?0) (mul ?0 ?1) -> ?1
+  kb3: inv (inv ?0) -> ?0
+  kb4: mul ?1 (mul (inv ?1) ?0) -> ?0
+  kb6: mul ?0 (inv (mul ?1 ?0)) -> inv ?1
+normal forms: inv (mul a b) and mul (inv b) (inv a)
+incomplete system: rewriting search with the rules
+lemmas used (3):
+& kb2 (^v0 ^v1 ($((((mul (inv v0) (mul v0 v1) ; assoc (inv v0) v0 v1) ; mul (inv_g v0) v1) ; neutre_g v1)))).
+& kb5 (^v0 ^v1 ($(((mul v0 (mul v1 (inv (mul v0 v1))) ; assoc v0 v1 (inv (mul v0 v1))) ; inv_d (mul v0 v1))))).
+& kb6 (^v0 ^v1 ($((((mul v0 (inv (mul v1 v0)) ; kb2 v1 (mul v0 (inv (mul v1 v0)))) ; mul (inv v1) (kb5 v1 v0)) ; neutre_d (inv v1))))).
+proof (2 rewriting steps, 149 terms explored): $(((inv (mul a b) ; kb2 b (inv (mul a b))) ; mul (inv b) (kb6 b a)))
+  inv (mul a b)
+  = mul (inv b) (mul b (inv (mul a b)))   [kb2 <-]
+  = mul (inv b) (inv a)   [kb6 ->]
+faith check: ok
+pl check: ok
+exit code: 0

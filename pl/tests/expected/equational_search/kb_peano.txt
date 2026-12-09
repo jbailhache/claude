@@ -1,0 +1,15 @@
+completion: complete system of 4 rules, 4 critical pairs processed, 4 rules made
+precedence: f > g > k > add > suc > zero > a > b
+equations not used by completion (not first-order): ss, eq2
+  ks: k ?0 ?1 -> ?0
+  add0: add zero ?0 -> ?0
+  eq1: f a -> g b
+  adds: add (suc ?0) ?1 -> suc (add ?0 ?1)
+proof (completion, normal form suc (suc zero), 3 rewriting steps): $((((add (suc zero) (suc zero) ; adds zero (suc zero)) ; suc (add0 (suc zero))) ; add0 (suc (suc zero))))
+  add (suc zero) (suc zero)
+  = suc (add zero (suc zero))   [adds ->]
+  = suc (suc zero)   [add0 ->]
+  = add zero (suc (suc zero))   [add0 <-]
+faith check: ok
+pl check: ok
+exit code: 0

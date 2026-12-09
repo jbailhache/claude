@@ -1,0 +1,23 @@
+completion: complete system of 10 rules, 93 critical pairs processed, 12 rules made
+precedence: inv > mul > e > a > b
+  neutre_g: mul e ?0 -> ?0
+  neutre_d: mul ?0 e -> ?0
+  inv_g: mul (inv ?0) ?0 -> e
+  kb1: inv e -> e
+  inv_d: mul ?0 (inv ?0) -> e
+  assoc: mul (mul ?0 ?1) ?2 -> mul ?0 (mul ?1 ?2)
+  kb2: mul (inv ?0) (mul ?0 ?1) -> ?1
+  kb3: inv (inv ?0) -> ?0
+  kb4: mul ?1 (mul (inv ?1) ?0) -> ?0
+  kb7: inv (mul ?0 ?1) -> mul (inv ?1) (inv ?0)
+lemmas used (2):
+& kb2 (^v0 ^v1 ($((((mul (inv v0) (mul v0 v1) ; assoc (inv v0) v0 v1) ; mul (inv_g v0) v1) ; neutre_g v1)))).
+& kb3 (^v0 ($((((v0 ; kb2 (inv v0) v0) ; mul (inv (inv v0)) (inv_g v0)) ; neutre_d (inv (inv v0)))))).
+proof (completion, normal form mul a b, 1 rewriting steps): $((mul (inv (inv a)) b ; mul (kb3 a) b))
+  mul (inv (inv a)) b
+  = mul a b   [kb3 ->]
+faith check: ok
+pl check: ok
+script written: kb_ecrit.prf (1 proof(s))
+pl check of kb_ecrit.prf: ok
+exit code: 0

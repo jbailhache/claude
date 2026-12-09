@@ -1,0 +1,13 @@
+completion: failed (limit of 5 rules reached)
+precedence: f > g > a
+  d: f (g (f ?0)) -> g (f ?0)
+  kb1: f (g (g (f ?0))) -> g (g (f ?0))
+  kb2: f (g (g (g (f ?0)))) -> g (g (g (f ?0)))
+  kb3: f (g (g (g (g (f ?0))))) -> g (g (g (g (f ?0))))
+  kb4: f (g (g (g (g (g (f ?0)))))) -> g (g (g (g (g (f ?0)))))
+proof (completion, normal form g (f a), 1 rewriting steps): $((f (g (f a)) ; d a))
+  f (g (f a))
+  = g (f a)   [d ->]
+faith check: ok
+pl check: ok
+exit code: 0

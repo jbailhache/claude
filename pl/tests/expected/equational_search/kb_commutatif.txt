@@ -1,0 +1,12 @@
+completion: failed (equation that cannot be oriented: plus ?0 ?1 = plus ?1 ?0)
+precedence: plus > zero > a
+  zg: plus zero ?0 -> ?0
+normal forms: plus a zero and a
+incomplete system: rewriting search with the rules
+proof (2 rewriting steps, 4 terms explored): $(((plus a zero ; com a zero) ; zg a))
+  plus a zero
+  = plus zero a   [com ->]
+  = a   [zg ->]
+faith check: ok
+pl check: ok
+exit code: 0

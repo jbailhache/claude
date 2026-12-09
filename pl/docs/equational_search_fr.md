@@ -67,6 +67,10 @@ dans les deux sens.
 **Buts `l = [*]`.** Quand `r` est `[*]`, le chaînage arrière (comme dans `backward_chaining.py`) est
 essayé d'abord ; la réécriture n'est utilisée qu'en cas d'échec.
 
+**Complétion (`--complete`).** Au lieu de chercher, le programme peut d'abord compléter les équations
+en un système de réécriture convergent (complétion de Knuth-Bendix, voir l'option `--complete` à la
+section 5) : chaque but est alors décidé en calculant les formes normales de `l` et de `r`.
+
 **Affichage.** Les termes avec des lambdas sont affichés dans la notation du noyau, avec des indices
 de De Bruijn : `[ … ]` est une lambda, `*` est la variable de la lambda la plus proche, `'*` celle de
 la suivante, et ainsi de suite. Par exemple, `^y ^w (mul (inv y) (mul y w))` s'affiche
@@ -102,6 +106,9 @@ code de sortie 2).
 | `--write SORTIE.prf` | Écrit le script suivi du but et de sa preuve. |
 | `--no-expand` | N'utilise pas les sens expansifs. |
 | `--breadth` | Recherche en largeur : une chaîne du moins d'étapes possible. |
+| `--complete` | Complétion de Knuth-Bendix d'abord : but décidé par les formes normales. |
+| `--precedence S1,S2,…` | Précédence des symboles pour `--complete` (le plus grand d'abord). |
+| `--max-rules N` | Arrête la complétion après N règles créées ; 200 par défaut. |
 
 ## 3. Sortie et codes de sortie
 
@@ -129,9 +136,13 @@ son message est affiché (`backward chaining: no proof (...)`) avant la recherch
 | `no proof found (search space exhausted: …)` | Tous les termes d'au plus `--max-size` nœuds atteignables depuis `l` et `r` ont été explorés, sans rencontre. |
 | `no proof found (terms nested too deeply)` | Les termes sont devenus trop profonds pour Python. |
 
-Un « non » n'est **jamais définitif**. Même quand l'espace de recherche est épuisé, il peut exister
-une chaîne de réécriture qui passe par des termes plus grands, ou une preuve qui n'est pas une chaîne
-de réécriture.
+Un « non » de la recherche n'est **jamais définitif**. Même quand l'espace de recherche est épuisé,
+il peut exister une chaîne de réécriture qui passe par des termes plus grands, ou une preuve qui n'est
+pas une chaîne de réécriture. Avec `--complete`, quand la complétion réussit et que toutes les
+équations ont servi, le message
+`no proof: different normal forms in a complete system, l = r does not follow from the equations`
+est définitif : `l = r` n'est pas une conséquence des équations (une preuve qui utilise d'autres axiomes
+que des équations peut encore exister).
 
 | Code de sortie | Signification |
 |---|---|
@@ -421,6 +432,170 @@ python3 equational_search.py ../tests/scripts/groupe.prf "inv (inv a)" "a" --bre
 ```
 ```
 proof (5 rewriting steps, 316 terms explored): ...
+```
+
+### `--complete`
+
+**Syntaxe.** `--complete` (sans valeur). `--precedence` et `--max-rules` l'impliquent.
+
+**Ce qu'elle fait.** Avant toute recherche, le programme lance une **complétion de Knuth-Bendix** des
+équations :
+
+- Seules les équations *du premier ordre* sont utilisées : symboles appliqués à des arguments,
+  variables jamais appliquées, ni lambda ni `[*]` (par exemple `ss ^x ^y ^z (s x y z = x z (y z))`
+  n'est pas du premier ordre : `x` est appliqué). Les autres sont listées dans
+  `equations not used by completion (not first-order): …`.
+- Chaque équation est orientée en une règle `L -> R` avec `L > R` pour l'**ordre lexicographique sur
+  les chemins** (LPO) défini par une précédence sur les symboles (voir `--precedence`), ce qui garantit
+  que la réécriture termine.
+- Les *paires critiques* (chevauchements de deux règles) sont calculées ; chacune, mise en forme
+  normale, qui n'est pas triviale devient une nouvelle règle ; une règle dont le côté gauche se réécrit
+  par une règle plus récente redevient une équation, et les côtés droits sont gardés en forme normale.
+- Quand il ne reste aucune paire critique, le système est **complet** (terminant et confluent) : deux
+  termes sont égaux par les équations si et seulement s'ils ont la même forme normale.
+
+Chaque règle créée est un **lemme démontré** `& kbN (^v0 ^v1 (preuve))` : sa preuve est une chaîne
+`$(s ; p1 ; …)` d'instances d'axiomes et de lemmes précédents placées dans leur contexte, vérifiée par
+faith à la création du lemme (un axiome qui n'a pas besoin de preuve garde son nom, par exemple
+`assoc`). La preuve du but utilise ces lemmes ; leurs définitions sont affichées (`lemmas used (N):`),
+vérifiées de nouveau avec la preuve, et écrites avant elle par `--write`.
+
+La sortie commence par le résultat de la complétion, la précédence et les règles :
+
+```
+python3 equational_search.py ../tests/scripts/groupe.prf "inv (mul a b)" "mul (inv b) (inv a)" --complete --pl ../src/pl-v15
+```
+```
+completion: complete system of 10 rules, 93 critical pairs processed, 12 rules made
+precedence: inv > mul > e > a > b
+  neutre_g: mul e ?0 -> ?0
+  neutre_d: mul ?0 e -> ?0
+  inv_g: mul (inv ?0) ?0 -> e
+  kb1: inv e -> e
+  inv_d: mul ?0 (inv ?0) -> e
+  assoc: mul (mul ?0 ?1) ?2 -> mul ?0 (mul ?1 ?2)
+  kb2: mul (inv ?0) (mul ?0 ?1) -> ?1
+  kb3: inv (inv ?0) -> ?0
+  kb4: mul ?1 (mul (inv ?1) ?0) -> ?0
+  kb7: inv (mul ?0 ?1) -> mul (inv ?1) (inv ?0)
+lemmas used (4):
+& kb2 (^v0 ^v1 ($((((mul (inv v0) (mul v0 v1) ; assoc (inv v0) v0 v1) ; mul (inv_g v0) v1) ; neutre_g v1)))).
+& kb5 (^v0 ^v1 ($(((mul v0 (mul v1 (inv (mul v0 v1))) ; assoc v0 v1 (inv (mul v0 v1))) ; inv_d (mul v0 v1))))).
+& kb6 (^v0 ^v1 ($((((mul v0 (inv (mul v1 v0)) ; kb2 v1 (mul v0 (inv (mul v1 v0)))) ; mul (inv v1) (kb5 v1 v0)) ; neutre_d (inv v1))))).
+& kb7 (^v0 ^v1 ($(((inv (mul v0 v1) ; kb2 v1 (inv (mul v0 v1))) ; mul (inv v1) (kb6 v1 v0))))).
+proof (completion, normal form mul (inv b) (inv a), 1 rewriting steps): $((inv (mul a b) ; kb7 a b))
+  inv (mul a b)
+  = mul (inv b) (inv a)   [kb7 ->]
+faith check: ok
+pl-v15 check: ok
+```
+
+Ce sont les 10 règles du système complet classique des groupes (en 0,04 s). `kb5` et `kb6` sont des
+lemmes intermédiaires, utilisés par la preuve de `kb7` et qui ne sont plus des règles.
+
+**Résultats.**
+
+| Résultat de la complétion | Formes normales de `l` et `r` | Issue |
+|---|---|---|
+| système complet | égales | preuve `$(l ; … ; r)` : réécriture de `l` jusqu'à la forme normale, puis retour à `r` |
+| système complet | différentes | `no proof: different normal forms in a complete system, …` (code de sortie 1) : **définitif** si toutes les équations ont servi ; sinon la recherche continue |
+| échec (`equation that cannot be oriented: …`, `limit of N rules reached`, `limit of N critical pairs reached`) | égales | preuve (les règles trouvées sont démontrées et terminent) |
+| échec | différentes | `incomplete system: rewriting search with the rules` : la recherche de la section 1 continue, avec les règles démontrées comme équations en plus |
+
+Quand le but n'est pas du premier ordre, la recherche continue avec les règles comme équations en plus.
+
+**Quand l'utiliser.** Pour les théories équationnelles qui ont un système complet pour la LPO (groupes,
+monoïdes, addition de Peano avec `add` définie par récurrence sur son premier argument, …) : les buts
+sont alors décidés aussitôt, avec un « non » définitif, et les lemmes trouvés sont réutilisables. Elle
+est moins utile pour les théories avec commutativité (`plus x y = plus y x` ne peut être orientée par
+aucune LPO), ou dont la complétion ne termine pas.
+
+**Exemples.**
+
+```
+python3 equational_search.py ../tests/scripts/groupe.prf "mul a b" "mul b a" --complete
+```
+```
+...
+normal forms: mul a b and mul b a
+no proof: different normal forms in a complete system, l = r does not follow from the equations
+```
+
+```
+python3 equational_search.py ../tests/scripts/combinateurs.prf "add (suc zero) (suc zero)" "add zero (suc (suc zero))" --complete
+```
+```
+completion: complete system of 4 rules, 4 critical pairs processed, 4 rules made
+precedence: f > g > k > add > suc > zero > a > b
+equations not used by completion (not first-order): ss, eq2
+...
+```
+
+```
+python3 equational_search.py ../tests/scripts/commutatif.prf "plus a zero" "a" --complete
+```
+```
+completion: failed (equation that cannot be oriented: plus ?0 ?1 = plus ?1 ?0)
+precedence: plus > zero > a
+  zg: plus zero ?0 -> ?0
+normal forms: plus a zero and a
+incomplete system: rewriting search with the rules
+proof (2 rewriting steps, 4 terms explored): $(((plus a zero ; com a zero) ; zg a))
+...
+```
+
+### `--precedence S1,S2,…`
+
+**Syntaxe.** `--precedence S1,S2,…` : des symboles séparés par des virgules, sans espace, le plus grand
+d'abord. Elle implique `--complete`.
+
+**Ce qu'elle fait.** Elle fixe la précédence de la LPO : les symboles donnés sont plus grands que tous
+les autres, dans l'ordre donné. Les autres symboles suivent dans l'ordre par défaut : d'abord chaque
+axiome `L = R` est orienté comme il est écrit (le symbole de tête de `L` est rendu plus grand que les
+autres symboles de `R`, ce qui assure `L > R`), puis, entre symboles sans une telle contrainte, les
+symboles unaires d'abord, puis les symboles d'arité plus grande, les constantes en dernier (et, à rang
+égal, dans l'ordre de première apparition).
+
+**Quand l'utiliser.** Quand la précédence par défaut fait échouer la complétion ou l'empêche de
+terminer. La précédence décide des règles créées : avec `mul` plus grand que `inv`, l'équation
+`inv (mul x y) = mul (inv y) (inv x)` ne peut pas être orientée et la complétion des axiomes de groupe
+échoue.
+
+**Exemples.**
+
+```
+python3 equational_search.py ../tests/scripts/groupe.prf "inv (mul a b)" "mul (inv b) (inv a)" --precedence mul,inv,e
+```
+```
+completion: failed (equation that cannot be oriented: inv (mul ?3 ?2) = mul (inv ?2) (inv ?3))
+precedence: mul > inv > e > a > b
+...
+```
+
+La recherche trouve alors une preuve avec les lemmes déjà démontrés.
+
+### `--max-rules N`
+
+**Syntaxe.** `--max-rules N`, où N est un entier positif ; 200 par défaut. Elle implique `--complete`.
+
+**Ce qu'elle fait.** La complétion s'arrête après N règles créées (`limit of N rules reached`). Le
+nombre de paires critiques traitées est borné par `--max` (20000 par défaut).
+
+**Quand l'utiliser.** Quand la complétion ne termine pas, pour borner le temps : par exemple
+`f (g (f x)) = g (f x)` crée les règles `f (g^n (f x)) -> g^n (f x)` pour tout n.
+
+**Exemples.**
+
+```
+python3 equational_search.py ../tests/scripts/divergent.prf "f (g (f a))" "g (f a)" --max-rules 5
+```
+```
+completion: failed (limit of 5 rules reached)
+precedence: f > g > a
+  d: f (g (f ?0)) -> g (f ?0)
+  kb1: f (g (g (f ?0))) -> g (g (f ?0))
+...
+proof (completion, normal form g (f a), 1 rewriting steps): $((f (g (f a)) ; d a))
 ```
 
 ## 6. Choisir un programme de recherche

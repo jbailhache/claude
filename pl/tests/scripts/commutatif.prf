@@ -1,0 +1,4 @@
+# Completion de Knuth-Bendix (equational_search.py --complete) : la commutativite ne peut pas etre
+# orientee, la completion echoue et la recherche par reecriture prend le relais.
+& com ^x ^y (plus x y = plus y x).
+& zg ^x (plus zero x = x).

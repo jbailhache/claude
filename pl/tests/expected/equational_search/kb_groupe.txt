@@ -1,0 +1,23 @@
+completion: complete system of 10 rules, 93 critical pairs processed, 12 rules made
+precedence: inv > mul > e > a > b
+  neutre_g: mul e ?0 -> ?0
+  neutre_d: mul ?0 e -> ?0
+  inv_g: mul (inv ?0) ?0 -> e
+  kb1: inv e -> e
+  inv_d: mul ?0 (inv ?0) -> e
+  assoc: mul (mul ?0 ?1) ?2 -> mul ?0 (mul ?1 ?2)
+  kb2: mul (inv ?0) (mul ?0 ?1) -> ?1
+  kb3: inv (inv ?0) -> ?0
+  kb4: mul ?1 (mul (inv ?1) ?0) -> ?0
+  kb7: inv (mul ?0 ?1) -> mul (inv ?1) (inv ?0)
+lemmas used (4):
+& kb2 (^v0 ^v1 ($((((mul (inv v0) (mul v0 v1) ; assoc (inv v0) v0 v1) ; mul (inv_g v0) v1) ; neutre_g v1)))).
+& kb5 (^v0 ^v1 ($(((mul v0 (mul v1 (inv (mul v0 v1))) ; assoc v0 v1 (inv (mul v0 v1))) ; inv_d (mul v0 v1))))).
+& kb6 (^v0 ^v1 ($((((mul v0 (inv (mul v1 v0)) ; kb2 v1 (mul v0 (inv (mul v1 v0)))) ; mul (inv v1) (kb5 v1 v0)) ; neutre_d (inv v1))))).
+& kb7 (^v0 ^v1 ($(((inv (mul v0 v1) ; kb2 v1 (inv (mul v0 v1))) ; mul (inv v1) (kb6 v1 v0))))).
+proof (completion, normal form mul (inv b) (inv a), 1 rewriting steps): $((inv (mul a b) ; kb7 a b))
+  inv (mul a b)
+  = mul (inv b) (inv a)   [kb7 ->]
+faith check: ok
+pl check: ok
+exit code: 0

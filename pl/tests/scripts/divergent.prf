@@ -1,0 +1,3 @@
+# Completion de Knuth-Bendix (equational_search.py --complete) : la completion ne termine pas
+# (regles f (g^n (f x)) -> g^n (f x) pour tout n), arret a --max-rules.
+& d ^x (f (g (f x)) = g (f x)).

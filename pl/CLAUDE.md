@@ -158,8 +158,27 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `inv (mul a b) = mul (inv b) (inv a)` 9 étapes, 747 termes, 0,13 s (avec un coût expansif de 1 :
   25934 termes ; `--breadth` : pas trouvé en 200000) ; `mul a b = mul b a` : limite de 20000 termes, 2,8 s.
   Option inconnue refusée. Si `r` est `[*]`, chaînage arrière d'abord. « no proof found » n'est jamais
-  définitif. Exemples `tests/scripts/groupe.prf`, `combinateurs.prf` ; 19 cas dans
-  `tests/expected/equational_search/` (`lambda` :
+  définitif. `--complete` (amélioration 2, classe `Completion`, aussi impliquée par `--precedence S1,S2,…`
+  et `--max-rules N`, 200 par défaut ; paires critiques bornées par `--max`) : complétion de Knuth-Bendix des
+  équations du premier ordre (`premier_ordre` : symbole appliqué, variable jamais appliquée, ni lambda ni
+  `[*]`), LPO ; précédence par défaut : chaque axiome orienté comme écrit (tête de L > autres symboles de R,
+  tri topologique, contrainte cyclique ignorée), puis unaires, arités décroissantes, constantes (sinon
+  Peano `adds` s'orientait à l'envers et la complétion échouait) ; inter-réduction (gauche réductible par
+  la nouvelle règle → équation, droite normalisée). Chaque règle = lemme `& kbN (^v0 … ($(s ; p1 ; …)))`
+  (chaîne d'instances d'axiomes et de lemmes en contexte), vérifié une fois par faith puis enregistré dans
+  `faith.macros` comme l'axiome `^v0 … (L = R)` qu'il démontre (sinon chaque usage recalculerait la preuve,
+  faith n'ayant pas de cache) ; axiome sans preuve nécessaire : son nom gardé. Substitution d'un filtrage
+  appliquée une fois (`filtrage=True`), d'un unificateur jusqu'au bout (sinon boucle `?0 → ?1 → ?0`).
+  Système complet : but décidé par formes normales (égales : preuve `$(l ; … ; r)` ; différentes et toutes
+  les équations utilisées : « non » définitif, code 1) ; échec (non orientable, limites) : formes normales
+  égales = preuve, sinon recherche avec les règles démontrées en plus ; lemmes utiles
+  (`lemmes_utiles`) affichés, passés à `bc.verifie` et écrits par `--write` (`bc.ecrit_script`, paramètre
+  `titre_lemmes`). Groupes : système classique de 10 règles (93 paires, 12 règles créées, 0,04 s),
+  `inv (mul a b) = mul (inv b) (inv a)` en une étape `kb7 a b` ; `mul a b = mul b a` : non définitif ;
+  `--precedence mul,inv,e` : échec (non orientable), preuve par la recherche avec les lemmes. Scripts
+  `tests/scripts/commutatif.prf` (non orientable) et `divergent.prf` (`f (g^n (f x)) -> g^n (f x)`).
+  Exemples `tests/scripts/groupe.prf`, `combinateurs.prf` ; 26 cas dans
+  `tests/expected/equational_search/` (+ 2 scripts écrits) (`lambda` :
   pas avec `pl-v12`, qui ne calcule pas la conclusion d'une instance d'axiome sous deux lambdas). Guide
   d'utilisation : `docs/equational_search.md` (anglais) et `docs/equational_search_fr.md` (français).
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`

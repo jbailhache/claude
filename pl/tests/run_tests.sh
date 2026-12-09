@@ -259,6 +259,17 @@ eqs inverse_mul     "$T/groupe.prf" "inv (mul a b)" "mul (inv b) (inv a)"
 eqs largeur         "$T/groupe.prf" "inv (inv a)" "a" --breadth
 eqs sans_expansion  "$T/groupe.prf" "inv (inv a)" "a" --no-expand
 eqs option          "$T/groupe.prf" "inv (inv a)" "a" --depth 3
+# Completion de Knuth-Bendix (amelioration 2) : --complete, --precedence, --max-rules
+eqs kb_groupe       "$T/groupe.prf" "inv (mul a b)" "mul (inv b) (inv a)" --complete
+eqs kb_non          "$T/groupe.prf" "mul a b" "mul b a" --complete
+eqs kb_peano        "$T/combinateurs.prf" "add (suc zero) (suc zero)" "add zero (suc (suc zero))" --complete
+eqs kb_precedence   "$T/groupe.prf" "inv (mul a b)" "mul (inv b) (inv a)" --precedence mul,inv,e
+eqs kb_commutatif   "$T/commutatif.prf" "plus a zero" "a" --complete
+eqs kb_divergent    "$T/divergent.prf" "f (g (f a))" "g (f a)" --max-rules 5
+rm -f "$TMP/kb_ecrit.prf"
+eqs kb_ecrit        "$T/groupe.prf" "mul (inv (inv a)) b" "mul a b" --complete --write "$TMP/kb_ecrit.prf"
+if cmp -s "$TMP/kb_ecrit.prf" "$ROOT/tests/expected/equational_search/kb_ecrit.prf"; then echo "ok   equational_search kb_ecrit (script écrit)"
+else echo "FAIL equational_search kb_ecrit (script écrit)"; fail=1; fi
 rm -f "$TMP/ecrit.prf"
 eqs ecrit           "$T/groupe.prf" "mul (inv a) (mul a b)" "b" --write "$TMP/ecrit.prf"
 if cmp -s "$TMP/ecrit.prf" "$ROOT/tests/expected/equational_search/ecrit.prf"; then echo "ok   equational_search ecrit (script écrit)"

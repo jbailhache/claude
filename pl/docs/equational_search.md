@@ -66,6 +66,10 @@ either orientation.
 **Goals `l = [*]`.** When `r` is `[*]`, backward chaining (as in `backward_chaining.py`) is tried
 first; rewriting is used only if it fails.
 
+**Completion (`--complete`).** Instead of searching, the program can first complete the equations
+into a convergent rewriting system (Knuth-Bendix completion, see the option `--complete` in section 5):
+each goal is then decided by computing the normal forms of `l` and `r`.
+
 **Display.** Terms with lambdas are displayed in the notation of the kernel, with De Bruijn indices:
 `[ … ]` is a lambda, `*` is the variable of the nearest lambda, `'*` the variable of the next one, and
 so on. For example `^y ^w (mul (inv y) (mul y w))` is displayed `[[mul (inv '*) (mul '* *)]]`.
@@ -98,6 +102,9 @@ argument. An unknown option is rejected (`unknown option: …`, exit code 2).
 | `--write OUT.prf` | Write the script followed by the goal and its proof. |
 | `--no-expand` | Do not use the expansive directions. |
 | `--breadth` | Breadth-first search: a chain with the fewest steps. |
+| `--complete` | Knuth-Bendix completion first: goal decided by normal forms. |
+| `--precedence S1,S2,…` | Precedence of the symbols for `--complete` (greatest first). |
+| `--max-rules N` | Stop the completion after N rules made; default 200. |
 
 ## 3. Output and exit codes
 
@@ -125,8 +132,12 @@ message is printed (`backward chaining: no proof (...)`) before the rewriting se
 | `no proof found (search space exhausted: …)` | Every term of at most `--max-size` nodes reachable from `l` and `r` was explored, without meeting. |
 | `no proof found (terms nested too deeply)` | The terms became too deep for Python. |
 
-A "no" is **never definitive**. Even when the search space is exhausted, a rewriting chain through
-larger terms, or a proof that is not a rewriting chain, may exist.
+A "no" of the search is **never definitive**. Even when the search space is exhausted, a rewriting
+chain through larger terms, or a proof that is not a rewriting chain, may exist. With `--complete`,
+when the completion succeeds and every equation was used, the message
+`no proof: different normal forms in a complete system, l = r does not follow from the equations`
+is definitive: `l = r` is not a consequence of the equations (a proof that uses other axioms than
+equations may still exist).
 
 | Exit code | Meaning |
 |---|---|
@@ -413,6 +424,166 @@ python3 equational_search.py ../tests/scripts/groupe.prf "inv (inv a)" "a" --bre
 ```
 ```
 proof (5 rewriting steps, 316 terms explored): ...
+```
+
+### `--complete`
+
+**Syntax.** `--complete` (no value). `--precedence` and `--max-rules` imply it.
+
+**What it does.** Before any search, the program runs a **Knuth-Bendix completion** of the equations:
+
+- Only the *first-order* equations are used: symbols applied to arguments, variables never applied,
+  no lambda and no `[*]` (for example `ss ^x ^y ^z (s x y z = x z (y z))` is not first-order: `x` is
+  applied). The others are listed in `equations not used by completion (not first-order): …`.
+- Each equation is oriented into a rule `L -> R` with `L > R` for the **lexicographic path order**
+  (LPO) given by a precedence on the symbols (see `--precedence`), which guarantees that rewriting
+  terminates.
+- The *critical pairs* (overlaps of two rules) are computed; each one, reduced to normal form, that is
+  not trivial becomes a new rule; a rule whose left-hand side can be rewritten by a newer rule becomes
+  an equation again, and right-hand sides are kept in normal form.
+- When no critical pair remains, the system is **complete** (terminating and confluent): two terms are
+  equal by the equations if and only if they have the same normal form.
+
+Each rule made is a **proved lemma** `& kbN (^v0 ^v1 (proof))`: its proof is a chain `$(s ; p1 ; …)`
+of instances of axioms and of earlier lemmas in their contexts, checked by faith when the lemma is
+made (an axiom that needs no proof keeps its name, for example `assoc`). The proof of the goal uses
+these lemmas; their definitions are printed (`lemmas used (N):`), checked again with the proof, and
+written before it by `--write`.
+
+The output begins with the result of the completion, the precedence and the rules:
+
+```
+python3 equational_search.py ../tests/scripts/groupe.prf "inv (mul a b)" "mul (inv b) (inv a)" --complete --pl ../src/pl-v15
+```
+```
+completion: complete system of 10 rules, 93 critical pairs processed, 12 rules made
+precedence: inv > mul > e > a > b
+  neutre_g: mul e ?0 -> ?0
+  neutre_d: mul ?0 e -> ?0
+  inv_g: mul (inv ?0) ?0 -> e
+  kb1: inv e -> e
+  inv_d: mul ?0 (inv ?0) -> e
+  assoc: mul (mul ?0 ?1) ?2 -> mul ?0 (mul ?1 ?2)
+  kb2: mul (inv ?0) (mul ?0 ?1) -> ?1
+  kb3: inv (inv ?0) -> ?0
+  kb4: mul ?1 (mul (inv ?1) ?0) -> ?0
+  kb7: inv (mul ?0 ?1) -> mul (inv ?1) (inv ?0)
+lemmas used (4):
+& kb2 (^v0 ^v1 ($((((mul (inv v0) (mul v0 v1) ; assoc (inv v0) v0 v1) ; mul (inv_g v0) v1) ; neutre_g v1)))).
+& kb5 (^v0 ^v1 ($(((mul v0 (mul v1 (inv (mul v0 v1))) ; assoc v0 v1 (inv (mul v0 v1))) ; inv_d (mul v0 v1))))).
+& kb6 (^v0 ^v1 ($((((mul v0 (inv (mul v1 v0)) ; kb2 v1 (mul v0 (inv (mul v1 v0)))) ; mul (inv v1) (kb5 v1 v0)) ; neutre_d (inv v1))))).
+& kb7 (^v0 ^v1 ($(((inv (mul v0 v1) ; kb2 v1 (inv (mul v0 v1))) ; mul (inv v1) (kb6 v1 v0))))).
+proof (completion, normal form mul (inv b) (inv a), 1 rewriting steps): $((inv (mul a b) ; kb7 a b))
+  inv (mul a b)
+  = mul (inv b) (inv a)   [kb7 ->]
+faith check: ok
+pl-v15 check: ok
+```
+
+These are the 10 rules of the classical complete system of groups (in 0.04 s). `kb5` and `kb6` are
+intermediate lemmas, used by the proof of `kb7` and no longer rules.
+
+**Results.**
+
+| Result of the completion | Normal forms of `l` and `r` | Outcome |
+|---|---|---|
+| complete system | equal | proof `$(l ; … ; r)`: rewriting of `l` to the normal form, then back to `r` |
+| complete system | different | `no proof: different normal forms in a complete system, …` (exit code 1): **definitive** if every equation was used; otherwise the search goes on |
+| failed (`equation that cannot be oriented: …`, `limit of N rules reached`, `limit of N critical pairs reached`) | equal | proof (the rules found are proved and terminate) |
+| failed | different | `incomplete system: rewriting search with the rules`: the search of section 1 goes on, with the proved rules as extra equations |
+
+When the goal is not first-order, the search goes on with the rules as extra equations.
+
+**When to use it.** For equational theories that have a complete system for the LPO (groups, monoids,
+Peano addition with `add` defined by recursion on its first argument, …): goals are then decided at
+once, with a definitive "no", and the lemmas found can be reused. It is less useful for theories with
+commutativity (`plus x y = plus y x` cannot be oriented by any LPO), or whose completion does not end.
+
+**Examples.**
+
+```
+python3 equational_search.py ../tests/scripts/groupe.prf "mul a b" "mul b a" --complete
+```
+```
+...
+normal forms: mul a b and mul b a
+no proof: different normal forms in a complete system, l = r does not follow from the equations
+```
+
+```
+python3 equational_search.py ../tests/scripts/combinateurs.prf "add (suc zero) (suc zero)" "add zero (suc (suc zero))" --complete
+```
+```
+completion: complete system of 4 rules, 4 critical pairs processed, 4 rules made
+precedence: f > g > k > add > suc > zero > a > b
+equations not used by completion (not first-order): ss, eq2
+...
+```
+
+```
+python3 equational_search.py ../tests/scripts/commutatif.prf "plus a zero" "a" --complete
+```
+```
+completion: failed (equation that cannot be oriented: plus ?0 ?1 = plus ?1 ?0)
+precedence: plus > zero > a
+  zg: plus zero ?0 -> ?0
+normal forms: plus a zero and a
+incomplete system: rewriting search with the rules
+proof (2 rewriting steps, 4 terms explored): $(((plus a zero ; com a zero) ; zg a))
+...
+```
+
+### `--precedence S1,S2,…`
+
+**Syntax.** `--precedence S1,S2,…`: symbols separated by commas, without spaces, the greatest first.
+It implies `--complete`.
+
+**What it does.** It fixes the precedence of the LPO: the symbols given are greater than all the
+others, in the order given. The other symbols follow in the default order: first each axiom `L = R` is
+oriented as it is written (the head symbol of `L` is made greater than the other symbols of `R`, which
+ensures `L > R`), then, between symbols without such a constraint, unary symbols first, then symbols
+of higher arity, constants last (and, at equal rank, in the order of first appearance).
+
+**When to use it.** When the default precedence makes the completion fail or not end. The precedence
+decides which rules are made: with `mul` greater than `inv`, the equation
+`inv (mul x y) = mul (inv y) (inv x)` cannot be oriented and the completion of the group axioms fails.
+
+**Examples.**
+
+```
+python3 equational_search.py ../tests/scripts/groupe.prf "inv (mul a b)" "mul (inv b) (inv a)" --precedence mul,inv,e
+```
+```
+completion: failed (equation that cannot be oriented: inv (mul ?3 ?2) = mul (inv ?2) (inv ?3))
+precedence: mul > inv > e > a > b
+...
+```
+
+The search then finds a proof with the lemmas already proved.
+
+### `--max-rules N`
+
+**Syntax.** `--max-rules N`, where N is a positive integer; the default is 200. It implies
+`--complete`.
+
+**What it does.** The completion stops after N rules made (`limit of N rules reached`). The number of
+critical pairs processed is bounded by `--max` (default 20000).
+
+**When to use it.** When the completion does not end, to keep the time bounded: for example
+`f (g (f x)) = g (f x)` makes the rules `f (g^n (f x)) -> g^n (f x)` for every n.
+
+**Examples.**
+
+```
+python3 equational_search.py ../tests/scripts/divergent.prf "f (g (f a))" "g (f a)" --max-rules 5
+```
+```
+completion: failed (limit of 5 rules reached)
+precedence: f > g > a
+  d: f (g (f ?0)) -> g (f ?0)
+  kb1: f (g (g (f ?0))) -> g (g (f ?0))
+...
+proof (completion, normal form g (f a), 1 rewriting steps): $((f (g (f a)) ; d a))
 ```
 
 ## 6. Choosing a search program
