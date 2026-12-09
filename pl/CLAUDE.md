@@ -103,7 +103,8 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   recherche en largeur bidirectionnelle ; preuve `$(l ; C1[A t…] ; … )` revérifiée par `faith` et `pl`. Si
   `r` est `[*]`, chaînage arrière d'abord. « no proof found » n'est jamais définitif. Exemples
   `tests/scripts/groupe.prf`, `combinateurs.prf` ; 13 cas dans `tests/expected/equational_search/` (`lambda` :
-  pas avec `pl-v12`, qui ne calcule pas la conclusion d'une instance d'axiome sous deux lambdas).
+  pas avec `pl-v12`, qui ne calcule pas la conclusion d'une instance d'axiome sous deux lambdas). Guide
+  d'utilisation : `docs/equational_search.md` (anglais) et `docs/equational_search_fr.md` (français).
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
   (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` / `pl-v15` (ajoute un test de `-p`). Sorties
   attendues dans `tests/expected/`, remplacées par `tests/expected/<version>/` quand il existe (`pl-v15`

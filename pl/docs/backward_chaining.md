@@ -1,7 +1,7 @@
 # backward_chaining.py — user guide
 
 *French version: [backward_chaining_fr.md](backward_chaining_fr.md). See also
-[forward_chaining.md](forward_chaining.md).*
+[forward_chaining.md](forward_chaining.md) and [equational_search.md](equational_search.md).*
 
 `python/backward_chaining.py` searches automatically for a proof of a goal `l = r` from the axioms of
 a Proof Logic script, by **backward chaining**. It starts from the goal, looks for an axiom whose

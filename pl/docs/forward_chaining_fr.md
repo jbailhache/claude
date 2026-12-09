@@ -1,7 +1,7 @@
 # forward_chaining.py — guide d'utilisation
 
 *Version anglaise : [forward_chaining.md](forward_chaining.md). Voir aussi
-[backward_chaining_fr.md](backward_chaining_fr.md).*
+[backward_chaining_fr.md](backward_chaining_fr.md) et [equational_search_fr.md](equational_search_fr.md).*
 
 `python/forward_chaining.py` cherche automatiquement une preuve d'un but `l = r` à partir des axiomes
 d'un script de logique démonstrative, par **chaînage avant**. Il part des faits (axiomes sans
