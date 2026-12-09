@@ -64,6 +64,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   --term-depth 5 --exclude p2,p3` : AK, RPA, MP en 0,06 s. Exemples avec RPA : `sh tests/rpa_tests.sh [pl-v1x]`
   (`pl-v15` par défaut ; 11 exemples et le script écrit par `--write`, attendus dans `tests/expected/rpa/` ; aussi lancé par
   `tests/run_tests.sh` avec la version testée, lignes `ok   rpa …`). Testé par `tests/run_tests.sh` (66 cas, attendus dans `tests/expected/backward_chaining/`, scripts `famille.prf` et `tests/scripts/`).
+  Guide d'utilisation : `docs/backward_chaining.md` (anglais) et `docs/backward_chaining_fr.md` (français).
   `forward_chaining.py` : chaînage avant (approche 2) ; mêmes clauses, buts, preuves et options que
   `backward_chaining.py` sauf `--why`, `--shortest`, `--id` (`--pl`, `--trace`, `--max N` faits, `--share`,
   `--term-depth N`, `--exclude`, `--write`, buts `?x` et `l = top`). Saturation semi-naïve à partir des faits

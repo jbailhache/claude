@@ -1,6 +1,7 @@
 # forward_chaining.py — user guide
 
-*French version: [forward_chaining_fr.md](forward_chaining_fr.md).*
+*French version: [forward_chaining_fr.md](forward_chaining_fr.md). See also
+[backward_chaining.md](backward_chaining.md).*
 
 `python/forward_chaining.py` searches automatically for a proof of a goal `l = r` from the axioms of
 a Proof Logic script, by **forward chaining**. It starts from the facts (axioms without premise),
