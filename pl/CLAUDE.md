@@ -71,19 +71,26 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   moins de passes. Décompositions utilisées : celles dont la conclusion a une signature (tête, arité)
   pertinente (celle du but, puis celles des prémisses, point fixe ; conclusion variable toujours), sinon
   `plus x y z (plus (s x) y (s z))` se lirait avec la conclusion `s z`. Datalog : « no proof (saturation
-  complete …) » définitif (aussi `fonction_infinie.prf`, sans fait). Non guidé par le but : `clauses.prf`
-  `"thm (imp p1 p1)" --term-depth 5` 0,55 s, `safe_logic.prf` `"imp p1 p1" --term-depth 4 --exclude p2,p3,bot`
-  1,9 s, mais `top (imp p1 F)` à la profondeur 5 ne termine pas en 10 min (chaînage arrière : 0,06 s) ;
+  complete …) » définitif (aussi `fonction_infinie.prf`, sans fait). Jointures (point 2) : index des faits par
+  signature de tête et, par position d'argument, par forme de l'argument (position la plus sélective, faits dans
+  l'ordre de découverte : mêmes preuves) ; prémisse de la passe précédente d'abord, puis celle qui a le moins de
+  candidats ; jointure coupée dès que la conclusion serait écartée, testé sans construire le terme résolu
+  (`trop_profond`, `contient_s`) ; fait clos filtré sans test d'occurrence (`filtre`). Non guidé par le but :
+  `clauses.prf` `"thm (imp p1 p1)" --term-depth 5` 0,05 s (0,6 s avant le point 2), `"thm ?x" --term-depth 5`
+  (46 réponses) 0,3 s, `safe_logic.prf` `"imp p1 p1" --term-depth 4 --exclude p2,p3,bot` 0,06 s (1,9 s),
+  mais `top (imp p1 F)` à la profondeur 5 atteint la limite de 100 000 faits (chaînage arrière : 0,06 s) ;
   `--term-depth` écarte des faits généraux (`plus (s (s zero)) ?y …`) dont des instances seraient des
   réponses. `--magic` : saturation guidée par le but (magic sets / magic templates) : demandes (buts avec
   variables, graine = le but) saturées avec les faits, clause appliquée seulement à une demande (toutes ses
   décompositions, via `bc.Index`/`bc.essais`), chaque prémisse atteinte dans la jointure devient une demande
   (généralisée au-delà de `--term-depth`), jointure coupée dès que la conclusion serait écartée ; `--max` compte
-  faits + demandes. Mêmes réponses que sans `--magic` et que le chaînage arrière (14 buts comparés) ;
-  `top (imp p1 F)` profondeur 5 `--exclude p2,p3` : 7,6 s ; `imp (imp (imp ?p bot) bot) ?p top --term-depth 3`
-  sans `--exclude` : 0,2 s (sans `--magic` : plus de 110 s) ; `safe_logic` `imp p1 p1` : 0,4 s ; mais
-  `clauses.prf` `thm (imp p1 p1)` : 5,4 s (0,55 s sans) ; sans `--term-depth`, demandes infinies possibles
-  (`fonction_infinie.prf`, comme le chaînage arrière). 24 cas dans `tests/expected/forward_chaining/` (+ script écrit). Exemples :
+  faits + demandes ; ordre des jointures : d'abord une prémisse déjà demandée, la moins de candidats. Mêmes
+  réponses que sans `--magic` et que le chaînage arrière (14 buts comparés) ; `top (imp p1 F)` profondeur 5 :
+  0,09 s avec ou sans `--exclude p2,p3` (7,6 s avant le point 2) ; `imp (imp (imp ?p bot) bot) ?p top
+  --term-depth 3` sans `--exclude` : 0,08 s (sans `--magic` : 1,3 s) ; `safe_logic` `imp p1 p1` : 0,06 s ;
+  `clauses.prf` `thm (imp p1 p1)` : 0,85 s (0,05 s sans) ; `thm ?x` profondeur 5 : 75 s, 5878 demandes
+  (but sans argument clos : `--magic` inutile) ; sans `--term-depth`, demandes infinies possibles
+  (`fonction_infinie.prf`, comme le chaînage arrière). 25 cas dans `tests/expected/forward_chaining/` (+ script écrit). Exemples :
   `sh tests/forward_chaining_tests.sh [pl-v1x]` (`pl-v15` par défaut ; 18 exemples et le script écrit, attendus
   dans `tests/expected/forward_chaining_examples/` ; aussi lancé par `tests/run_tests.sh` avec la version testée,
   lignes `ok   forward_chaining_tests …`).

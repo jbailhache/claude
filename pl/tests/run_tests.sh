@@ -183,6 +183,7 @@ fc magic_limite     "$T/fonction_infinie.prf" "p zero" --magic --max 50
 fc magic_deriv32    ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --share --magic
 fc magic_safe_mp    ../scripts/safe_logic.prf "imp p1 p1" --term-depth 4 --exclude p2,p3,bot --share --magic
 fc magic_rpa_var    ../scripts/safe_logic.prf "imp (imp (imp ?p bot) bot) ?p" top --term-depth 3 --magic
+fc magic_ak_rpa     ../scripts/safe_logic.prf "top (imp p1 (imp (imp (imp p1 bot) bot) p1))" --term-depth 5 --magic
 rm -f "$TMP/ecrit.prf"
 fc ecrit            famille.prf "grandparent allan charles" --write "$TMP/ecrit.prf"
 if cmp -s "$TMP/ecrit.prf" "$ROOT/tests/expected/forward_chaining/ecrit.prf"; then echo "ok   forward_chaining ecrit (script écrit)"
