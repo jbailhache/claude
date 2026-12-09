@@ -93,7 +93,8 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   (`fonction_infinie.prf`, comme le chaînage arrière). 25 cas dans `tests/expected/forward_chaining/` (+ script écrit). Exemples :
   `sh tests/forward_chaining_tests.sh [pl-v1x]` (`pl-v15` par défaut ; 18 exemples et le script écrit, attendus
   dans `tests/expected/forward_chaining_examples/` ; aussi lancé par `tests/run_tests.sh` avec la version testée,
-  lignes `ok   forward_chaining_tests …`).
+  lignes `ok   forward_chaining_tests …`). Guide d'utilisation (syntaxe, exemples, chaque option : syntaxe, quand
+  l'utiliser, exemples) : `docs/forward_chaining.md` (anglais) et `docs/forward_chaining_fr.md` (français).
   `equational_search.py` : buts `l = r` quelconques par réécriture (point 9) ; `python3 equational_search.py
   FICHIER.prf "l" "r" [--pl ../src/pl-v15] [--max N] [--max-size N] [--trace] [--write SORTIE.prf]`. Axiomes
   `^x… (L = R)` utilisés dans les deux sens (source non réduite à une variable, variables de la cible dans la

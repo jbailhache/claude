@@ -1,0 +1,395 @@
+# forward_chaining.py — guide d'utilisation
+
+*Version anglaise : [forward_chaining.md](forward_chaining.md).*
+
+`python/forward_chaining.py` cherche automatiquement une preuve d'un but `l = r` à partir des axiomes
+d'un script de logique démonstrative, par **chaînage avant**. Il part des faits (axiomes sans
+prémisse), applique les axiomes aux faits déjà connus, passe après passe, et s'arrête quand le but est
+trouvé ou quand aucun fait nouveau n'apparaît (saturation). La recherche est extérieure au noyau.
+Chaque preuve trouvée est une expression de logique démonstrative, revérifiée par `faith.py` et, avec
+`--pl`, par l'implémentation en C.
+
+Le programme lit les mêmes axiomes, accepte les mêmes buts et écrit les mêmes preuves que
+`backward_chaining.py`. Les deux programmes diffèrent par la stratégie de recherche et par certaines
+options.
+
+## 1. Axiomes utilisés
+
+Un axiome `& nom (...)` du script est utilisé s'il a l'une de ces formes. Ici, les `Pi` sont les
+prémisses et `C` est la conclusion.
+
+| Forme | Exemple |
+|---|---|
+| Clause de Horn `^x… (P1 (… (Pk C))) = [*]` | `& gp ^x ^y ^z (parent x y (parent y z (grandparent x z)) = [*]).` |
+| Fait (clause de Horn sans prémisse) | `& f1 (parent allan brenda = [*]).` |
+| Clause gardée `^x… (P1 (… (Pk (C = [*]))))` | `& AK (^a ^b (prop a (prop b (thm (imp a (imp b a)) = [*])))).` |
+| Clause de valeur `^x… (P1 (… C)) = V`, avec `V` clos (par exemple `top`) | `& RPA ^p (prop p (imp (imp (imp p bot) bot) p) = top).` |
+| Clause à prémisse variable (ordre supérieur) | `& MP ^p ^q (prop p (prop q (imp p q (p q))) = I).` |
+
+Tout autre axiome est signalé par `axiom ignored (...)` et n'est pas utilisé. Exemples de scripts :
+`python/famille.prf`, `tests/scripts/*.prf`, `scripts/clauses.prf`, `scripts/safe_logic.prf`.
+
+## 2. Syntaxe de la commande
+
+Lancer le programme depuis le répertoire `python/` :
+
+```
+python3 forward_chaining.py FICHIER.prf "l" ["r"] [options]
+```
+
+| Argument | Signification |
+|---|---|
+| `FICHIER.prf` | Le script qui contient les axiomes. |
+| `"l"` | Le côté gauche du but, en syntaxe de logique démonstrative et entre guillemets. Les variables s'écrivent `?x`, `?y`, … (par exemple `"ancestor allan ?x"`). |
+| `"r"` | Le côté droit du but (facultatif). Par défaut, c'est `[*]`. Sinon, ce doit être le côté droit `V` d'une clause de valeur (par exemple `top`). |
+
+Les options peuvent être placées n'importe où sur la ligne de commande. Une option qui prend une
+valeur (`--max N`) prend l'argument suivant.
+
+| Option | Description courte |
+|---|---|
+| `--pl CHEMIN` | Vérifie aussi chaque preuve avec l'implémentation en C. |
+| `--trace` | Affiche chaque fait trouvé (et, avec `--magic`, chaque demande). |
+| `--max N` | S'arrête après N faits (+ demandes avec `--magic`) ; 100000 par défaut. |
+| `--share` | Définit une seule fois, comme lemme, chaque sous-preuve répétée. |
+| `--term-depth N` | Écarte les faits dont les termes sont plus profonds que N. |
+| `--exclude S1,S2,…` | Écarte les faits qui contiennent l'un de ces symboles. |
+| `--write SORTIE.prf` | Écrit le script suivi du but et de sa preuve. |
+| `--magic` | Saturation guidée par le but (magic sets). |
+
+`--why`, `--shortest` et `--id` n'existent que dans `backward_chaining.py` ; ici, elles provoquent
+l'erreur `unknown option` (code de sortie 2).
+
+## 3. Sortie et codes de sortie
+
+**But sans variable.** Le programme affiche la preuve, puis les vérifications :
+
+```
+proof (depth 2, 2 passes): $(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles)
+faith check: ok
+```
+
+La profondeur est celle de l'arbre de preuve. Le nombre de passes est le nombre de passes de
+saturation nécessaires : chaque fait garde sa première preuve, donc la preuve trouvée a le moins de
+passes.
+
+**But avec variables.** Le programme affiche toutes les réponses, chacune avec sa preuve et ses
+vérifications, puis le nombre de réponses :
+
+```
+answer 1: ancestor allan brenda   (x = brenda)
+proof (depth 2): $(f1 (ancestor allan brenda) ; anc1 allan brenda)
+faith check: ok
+...
+7 answer(s), full list (saturation complete: 23 facts, 5 passes)
+```
+
+**Messages de fin de recherche.**
+
+| Message | Signification |
+|---|---|
+| `saturation complete` | Tous les faits qu'on peut déduire ont été trouvés. `no proof (...)` est alors un non définitif, et `full list` signifie que toutes les réponses sont données. |
+| `limit of N facts reached` | La recherche s'est arrêtée sur `--max`. |
+| `facts with terms deeper than N … discarded` | Des faits ont été écartés par `--term-depth` ou `--exclude`. |
+
+Dans les deux derniers cas, le résultat n'est pas définitif : `no proof found` ou
+`list possibly incomplete`.
+
+| Code de sortie | Signification |
+|---|---|
+| 0 | Preuve trouvée (ou au moins une réponse). |
+| 1 | Pas de preuve (ou aucune réponse). |
+| 2 | Erreur dans la commande (argument manquant, option inconnue, côté droit non traité, etc.). |
+| 3 | Une preuve n'a pas passé la vérification. |
+
+## 4. Exemples
+
+```
+python3 forward_chaining.py famille.prf "grandparent allan charles"
+python3 forward_chaining.py famille.prf "grandparent brenda eve"
+python3 forward_chaining.py famille.prf "ancestor allan ?x"
+python3 forward_chaining.py famille.prf "ancestor ?x ?y"
+python3 forward_chaining.py ../tests/scripts/nat.prf "nat (s (s zero))"
+```
+
+Le deuxième exemple donne un non définitif, parce que le script n'a pas de symbole de fonction :
+
+```
+no proof (saturation complete: 12 facts, 3 passes)
+```
+
+Avec des symboles de fonction (par exemple `s` dans `nat.prf` ou `imp` dans `clauses.prf`), le nombre
+de faits peut être infini. Il faut alors utiliser `--term-depth`, `--exclude` ou `--max` (voir
+ci-dessous).
+
+## 5. Options
+
+### `--pl CHEMIN`
+
+**Syntaxe.** `--pl CHEMIN_DE_PL`, où `CHEMIN_DE_PL` est une implémentation en C compilée
+(`../src/pl-v15`, `../src/pl-v14`, …).
+
+**Quand l'utiliser.** Quand la preuve doit être acceptée par l'implémentation de référence, et pas
+seulement par `faith.py` : par exemple avant de publier une preuve ou de l'écrire dans un script.
+L'implémentation en C doit d'abord être compilée (`cd ../src && make`, ou
+`cc -O2 -DGLOBAL -o pl-v15 pl-v15.c`).
+
+**Exemples.**
+
+```
+python3 forward_chaining.py famille.prf "grandparent allan charles" --pl ../src/pl-v15
+```
+```
+proof (depth 2, 2 passes): $(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles)
+faith check: ok
+pl-v15 check: ok
+```
+
+```
+python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --pl ../src/pl-v15
+```
+
+### `--trace`
+
+**Syntaxe.** `--trace` (sans valeur).
+
+**Quand l'utiliser.** Pour comprendre comment la recherche progresse, ou pourquoi elle ne se termine
+pas : chaque fait nouveau est affiché sous la forme `fact: ...`, et, avec `--magic`, chaque demande
+nouvelle sous la forme `demand: ...`. Sur une grande recherche, la sortie est très longue ; à
+utiliser sur de petits scripts, ou avec `--max`.
+
+**Exemples.**
+
+```
+python3 forward_chaining.py ../tests/scripts/nat.prf "nat (s (s zero))" --trace
+```
+```
+fact: nat zero
+fact: nat (s zero)
+fact: nat (s (s zero))
+proof (depth 3, 3 passes): $($(z0 (nat (s zero)) ; zs zero) (nat (s (s zero))) ; zs (s zero))
+faith check: ok
+```
+
+```
+python3 forward_chaining.py famille.prf "grandparent allan charles" --magic --trace
+```
+```
+demand: grandparent allan charles
+demand: parent allan ?0
+fact: parent allan brenda
+fact: parent allan frank
+demand: parent brenda charles
+demand: parent frank charles
+fact: parent brenda charles
+fact: grandparent allan charles
+proof (depth 2, 5 passes): $(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles)
+faith check: ok
+```
+
+### `--max N`
+
+**Syntaxe.** `--max N`, où N est un entier positif. La valeur par défaut est 100000. Avec `--magic`,
+N compte ensemble les faits et les demandes.
+
+**Quand l'utiliser.** Pour borner le temps et la mémoire d'une recherche qui peut ne pas se terminer :
+avec des symboles de fonction et sans `--term-depth`, ou avec `--magic` et sans `--term-depth` (les
+demandes peuvent alors croître sans fin). Une petite valeur sert aussi à voir les premiers faits ou
+les premières réponses. Quand la limite est atteinte, le résultat n'est pas définitif.
+
+**Exemples.**
+
+```
+python3 forward_chaining.py ../tests/scripts/nat.prf "nat ?n" --max 3
+```
+```
+...
+3 answer(s), list possibly incomplete (limit of 3 facts reached; 3 facts, 4 passes)
+```
+
+```
+python3 forward_chaining.py ../tests/scripts/fonction_infinie.prf "p zero" --magic --max 50
+```
+```
+no proof found (limit of 50 facts + demands reached; 0 facts, 50 demands, 50 passes)
+```
+
+### `--share`
+
+**Syntaxe.** `--share` (sans valeur).
+
+**Quand l'utiliser.** Quand la preuve est longue et répète des sous-preuves, ce qui est fréquent en
+logique (le même lemme `prop` ou `thm` utilisé plusieurs fois). Chaque sous-preuve répétée est
+définie une seule fois, sous la forme `& lemma1 (...).`, avant la preuve. La preuve devient plus
+courte et plus lisible, et elle est toujours vérifiée.
+
+**Exemples.**
+
+```
+python3 forward_chaining.py ../tests/scripts/partage.prf "common brenda charles eve" --share
+```
+```
+& lemma1 ($(p3 ($(p4 (ancestor dave eve) ; anc1 dave eve) (ancestor charles eve)) ; anc2 charles dave eve)).
+sharing: 1 lemma(s), 223 characters instead of 307
+proof (depth 5, 4 passes): $($(p2 (lemma1 (ancestor brenda eve)) ; anc2 brenda charles eve) (lemma1 (common brenda charles eve)) ; com brenda charles eve)
+faith check: ok
+```
+
+```
+python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --share
+```
+
+Cet exemple retrouve la preuve de `scripts/deriv32.prf` (AS, AK, MP) en 5 lemmes : 607 caractères au
+lieu de 2202.
+
+### `--term-depth N`
+
+**Syntaxe.** `--term-depth N`, où N est un entier positif. La profondeur d'un fait est celle de son
+argument le plus profond ; un symbole ou une variable a la profondeur 1, et `s (s zero)` a la
+profondeur 3.
+
+**Quand l'utiliser.** Chaque fois que le script a des symboles de fonction (`s`, `imp`, …). Sans
+cette option, le nombre de faits est infini et la recherche ne s'arrête que sur `--max`. Choisir N au
+moins égal à la profondeur des termes dont la preuve a besoin. Si N est trop petit, la preuve n'est
+pas trouvée. Si N est trop grand, la recherche est lente. Les faits plus profonds que N sont écartés,
+donc le résultat n'est alors pas définitif. Avec `--magic`, une demande plus profonde que N est
+généralisée ; aucune réponse n'est perdue à cause de cela.
+
+**Exemples.**
+
+```
+python3 forward_chaining.py ../tests/scripts/peano.prf "plus ?a ?b (s (s zero))" --term-depth 3
+```
+```
+answer 1: plus zero (s (s zero)) (s (s zero))   (a = zero, b = s (s zero))
+...
+answer 3: plus (s (s zero)) zero (s (s zero))   (a = s (s zero), b = zero)
+...
+3 answer(s), list possibly incomplete (facts with terms deeper than 3 discarded; 3 facts, 4 passes)
+```
+
+Avec `--term-depth 2`, le même but ne donne que 2 réponses : la troisième,
+`plus (s (s zero)) zero (s (s zero))`, a la profondeur 3 et elle est écartée.
+
+```
+python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5
+python3 forward_chaining.py ../scripts/clauses.prf "thm ?x" --term-depth 4
+```
+
+### `--exclude S1,S2,…`
+
+**Syntaxe.** `--exclude S1,S2,...` : une liste de symboles séparés par des virgules, sans espace.
+
+**Quand l'utiliser.** Quand le script a plusieurs atomes ou constantes et que la preuve n'a pas besoin
+de certains d'entre eux. Dans `safe_logic.prf`, par exemple, la preuve de `imp p1 p1` n'utilise ni
+`p2`, ni `p3`, ni `bot`, mais la saturation construirait toutes les formules avec ces atomes. Les
+exclure réduit beaucoup le nombre de faits. Il ne faut pas exclure un symbole dont la preuve a besoin.
+Les faits écartés rendent le résultat non définitif.
+
+**Exemples.**
+
+```
+python3 forward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 4 --exclude p2,p3,bot
+```
+
+```
+python3 forward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp ?p bot) bot) ?p" top --term-depth 3 --exclude p2,p3
+```
+```
+answer 1: imp (imp (imp p1 bot) bot) p1   (p = p1)
+proof (depth 2): $(prop1 (imp (imp (imp p1 bot) bot) p1) ; RPA p1)
+faith check: ok
+answer 2: imp (imp (imp bot bot) bot) bot   (p = bot)
+proof (depth 2): $(propbot (imp (imp (imp bot bot) bot) bot) ; RPA bot)
+faith check: ok
+2 answer(s), list possibly incomplete (facts with terms deeper than 3 or with an excluded symbol (p2, p3) discarded; 88 facts, 5 passes)
+```
+
+Le second exemple montre aussi un but dont le côté droit est `top` (clause de valeur RPA).
+
+### `--write SORTIE.prf`
+
+**Syntaxe.** `--write SORTIE.prf`, où `SORTIE.prf` doit être différent du script d'entrée.
+
+**Quand l'utiliser.** Pour garder la preuve trouvée sous la forme d'un script de logique
+démonstrative que l'implémentation en C peut lire. Le fichier de sortie contient le script d'entrée,
+puis le but (`$((l) = (r)).`) et sa preuve (ou, pour un but avec variables, chaque réponse avec sa
+preuve). Avec `--pl`, le script écrit est revérifié par l'implémentation en C. Le script n'est pas
+écrit si une preuve n'a pas passé la vérification.
+
+**Exemples.**
+
+```
+python3 forward_chaining.py famille.prf "grandparent allan charles" --write gp.prf --pl ../src/pl-v15
+```
+```
+proof (depth 2, 2 passes): $(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles)
+faith check: ok
+pl-v15 check: ok
+script written: gp.prf (1 proof(s))
+pl-v15 check of gp.prf: ok
+```
+
+Fin de `gp.prf` :
+
+```
+# ---- Proofs found by forward_chaining.py, goal: grandparent allan charles ----
+$((grandparent allan charles) = ([*])).
+$(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles).
+```
+
+```
+python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --share --write thm.prf
+```
+
+Avec `--share`, les lemmes sont écrits avant la preuve.
+
+### `--magic`
+
+**Syntaxe.** `--magic` (sans valeur).
+
+**Quand l'utiliser.** Quand le but a des arguments clos (constants) et que la saturation sans cette
+option construit beaucoup de faits inutiles pour ce but. Sans `--magic`, la saturation n'est pas
+guidée par le but : elle construit tous les faits (dans les limites de `--term-depth` et de
+`--exclude`). Avec `--magic`, le programme sature des « demandes » en même temps que les faits. La
+première demande est le but, et un axiome n'est appliqué que pour répondre à une demande. Les réponses
+sont les mêmes que sans `--magic`.
+
+Temps mesurés :
+
+| But | Sans `--magic` | Avec `--magic` |
+|---|---|---|
+| `top (imp p1 (imp (imp (imp p1 bot) bot) p1))`, `--term-depth 5` | s'arrête sur la limite de 100000 faits | 0,09 s |
+| `imp (imp (imp ?p bot) bot) ?p top`, `--term-depth 3` | 1,3 s | 0,08 s |
+| `thm ?x`, `--term-depth 5` (`clauses.prf`) | 0,3 s | 75 s |
+
+**Ne pas l'utiliser** quand tous les arguments du but sont des variables (`thm ?x`) : les demandes ne
+guident alors rien et elles sont très nombreuses. Sans `--term-depth`, les demandes peuvent croître
+sans fin, comme les appels en chaînage arrière (`fonction_infinie.prf`) ; il faut alors utiliser
+`--term-depth` ou `--max`.
+
+**Exemples.**
+
+```
+python3 forward_chaining.py ../scripts/safe_logic.prf "top (imp p1 (imp (imp (imp p1 bot) bot) p1))" --term-depth 5 --magic
+```
+```
+proof (depth 6, 15 passes): $($($($(prop1 (propbot (prop (imp p1 bot))) ; propimp p1 bot) ...
+faith check: ok
+```
+
+```
+python3 forward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp ?p bot) bot) ?p" top --term-depth 3 --magic
+python3 forward_chaining.py famille.prf "ancestor allan ?x" --magic
+```
+
+## 6. Choisir entre chaînage avant et chaînage arrière
+
+| Situation | Conseil |
+|---|---|
+| Script sans symbole de fonction (Datalog) | Les deux programmes se terminent ; un « non » est définitif. |
+| But avec beaucoup de variables, toutes les réponses voulues (`thm ?x`, `ancestor ?x ?y`) | `forward_chaining.py` sans `--magic`. |
+| But avec des arguments clos dans un grand espace de recherche | `backward_chaining.py`, ou `forward_chaining.py --magic`. |
+| Preuve la plus courte voulue | `backward_chaining.py --shortest` (avec `forward_chaining.py`, la preuve trouvée a le moins de passes). |
+| Explication d'un échec | `backward_chaining.py --why`. |
+| Axiomes récursifs à gauche (`anc3` de `famille.prf`) | Les deux programmes les traitent. |
