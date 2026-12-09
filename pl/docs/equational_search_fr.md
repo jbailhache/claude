@@ -90,8 +90,9 @@ python3 equational_search.py FICHIER.prf "l" "r" [options]
 | `"l"` | Le côté gauche du but, en syntaxe de logique démonstrative et entre guillemets. |
 | `"r"` | Le côté droit du but (obligatoire). Ce peut être un terme quelconque, ou `[*]`. |
 
-Les variables dans le but (`?x`) ne sont pas traitées : `l` et `r` doivent être des termes clos (ils
-peuvent contenir des lambdas).
+Les variables dans le but (`?x`, `?y`, …) sont traitées par surréduction (section 5b) : le programme
+donne alors des valeurs des variables avec leurs preuves. Sans variable, `l` et `r` sont des termes clos
+(ils peuvent contenir des lambdas).
 
 Les options peuvent être placées n'importe où sur la ligne de commande. Une option qui prend une
 valeur (`--max N`) prend l'argument suivant. Une option inconnue est refusée (`unknown option: …`,
@@ -109,6 +110,7 @@ code de sortie 2).
 | `--complete` | Complétion de Knuth-Bendix d'abord : but décidé par les formes normales. |
 | `--precedence S1,S2,…` | Précédence des symboles pour `--complete` (le plus grand d'abord). |
 | `--max-rules N` | Arrête la complétion après N règles créées ; 200 par défaut. |
+| `--answers N` | But avec variables : s'arrête après N réponses ; 10 par défaut. |
 
 ## 3. Sortie et codes de sortie
 
@@ -148,7 +150,7 @@ que des équations peut encore exister).
 |---|---|
 | 0 | Preuve trouvée. |
 | 1 | Pas de preuve trouvée. |
-| 2 | Erreur dans la commande (mauvais nombre d'arguments, variables dans le but, etc.). |
+| 2 | Erreur dans la commande (mauvais nombre d'arguments, variables dans le but avec `r` = `[*]`, etc.). |
 | 3 | La preuve n'a pas passé la vérification (ou le script n'a pas pu être écrit). |
 
 ## 4. Exemples
@@ -598,10 +600,110 @@ precedence: f > g > a
 proof (completion, normal form g (f a), 1 rewriting steps): $((f (g (f a)) ; d a))
 ```
 
+## 5b. Buts avec variables
+
+**Syntaxe.** Les variables s'écrivent `?x`, `?y`, … dans `l`, dans `r` ou dans les deux (un nom utilisé
+des deux côtés est la même variable), par exemple `"mul ?x a" "e"`. `l` et `r` doivent alors être des
+termes du premier ordre (symboles appliqués à des arguments, sans lambda) ; `r` ne peut pas être `[*]`
+(pour les buts `l = [*]` avec variables, utiliser `backward_chaining.py` ou `forward_chaining.py` : le
+message est `goal variables with r = [*]: use backward_chaining.py or forward_chaining.py`, code de
+sortie 2).
+
+**Ce qu'elle fait.** Le programme cherche des valeurs des variables qui rendent `l = r` démontrable, par
+**surréduction** (*narrowing*) : un état est une paire de termes `s = t` (au départ `l = r`) ; une étape
+unifie un sous-terme de `s` ou de `t` (en position d'argument, pas une variable) avec le côté gauche
+d'une règle, le remplace par le côté droit et applique l'unificateur à tout l'état, ce qui peut donner
+des valeurs aux variables du but ; une réponse est trouvée quand `s` et `t` s'unifient. Les états sont
+explorés meilleur d'abord (les plus petits termes et le moins d'étapes d'abord). Les règles sont :
+
+- avec `--complete`, les règles de la complétion (section 5, `--complete`) ; quand la complétion
+  réussit, la surréduction est **normalisante** : chaque terme est mis en forme normale, et un état ou
+  une réponse dont une valeur d'une variable du but n'est pas en forme normale est écarté (les valeurs
+  en forme normale suffisent : les autres leur sont égales) ; une réponse qui est une instance d'une
+  autre (à normalisation près) est aussi écartée ;
+- sinon, les sens ordinaires des équations (`->` et `<-`, section 1) ; les réponses sont alors souvent
+  redondantes (`x = e`, `x = mul e e`, …).
+
+Chaque réponse est affichée comme dans `backward_chaining.py`, avec sa preuve (les étapes de
+surréduction, instanciées par la réponse), vérifiée par faith et, avec `--pl`, par pl. Une variable qui
+reste libre est affichée `_1`, `_2`, … : toute valeur est une solution, et la preuve est donnée pour
+`[*]`. La liste se termine par `N answer(s), list possibly incomplete (…)` ; la recherche s'arrête après
+`--answers N` réponses (10 par défaut), après `--max` états (2000 par défaut pour la surréduction) ou
+quand il ne reste aucun état. La liste n'est jamais donnée pour complète. Avec `--write`, chaque réponse
+et sa preuve sont écrites (après les lemmes de la complétion).
+
+**Exemples.**
+
+```
+python3 equational_search.py ../tests/scripts/groupe.prf "mul ?x a" "e" --complete --pl ../src/pl-v15
+```
+```
+completion: complete system of 10 rules, 93 critical pairs processed, 12 rules made
+...
+answer 1: mul (inv a) a = e   (x = inv a)
+proof (narrowing, 1 rewriting steps): $((mul (inv a) a ; inv_g a))
+faith check: ok
+pl-v15 check: ok
+1 answer(s), list possibly incomplete (search space exhausted: 29 states with terms of at most 60 nodes)
+```
+
+```
+python3 equational_search.py ../tests/scripts/groupe.prf "mul ?x ?y" "e" --complete
+```
+```
+...
+answer 1: mul (inv _1) _1 = e   (x = inv _1, y = _1)
+(_1: any value; proof given for [*])
+proof (narrowing, 1 rewriting steps): $((mul (inv [*]) [*] ; inv_g [*]))
+...
+1 answer(s), list possibly incomplete (limit of 2000 states reached)
+```
+
+Les réponses `x = e, y = e` et `x = _1, y = inv _1`, trouvées d'abord, sont des instances de celle-ci (à
+normalisation près : `inv (inv _1)` est `_1`) et sont écartées.
+
+```
+python3 equational_search.py ../tests/scripts/combinateurs.prf "add ?x ?y" "suc (suc zero)" --complete
+```
+```
+...
+answer 1: add zero (suc (suc zero)) = suc (suc zero)   (x = zero, y = suc (suc zero))
+...
+answer 2: add (suc zero) (suc zero) = suc (suc zero)   (x = suc zero, y = suc zero)
+...
+answer 3: add (suc (suc zero)) zero = suc (suc zero)   (x = suc (suc zero), y = zero)
+...
+3 answer(s), list possibly incomplete (search space exhausted: 56 states with terms of at most 60 nodes)
+```
+
+Sans `--complete`, `add ?x (suc zero) = suc (suc zero)` donne `x = suc zero`, puis
+`x = suc (add zero zero)`, `x = suc (add zero (add zero zero))`, … : des valeurs égales, pas en forme
+normale.
+
+**Limites.** Une réponse qui n'est une instance d'une autre que par les équations (par exemple
+`x = mul (inv a) (inv _1), y = mul _1 b` et `x = inv _1, y = mul _1 (mul (inv a) b)` pour
+`mul (mul a ?x) ?y = b`) n'est pas reconnue comme telle : seules les instances par filtrage, puis
+normalisation, sont écartées. La surréduction peut ne pas finir (`inv ?x = a` : valeurs `mul _1 _2`, …,
+jamais des réponses) : la limite `--max` l'arrête alors.
+
+### `--answers N`
+
+**Syntaxe.** `--answers N`, où N est un entier positif ; 10 par défaut.
+
+**Ce qu'elle fait.** Pour un but avec variables, la recherche s'arrête après N réponses
+(`limit of N answers reached`).
+
+**Exemples.**
+
+```
+python3 equational_search.py ../tests/scripts/combinateurs.prf "add ?x (suc zero)" "suc (suc zero)" --answers 3
+```
+
 ## 6. Choisir un programme de recherche
 
 | But | Programme |
 |---|---|
 | `l = [*]` (ou `l = V`) à partir de clauses de Horn, gardées ou de valeur | `backward_chaining.py` ou `forward_chaining.py` (aussi essayé d'abord par `equational_search.py`). |
 | `l = r` entre deux termes, à partir d'équations `L = R` | `equational_search.py`. |
-| But avec variables (`?x`) | `backward_chaining.py` ou `forward_chaining.py`. |
+| But `l = [*]` avec variables (`?x`) | `backward_chaining.py` ou `forward_chaining.py`. |
+| But `l = r` avec variables, à partir d'équations | `equational_search.py` (surréduction, avec `--complete` si possible). |

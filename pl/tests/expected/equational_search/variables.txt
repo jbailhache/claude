@@ -1,2 +1,44 @@
-goal variables (?x) are not handled by equational_search.py
-exit code: 2
+answer 1: mul a e = a   (x = e)
+proof (narrowing, 1 rewriting steps): $((mul a e ; neutre_d a))
+faith check: ok
+pl check: ok
+answer 2: mul a (mul e e) = a   (x = mul e e)
+proof (narrowing, 3 rewriting steps): $((((mul a (mul e e) ; assoc a e e) ; neutre_d (mul a e)) ; neutre_d a))
+faith check: ok
+pl check: ok
+answer 3: mul a (mul (inv a) a) = a   (x = mul (inv a) a)
+proof (narrowing, 3 rewriting steps): $((((mul a (mul (inv a) a) ; assoc a (inv a) a) ; mul (inv_d a) a) ; neutre_g a))
+faith check: ok
+pl check: ok
+answer 4: mul a (mul (inv _1) _1) = a   (x = mul (inv _1) _1)
+(_1: any value; proof given for [*])
+proof (narrowing, 2 rewriting steps): $(((mul a (mul (inv [*]) [*]) ; mul a (inv_g [*])) ; neutre_d a))
+faith check: ok
+pl check: ok
+answer 5: mul a (mul _1 (inv _1)) = a   (x = mul _1 (inv _1))
+(_1: any value; proof given for [*])
+proof (narrowing, 2 rewriting steps): $(((mul a (mul [*] (inv [*])) ; mul a (inv_d [*])) ; neutre_d a))
+faith check: ok
+pl check: ok
+answer 6: mul a (mul (mul e e) e) = a   (x = mul (mul e e) e)
+proof (narrowing, 5 rewriting steps): $((((((mul a (mul (mul e e) e) ; assoc a (mul e e) e) ; neutre_d (mul a (mul e e))) ; assoc a e e) ; neutre_d (mul a e)) ; neutre_d a))
+faith check: ok
+pl check: ok
+answer 7: mul a (mul (mul (inv a) a) e) = a   (x = mul (mul (inv a) a) e)
+proof (narrowing, 5 rewriting steps): $((((((mul a (mul (mul (inv a) a) e) ; assoc a (mul (inv a) a) e) ; neutre_d (mul a (mul (inv a) a))) ; assoc a (inv a) a) ; mul (inv_d a) a) ; neutre_g a))
+faith check: ok
+pl check: ok
+answer 8: mul a (mul e (mul e e)) = a   (x = mul e (mul e e))
+proof (narrowing, 5 rewriting steps): $((((((mul a (mul e (mul e e)) ; assoc a e (mul e e)) ; mul (neutre_d a) (mul e e)) ; assoc a e e) ; neutre_d (mul a e)) ; neutre_d a))
+faith check: ok
+pl check: ok
+answer 9: mul a (mul e (mul (inv a) a)) = a   (x = mul e (mul (inv a) a))
+proof (narrowing, 5 rewriting steps): $((((((mul a (mul e (mul (inv a) a)) ; assoc a e (mul (inv a) a)) ; mul (neutre_d a) (mul (inv a) a)) ; assoc a (inv a) a) ; mul (inv_d a) a) ; neutre_g a))
+faith check: ok
+pl check: ok
+answer 10: mul a (mul (inv a) (mul a e)) = a   (x = mul (inv a) (mul a e))
+proof (narrowing, 5 rewriting steps): $((((((mul a (mul (inv a) (mul a e)) ; assoc a (inv a) (mul a e)) ; mul (inv_d a) (mul a e)) ; assoc e a e) ; neutre_d (mul e a)) ; neutre_g a))
+faith check: ok
+pl check: ok
+10 answer(s), list possibly incomplete (limit of 10 answers reached)
+exit code: 0

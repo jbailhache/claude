@@ -270,6 +270,16 @@ rm -f "$TMP/kb_ecrit.prf"
 eqs kb_ecrit        "$T/groupe.prf" "mul (inv (inv a)) b" "mul a b" --complete --write "$TMP/kb_ecrit.prf"
 if cmp -s "$TMP/kb_ecrit.prf" "$ROOT/tests/expected/equational_search/kb_ecrit.prf"; then echo "ok   equational_search kb_ecrit (script écrit)"
 else echo "FAIL equational_search kb_ecrit (script écrit)"; fail=1; fi
+# Variables dans le but (amelioration 4) : surreduction (normalisante avec --complete)
+eqs var_groupe      "$T/groupe.prf" "mul ?x a" "e" --complete
+eqs var_deux        "$T/groupe.prf" "mul ?x ?y" "e" --complete
+eqs var_peano       "$T/combinateurs.prf" "add ?x ?y" "suc (suc zero)" --complete
+eqs var_reponses    "$T/combinateurs.prf" "add ?x (suc zero)" "suc (suc zero)" --answers 3
+eqs var_etoile      famille.prf "ancestor ?x" "[*]"
+rm -f "$TMP/var_ecrit.prf"
+eqs var_ecrit       "$T/groupe.prf" "mul (mul a ?x) ?y" "b" --complete --answers 2 --write "$TMP/var_ecrit.prf"
+if cmp -s "$TMP/var_ecrit.prf" "$ROOT/tests/expected/equational_search/var_ecrit.prf"; then echo "ok   equational_search var_ecrit (script écrit)"
+else echo "FAIL equational_search var_ecrit (script écrit)"; fail=1; fi
 rm -f "$TMP/ecrit.prf"
 eqs ecrit           "$T/groupe.prf" "mul (inv a) (mul a b)" "b" --write "$TMP/ecrit.prf"
 if cmp -s "$TMP/ecrit.prf" "$ROOT/tests/expected/equational_search/ecrit.prf"; then echo "ok   equational_search ecrit (script écrit)"

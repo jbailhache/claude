@@ -1,0 +1,19 @@
+completion: complete system of 10 rules, 93 critical pairs processed, 12 rules made
+precedence: inv > mul > e
+  neutre_g: mul e ?0 -> ?0
+  neutre_d: mul ?0 e -> ?0
+  inv_g: mul (inv ?0) ?0 -> e
+  kb1: inv e -> e
+  inv_d: mul ?0 (inv ?0) -> e
+  assoc: mul (mul ?0 ?1) ?2 -> mul ?0 (mul ?1 ?2)
+  kb2: mul (inv ?0) (mul ?0 ?1) -> ?1
+  kb3: inv (inv ?0) -> ?0
+  kb4: mul ?1 (mul (inv ?1) ?0) -> ?0
+  kb7: inv (mul ?0 ?1) -> mul (inv ?1) (inv ?0)
+answer 1: mul (inv _1) _1 = e   (x = inv _1, y = _1)
+(_1: any value; proof given for [*])
+proof (narrowing, 1 rewriting steps): $((mul (inv [*]) [*] ; inv_g [*]))
+faith check: ok
+pl check: ok
+1 answer(s), list possibly incomplete (limit of 2000 states reached)
+exit code: 0

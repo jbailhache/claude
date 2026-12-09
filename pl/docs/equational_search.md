@@ -88,7 +88,9 @@ python3 equational_search.py FILE.prf "l" "r" [options]
 | `"l"` | The left-hand side of the goal, in Proof Logic syntax and between quotes. |
 | `"r"` | The right-hand side of the goal (required). It can be any term, or `[*]`. |
 
-Goal variables (`?x`) are not handled: `l` and `r` must be closed terms (they can contain lambdas).
+Goal variables (`?x`, `?y`, …) are handled by narrowing (section 5b): the program then gives values of
+the variables with their proofs. Without variables, `l` and `r` are closed terms (they can contain
+lambdas).
 
 Options can appear anywhere on the command line. An option with a value (`--max N`) takes the next
 argument. An unknown option is rejected (`unknown option: …`, exit code 2).
@@ -105,6 +107,7 @@ argument. An unknown option is rejected (`unknown option: …`, exit code 2).
 | `--complete` | Knuth-Bendix completion first: goal decided by normal forms. |
 | `--precedence S1,S2,…` | Precedence of the symbols for `--complete` (greatest first). |
 | `--max-rules N` | Stop the completion after N rules made; default 200. |
+| `--answers N` | Goal with variables: stop after N answers; default 10. |
 
 ## 3. Output and exit codes
 
@@ -143,7 +146,7 @@ equations may still exist).
 |---|---|
 | 0 | Proof found. |
 | 1 | No proof found. |
-| 2 | Error in the command (wrong number of arguments, goal variables, and so on). |
+| 2 | Error in the command (wrong number of arguments, goal variables with `r` = `[*]`, and so on). |
 | 3 | The proof failed its check (or the script could not be written). |
 
 ## 4. Examples
@@ -586,10 +589,108 @@ precedence: f > g > a
 proof (completion, normal form g (f a), 1 rewriting steps): $((f (g (f a)) ; d a))
 ```
 
+## 5b. Goals with variables
+
+**Syntax.** Variables are written `?x`, `?y`, … in `l`, in `r` or in both (a name used on both sides
+is the same variable), for example `"mul ?x a" "e"`. `l` and `r` must then be first-order terms
+(symbols applied to arguments, no lambda); `r` cannot be `[*]` (for goals `l = [*]` with variables,
+use `backward_chaining.py` or `forward_chaining.py`: the message is
+`goal variables with r = [*]: use backward_chaining.py or forward_chaining.py`, exit code 2).
+
+**What it does.** The program looks for values of the variables that make `l = r` provable, by
+**narrowing**: a state is a pair of terms `s = t` (at first `l = r`); a step unifies a subterm of `s`
+or `t` (in argument position, not a variable) with the left-hand side of a rule, replaces it by the
+right-hand side and applies the unifier to the whole state, which can give values to the variables of
+the goal; an answer is found when `s` and `t` unify. The states are explored best-first (smallest
+terms and fewest steps first). The rules are:
+
+- with `--complete`, the rules of the completion (section 5, `--complete`); when the completion
+  succeeds, the narrowing is **normalising**: each term is put in normal form, and a state or an answer
+  in which a value of a goal variable is not in normal form is discarded (values in normal form are
+  enough: the others are equal to them); an answer that is an instance of another one (up to
+  normalisation) is discarded too;
+- otherwise, the ordinary directions of the equations (`->` and `<-`, section 1); the answers are then
+  often redundant (`x = e`, `x = mul e e`, …).
+
+Each answer is printed as in `backward_chaining.py`, with its proof (the narrowing steps, instantiated
+by the answer), checked by faith and, with `--pl`, by pl. A variable that stays free is shown `_1`,
+`_2`, …: any value is a solution, and the proof is given for `[*]`. The list ends with
+`N answer(s), list possibly incomplete (…)`; the search stops after `--answers N` answers (10 by
+default), after `--max` states (2000 by default for the narrowing) or when no state remains. The list is
+never claimed complete. With `--write`, every answer and its proof are written (after the lemmas of
+the completion).
+
+**Examples.**
+
+```
+python3 equational_search.py ../tests/scripts/groupe.prf "mul ?x a" "e" --complete --pl ../src/pl-v15
+```
+```
+completion: complete system of 10 rules, 93 critical pairs processed, 12 rules made
+...
+answer 1: mul (inv a) a = e   (x = inv a)
+proof (narrowing, 1 rewriting steps): $((mul (inv a) a ; inv_g a))
+faith check: ok
+pl-v15 check: ok
+1 answer(s), list possibly incomplete (search space exhausted: 29 states with terms of at most 60 nodes)
+```
+
+```
+python3 equational_search.py ../tests/scripts/groupe.prf "mul ?x ?y" "e" --complete
+```
+```
+...
+answer 1: mul (inv _1) _1 = e   (x = inv _1, y = _1)
+(_1: any value; proof given for [*])
+proof (narrowing, 1 rewriting steps): $((mul (inv [*]) [*] ; inv_g [*]))
+...
+1 answer(s), list possibly incomplete (limit of 2000 states reached)
+```
+
+The answers `x = e, y = e` and `x = _1, y = inv _1`, found first, are instances of this one (up to
+normalisation: `inv (inv _1)` is `_1`) and are discarded.
+
+```
+python3 equational_search.py ../tests/scripts/combinateurs.prf "add ?x ?y" "suc (suc zero)" --complete
+```
+```
+...
+answer 1: add zero (suc (suc zero)) = suc (suc zero)   (x = zero, y = suc (suc zero))
+...
+answer 2: add (suc zero) (suc zero) = suc (suc zero)   (x = suc zero, y = suc zero)
+...
+answer 3: add (suc (suc zero)) zero = suc (suc zero)   (x = suc (suc zero), y = zero)
+...
+3 answer(s), list possibly incomplete (search space exhausted: 56 states with terms of at most 60 nodes)
+```
+
+Without `--complete`, `add ?x (suc zero) = suc (suc zero)` gives `x = suc zero`, then
+`x = suc (add zero zero)`, `x = suc (add zero (add zero zero))`, …: equal values, not in normal form.
+
+**Limits.** An answer that is an instance of another one only through equations (for example
+`x = mul (inv a) (inv _1), y = mul _1 b` and `x = inv _1, y = mul _1 (mul (inv a) b)` for
+`mul (mul a ?x) ?y = b`) is not recognised as such: only instances by matching, then normalisation,
+are discarded. Narrowing can go on without end (`inv ?x = a`: values `mul _1 _2`, …, never answers):
+then the limit `--max` stops it.
+
+### `--answers N`
+
+**Syntax.** `--answers N`, where N is a positive integer; the default is 10.
+
+**What it does.** For a goal with variables, the search stops after N answers
+(`limit of N answers reached`).
+
+**Examples.**
+
+```
+python3 equational_search.py ../tests/scripts/combinateurs.prf "add ?x (suc zero)" "suc (suc zero)" --answers 3
+```
+
 ## 6. Choosing a search program
 
 | Goal | Program |
 |---|---|
 | `l = [*]` (or `l = V`) from Horn, guarded or value clauses | `backward_chaining.py` or `forward_chaining.py` (also tried first by `equational_search.py`). |
 | `l = r` between two terms, from equations `L = R` | `equational_search.py`. |
-| Goal with variables (`?x`) | `backward_chaining.py` or `forward_chaining.py`. |
+| Goal `l = [*]` with variables (`?x`) | `backward_chaining.py` or `forward_chaining.py`. |
+| Goal `l = r` with variables, from equations | `equational_search.py` (narrowing, with `--complete` if possible). |

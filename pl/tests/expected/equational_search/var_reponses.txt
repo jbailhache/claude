@@ -1,0 +1,14 @@
+answer 1: add (suc zero) (suc zero) = suc (suc zero)   (x = suc zero)
+proof (narrowing, 2 rewriting steps): $(((add (suc zero) (suc zero) ; adds zero (suc zero)) ; suc (add0 (suc zero))))
+faith check: ok
+pl check: ok
+answer 2: add (suc (add zero zero)) (suc zero) = suc (suc zero)   (x = suc (add zero zero))
+proof (narrowing, 3 rewriting steps): $((((add (suc (add zero zero)) (suc zero) ; add (suc (add0 zero)) (suc zero)) ; adds zero (suc zero)) ; suc (add0 (suc zero))))
+faith check: ok
+pl check: ok
+answer 3: add (suc (add zero (add zero zero))) (suc zero) = suc (suc zero)   (x = suc (add zero (add zero zero)))
+proof (narrowing, 4 rewriting steps): $(((((add (suc (add zero (add zero zero))) (suc zero) ; add (suc (add0 (add zero zero))) (suc zero)) ; add (suc (add0 zero)) (suc zero)) ; adds zero (suc zero)) ; suc (add0 (suc zero))))
+faith check: ok
+pl check: ok
+3 answer(s), list possibly incomplete (limit of 3 answers reached)
+exit code: 0

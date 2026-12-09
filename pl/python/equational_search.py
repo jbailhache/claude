@@ -33,11 +33,16 @@
 # of l and r: equal, proof $(l ; ... ; r); different, a definitive "no" (if every equation was used).
 # Even when it fails (equation that cannot be oriented, --max-rules, --max critical pairs), equal normal
 # forms give a proof; otherwise the rewriting search goes on, with the proved rules as extra equations.
+# Goal variables ?x (improvement 4, first-order goal, r not [*]): values found by narrowing (unification of
+# a non-variable subterm with the left side of a rule, answer when both sides unify), with the rules of the
+# completion (--complete; normalising narrowing if the system is complete) or the ordinary directions.
+# Each answer is printed with its proof, checked again; --answers N answers at most (10), 2000 states
+# unless --max is given. The list of answers is never claimed complete.
 #
 # Usage (from python/):
 #   python3 equational_search.py FILE.prf "l" "r" [--pl PATH_TO_PL] [--max N] [--max-size N] [--trace]
 #                                [--write OUT.prf] [--no-expand] [--breadth] [--complete]
-#                                [--precedence S1,S2,...] [--max-rules N]
+#                                [--precedence S1,S2,...] [--max-rules N] [--answers N]
 #   example: python3 equational_search.py ../tests/scripts/groupe.prf "mul (inv a) (mul a b)" "b"
 #
 # ------------------------------------------------------------------------------------------------
@@ -81,11 +86,17 @@
 # servi). Meme en cas d'echec (equation non orientable, --max-rules, --max paires critiques), des formes
 # normales egales donnent une preuve ; sinon la recherche par reecriture continue, avec les regles
 # demontrees comme equations en plus.
+# Variables ?x dans le but (amelioration 4, but du premier ordre, r different de [*]) : valeurs trouvees par
+# surreduction (unification d'un sous-terme non variable avec le cote gauche d'une regle, reponse quand les
+# deux cotes s'unifient), avec les regles de la completion (--complete ; surreduction normalisante si le
+# systeme est complet) ou les sens ordinaires. Chaque reponse est affichee avec sa preuve, reverifiee ;
+# --answers N reponses au plus (10), 2000 etats sauf si --max est donne. La liste n'est jamais donnee
+# pour complete.
 #
 # Utilisation (depuis python/) :
 #   python3 equational_search.py FICHIER.prf "l" "r" [--pl CHEMIN_DE_PL] [--max N] [--max-size N] [--trace]
 #                                [--write SORTIE.prf] [--no-expand] [--breadth] [--complete]
-#                                [--precedence S1,S2,...] [--max-rules N]
+#                                [--precedence S1,S2,...] [--max-rules N] [--answers N]
 #   exemple : python3 equational_search.py ../tests/scripts/groupe.prf "mul (inv a) (mul a b)" "b"
 import sys, heapq, re
 from collections import deque
@@ -539,6 +550,7 @@ class Completion:
 
     def lemme(self, chaine):
         """Nouvelle regle a partir d'une chaine s = ... = t (s et t comparables) ; renvoie la regle."""
+        chaine = sans_boucles(chaine)
         s, t = chaine[0][0], chaine[-1][0]
         corps = preuve_chaine([(t, q, None, None) for t, q in chaine])
         ordre = vars_ordre(corps, vars_ordre(t, vars_ordre(s, [])))
@@ -650,6 +662,20 @@ class Completion:
                     utiles.add(m); a_voir.append(defs[m])
         return ''.join('& %s (%s).\n' % (nom, t) for nom, t in self.lemmes if nom in utiles)
 
+def sans_boucles(ch):
+    """La chaine sans ses boucles : quand un terme revient, les etapes entre ses deux occurrences sont
+    retirees. Sinon la transitivite generalisee ";" peut apparier une etape du mauvais cote (une chaine
+    t1 -> t2 -> t1 conclurait t2 = t2 au lieu de t1 = t1)."""
+    res, pos = [], {}
+    for t, p in ch:
+        if t in pos:
+            del res[pos[t] + 1:]
+            pos = {u: i for i, (u, _) in enumerate(res)}
+        else:
+            pos[t] = len(res)
+            res.append((t, p))
+    return res
+
 def inverse(ch):
     """La chaine parcourue a l'envers : chaque preuve d'etape vaut dans les deux sens."""
     termes = [t for t, _ in ch]
@@ -661,6 +687,195 @@ def montre(t):
     return show(map_vars(t, lambda i: ('s', '?%d' % i)))
 
 # ---------------------------------------------------------------- programme principal
+# ---------------------------------------------------------------- variables dans le but : surreduction (amelioration 4)
+def instance_regle(regle, theta, decalage):
+    """Preuve de l'etape : instance A t0 ... t(n-1) de la regle renommee (variables decalees)."""
+    nom, n, _, _ = regle
+    inst = ('s', nom)
+    for i in range(n):
+        inst = ('a', inst, applique(('?', decalage + i), theta))
+    return inst
+
+def signature(t):
+    """(symbole de tete, nombre d'arguments) d'un terme du premier ordre (None pour une variable)."""
+    h, args = decompose(t)
+    return (h[1], len(args)) if h[0] == 's' else None
+
+def index_regles(regles_):
+    """Les regles rangees par signature de leur cote gauche."""
+    idx = {}
+    for regle in regles_:
+        idx.setdefault(signature(regle[2]), []).append(regle)
+    return idx
+
+def reductible(t, idx):
+    """Vrai si une regle (index par signature) s'applique a un sous-terme (position d'argument, pas une
+    variable) de t."""
+    return any(not tete and u[0] != '?' and any(filtre(g, u, {}) is not None
+                                                for _, _, g, _ in idx.get(signature(u), ()))
+               for _, u, _, tete in positions(t))
+
+def surreduit(l, r, k, regles_, max_etats=20000, max_taille=60, max_reponses=10, trace=False, comp=None):
+    """Surreduction (narrowing) du but l = r a variables ?0 ... ?k-1 : un etat est une paire de termes
+    (s, t) avec leurs chaines depuis l et r ; une etape unifie un sous-terme (position d'argument, pas une
+    variable) de s ou de t avec le cote gauche d'une regle renommee et le remplace par le cote droit ; une
+    reponse est trouvee quand s et t s'unifient. Meilleur d'abord (taille de s et t + nombre d'etapes).
+    Les chaines (listes chainees) ne sont pas instanciees a chaque etape : l'etat garde la substitution
+    cumulee (triangulaire), appliquee aux seules reponses. Avec comp (systeme complet), surreduction
+    normalisante : chaque terme est mis en forme normale, et un etat ou une reponse dont une valeur des
+    variables du but n'est pas en forme normale est ecarte (les valeurs en forme normale suffisent, les
+    autres leur sont egales). Renvoie (reponses, raison) ; chaque reponse est (valeurs des variables du
+    but, chaine de l instancie a r instancie)."""
+    rang = [0]
+    def entree(etat):
+        rang[0] += 1
+        return (taille_terme(etat[0]) + taille_terme(etat[1]) + etat[6], rang[0], etat)
+    def normalise(t, hist):
+        if comp is None:
+            return t, hist
+        ch = comp.normalise(t, regles_)
+        for u, p in ch[1:]:
+            hist = (hist, u, p)
+        return ch[-1][0], hist
+    def deroule(hist, sigma):
+        ch = []
+        while hist is not None:
+            hist, u, p = hist
+            ch.append((applique(u, sigma), None if p is None else applique(p, sigma)))
+        return ch[::-1]
+    idx = index_regles(regles_)
+    def subsume(w, v):
+        """Avec comp : v est une instance de la reponse w, a normalisation pres (w t, mis en forme
+        normale, donne v) : v n'apprend rien de plus."""
+        if comp is None:
+            return False
+        theta = {}
+        for wi, vi in zip(w, v):
+            t2 = filtre(wi, vi, theta)
+            if t2 is not None:
+                theta = t2
+        if not set(vars_ordre(('t',) + tuple(w), [])) <= set(theta):
+            return False
+        return all(comp.normalise(instancie(wi, theta), regles_)[-1][0] == vi for wi, vi in zip(w, v))
+    def irreductibles(vals, avant=None):
+        """Valeurs en forme normale (seulement celles qui ont change depuis avant)."""
+        return comp is None or not any(reductible(x, idx) for j, x in enumerate(vals)
+                                       if avant is None or x != avant[j])
+    but = [('?', i) for i in range(k)]
+    s0, hs = normalise(l, (None, l, None))
+    t0, ht = normalise(r, (None, r, None))
+    tas = [entree((s0, t0, hs, ht, {}, k, 0))]
+    vus, reponses, deja, etats = set(), [], set(), 1
+    while tas:
+        _, _, (s, t, hs, ht, sigma, libre, n_etapes) = heapq.heappop(tas)
+        v_etat = [applique(x, sigma) for x in but]
+        mu = unifie_po(s, t, sigma)
+        if mu is not None:
+            v = [applique(x, mu) for x in but]
+            cle = tuple(canonique_vars(v))
+            if cle not in deja and irreductibles(v, v_etat) and not any(subsume(w, v) for w, _ in reponses):
+                deja.add(cle)
+                # une reponse deja trouvee, instance de la nouvelle, est retiree
+                reponses = [(w, c) for w, c in reponses if not subsume(v, w)]
+                reponses.append((v, sans_boucles(deroule(hs, mu) + inverse(deroule(ht, mu))[1:])))
+                if trace:
+                    print('answer: ' + ', '.join(montre(x) for x in v))
+                if len(reponses) >= max_reponses:
+                    return reponses, 'limit of %d answers reached' % max_reponses
+        for cote in (0, 1):
+            u0, autre0 = (s, t) if cote == 0 else (t, s)
+            for chemin, u, _, tete in positions(u0):
+                if tete or u[0] == '?':
+                    continue
+                for regle in idx.get(signature(u), ()):
+                    nom, n, g, d = regle
+                    gr = map_vars(g, lambda i: ('?', libre + i))
+                    theta = unifie_po(u, gr, sigma)
+                    if theta is None:
+                        continue
+                    v2 = [applique(x, theta) for x in but]
+                    if not irreductibles(v2, v_etat):
+                        continue
+                    dr = map_vars(d, lambda i: ('?', libre + i))
+                    base = applique(u0, theta)
+                    nouveau = applique(remplace(u0, chemin, dr), theta)
+                    autre = applique(autre0, theta)
+                    if taille_terme(nouveau) > max_taille or taille_terme(autre) > max_taille:
+                        continue
+                    h = ((hs, ht)[cote], nouveau, remplace(base, chemin, instance_regle(regle, theta, libre)))
+                    nouveau, h = normalise(nouveau, h)
+                    if cote == 0:
+                        etat = (nouveau, autre, h, ht, theta, libre + n, n_etapes + 1)
+                    else:
+                        etat = (autre, nouveau, hs, h, theta, libre + n, n_etapes + 1)
+                    cle = tuple(canonique_vars([etat[0], etat[1]] + v2))
+                    if cle in vus:
+                        continue
+                    vus.add(cle)
+                    etats += 1
+                    if trace:
+                        print('%s %s = %s' % ('l:' if cote == 0 else 'r:', montre(etat[0]), montre(etat[1])))
+                    if etats >= max_etats:
+                        return reponses, 'limit of %d states reached' % max_etats
+                    heapq.heappush(tas, entree(etat))
+    return reponses, 'search space exhausted: %d states with terms of at most %d nodes' % (etats, max_taille)
+
+def canonique_vars(termes):
+    """Les termes avec leurs variables renumerotees dans l'ordre d'apparition (cle d'egalite a renommage pres)."""
+    ordre = []
+    for t in termes:
+        vars_ordre(t, ordre)
+    m = {v: i for i, v in enumerate(ordre)}
+    return [map_vars(t, lambda i: ('?', m[i])) for t in termes]
+
+def reponses_but(l, r, noms, l_txt, r_txt, regles_, comp, fichier, opts):
+    """Affiche les reponses du but a variables, chacune avec sa preuve verifiee ; renvoie le code de sortie."""
+    try:
+        reps, info = surreduit(l, r, len(noms), regles_, opts['max'] if opts['max_donne'] else 2000,
+                               opts['taille'], opts['reponses'],
+                               opts['trace'], comp if comp is not None and comp.complet else None)
+    except RecursionError:
+        reps, info = [], 'terms nested too deeply'
+    ok, ecrits, lemmes_txt = True, [], ''
+    preuves = []
+    for vals, ch in reps:
+        preuves.append(show(map_vars(preuve_chaine([(t, q, None, None) for t, q in ch]), lambda i: IDENT)))
+    if comp is not None:
+        lemmes_txt = comp.lemmes_utiles(' '.join(preuves))
+        affiche_lemmes(lemmes_txt)
+    for i, ((vals, ch), preuve) in enumerate(zip(reps, preuves), 1):
+        libres = canonique_vars(vals + [ch[0][0], ch[-1][0]])
+        nomme = lambda t: show(map_vars(t, lambda j: ('s', '_%d' % (j + 1))))
+        valeurs = ', '.join('%s = %s' % (x, nomme(v)) for x, v in zip(noms, libres))
+        general = '%s = %s' % (nomme(libres[-2]), nomme(libres[-1]))
+        nb_libres = len(vars_ordre(ch[0][0], vars_ordre(ch[-1][0], [])))
+        inst_l, inst_r = map_vars(ch[0][0], lambda j: IDENT), map_vars(ch[-1][0], lambda j: IDENT)
+        print('answer %d: %s   (%s)' % (i, general, valeurs))
+        if nb_libres:
+            print('(%s: any value; proof given for [*])' % ', '.join('_%d' % (k + 1) for k in range(nb_libres)))
+        print('proof (narrowing, %d rewriting steps): %s' % (len(ch) - 1, preuve))
+        ok = bc.verifie(preuve, inst_l, inst_r, show(inst_l), show(inst_r), fichier, opts['pl'], lemmes_txt) and ok
+        ecrits.append(('answer %d: %s' % (i, general), show(inst_l), show(inst_r), preuve))
+    print('%d answer(s), list possibly incomplete (%s)' % (len(reps), info))
+    if not reps:
+        return 1
+    code = 0 if ok else 3
+    if opts['write'] and code == 0:
+        if not bc.ecrit_script(fichier, opts['write'], '%s = %s' % (l_txt, r_txt), ecrits, opts['pl'],
+                               lemmes_txt, 'equational_search.py', 'lemmas proved by completion (--complete)'):
+            code = 3
+    return code
+
+def lire_but_eq(l_txt, r_txt):
+    """Lit l et r ; les variables ?x des deux cotes sont communes. Renvoie (l, r, noms)."""
+    l, noms = bc.lire_but(l_txt)
+    r, noms_r = bc.lire_but(r_txt)
+    if noms_r:
+        tous = noms + [x for x in noms_r if x not in noms]
+        r = map_vars(r, lambda i: ('?', tous.index(noms_r[i])))
+        noms = tous
+    return l, r, noms
+
 def affiche_lemmes(texte):
     if texte:
         print('lemmas used (%d):' % texte.count('\n'))
@@ -678,7 +893,7 @@ def nom_etape(p):
             return n
     return None
 
-def completion(equations, l, r, opts, texte_script):
+def completion(equations, l, r, opts, texte_script, decide=True):
     """--complete (amelioration 2). Renvoie (comp, preuve, code) : preuve trouvee par les formes normales
     (code None), ou code de sortie (1 : non definitif... ou definitif), ou (comp, None, None) pour continuer
     par la recherche avec les regles demontrees en plus."""
@@ -691,6 +906,7 @@ def completion(equations, l, r, opts, texte_script):
         complet, info = comp.complete(opts['max_regles'], opts['max'])
     except RecursionError:
         complet, info = False, 'terms nested too deeply'
+    comp.complet = complet
     print('completion: ' + (info if complet else 'failed (%s)' % info))
     print('precedence: ' + ' > '.join(comp.precedence))
     if exclues:
@@ -699,6 +915,8 @@ def completion(equations, l, r, opts, texte_script):
         if k == 40:
             print('  ... (%d rules)' % len(comp.regles)); break
         print('  %s: %s -> %s' % (nom, montre(g), montre(d)))
+    if not decide:                    # but a variables : seulement les regles (pour la surreduction)
+        return comp, None, None
     if not but_po:
         print('goal not first-order: rewriting search with the rules')
         return comp, None, None
@@ -716,7 +934,7 @@ def completion(equations, l, r, opts, texte_script):
             return comp, None, 1
         print('different normal forms (not definitive: some equations are not used by completion)')
         return comp, None, None
-    ch = cl + inverse(cr)[1:]
+    ch = sans_boucles(cl + inverse(cr)[1:])
     preuve = show(preuve_chaine([(t, q, None, None) for t, q in ch]))
     opts_lemmes = comp.lemmes_utiles(preuve)
     affiche_lemmes(opts_lemmes)
@@ -730,16 +948,17 @@ def completion(equations, l, r, opts, texte_script):
 def main(argv):
     args, opts, i = [], {'pl': None, 'trace': False, 'max': 20000, 'taille': 60, 'write': None,
                          'expand': True, 'largeur': False, 'complete': False, 'precedence': [],
-                         'max_regles': 200}, 0
+                         'max_regles': 200, 'reponses': 10, 'max_donne': False}, 0
     while i < len(argv):
         if argv[i] == '--pl': opts['pl'] = argv[i + 1]; i += 2
-        elif argv[i] == '--max': opts['max'] = int(argv[i + 1]); i += 2
+        elif argv[i] == '--max': opts['max'] = int(argv[i + 1]); opts['max_donne'] = True; i += 2
         elif argv[i] == '--max-size': opts['taille'] = int(argv[i + 1]); i += 2
         elif argv[i] == '--write': opts['write'] = argv[i + 1]; i += 2
         elif argv[i] == '--trace': opts['trace'] = True; i += 1
         elif argv[i] == '--no-expand': opts['expand'] = False; i += 1
         elif argv[i] == '--breadth': opts['largeur'] = True; i += 1
         elif argv[i] == '--complete': opts['complete'] = True; i += 1
+        elif argv[i] == '--answers': opts['reponses'] = int(argv[i + 1]); i += 2
         elif argv[i] == '--precedence': opts['precedence'] = argv[i + 1].split(','); opts['complete'] = True; i += 2
         elif argv[i] == '--max-rules': opts['max_regles'] = int(argv[i + 1]); opts['complete'] = True; i += 2
         elif argv[i].startswith('--'):
@@ -748,17 +967,29 @@ def main(argv):
     if len(args) != 3:
         print('usage: python3 equational_search.py FILE.prf "l" "r" [--pl PATH_TO_PL] [--max N] [--max-size N] '
               '[--trace] [--write OUT.prf] [--no-expand] [--breadth] [--complete] [--precedence S1,S2,...] '
-              '[--max-rules N]'); return 2
+              '[--max-rules N] [--answers N]'); return 2
     fichier, l_txt, r_txt = args
     if opts['write'] and bc.os.path.exists(opts['write']) and bc.os.path.samefile(opts['write'], fichier):
         print('--write: the output file must differ from the input script'); return 2
     with open(fichier) as f:
         texte_script = f.read()
     axiomes = bc.lire_axiomes(texte_script)
-    l, noms = bc.lire_but(l_txt)
-    r, noms_r = bc.lire_but(r_txt)
-    if noms or noms_r:
-        print('goal variables (?x) are not handled by equational_search.py'); return 2
+    l, r, noms = lire_but_eq(l_txt, r_txt)
+    if noms:
+        # variables dans le but (amelioration 4) : surreduction avec les regles completees (--complete) ou
+        # les sens ordinaires des equations
+        if r == IDENT:
+            print('goal variables with r = [*]: use backward_chaining.py or forward_chaining.py'); return 2
+        equations = [e for e in (en_equation(nom, t) for nom, t in axiomes) if e is not None]
+        comp = None
+        if opts['complete']:
+            comp, _, _ = completion(equations, l, r, opts, texte_script, decide=False)
+            regles_ = comp.regles
+        else:
+            regles_ = [(nom, n, src, dst) for nom, n, src, dst, _, extra in regles(equations, False)]
+        if not all(premier_ordre(t) for t in (l, r)):
+            print('goal with variables not first-order: not handled'); return 2
+        return reponses_but(l, r, noms, l_txt, r_txt, regles_, comp, fichier, opts)
     preuve, lemmes_txt, comp = None, '', None
     if r == IDENT:
         # but C = [*] : chainage arriere d'abord

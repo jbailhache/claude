@@ -1,0 +1,2 @@
+goal variables with r = [*]: use backward_chaining.py or forward_chaining.py
+exit code: 2

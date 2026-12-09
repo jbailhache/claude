@@ -1,0 +1,21 @@
+completion: complete system of 4 rules, 4 critical pairs processed, 4 rules made
+precedence: f > g > k > add > suc > zero > a > b
+equations not used by completion (not first-order): ss, eq2
+  ks: k ?0 ?1 -> ?0
+  add0: add zero ?0 -> ?0
+  eq1: f a -> g b
+  adds: add (suc ?0) ?1 -> suc (add ?0 ?1)
+answer 1: add zero (suc (suc zero)) = suc (suc zero)   (x = zero, y = suc (suc zero))
+proof (narrowing, 1 rewriting steps): $((add zero (suc (suc zero)) ; add0 (suc (suc zero))))
+faith check: ok
+pl check: ok
+answer 2: add (suc zero) (suc zero) = suc (suc zero)   (x = suc zero, y = suc zero)
+proof (narrowing, 2 rewriting steps): $(((add (suc zero) (suc zero) ; adds zero (suc zero)) ; suc (add0 (suc zero))))
+faith check: ok
+pl check: ok
+answer 3: add (suc (suc zero)) zero = suc (suc zero)   (x = suc (suc zero), y = zero)
+proof (narrowing, 3 rewriting steps): $((((add (suc (suc zero)) zero ; adds (suc zero) zero) ; suc (adds zero zero)) ; suc (suc (add0 zero))))
+faith check: ok
+pl check: ok
+3 answer(s), list possibly incomplete (search space exhausted: 56 states with terms of at most 60 nodes)
+exit code: 0

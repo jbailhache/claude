@@ -143,7 +143,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   l'utiliser, exemples) : `docs/forward_chaining.md` (anglais) et `docs/forward_chaining_fr.md` (français).
   `equational_search.py` : buts `l = r` quelconques par réécriture (point 9) ; `python3 equational_search.py
   FICHIER.prf "l" "r" [--pl ../src/pl-v15] [--max N] [--max-size N] [--trace] [--write SORTIE.prf]
-  [--no-expand] [--breadth]`. Axiomes `^x… (L = R)` utilisés dans les deux sens, réécriture d'un sous-terme
+  [--no-expand] [--breadth] [--complete] [--answers N]`. Axiomes `^x… (L = R)` utilisés dans les deux sens, réécriture d'un sous-terme
   (aussi sous lambda), termes en forme normale β (identifiés à βη près), recherche bidirectionnelle ; preuve
   `$(l ; C1[A t…] ; … )` revérifiée par `faith` et `pl`. Sens expansifs (amélioration 1 ; `--no-expand` : sens
   ordinaires seulement, comme avant) : source variable seule (`x -> mul x e`) appliquée aux positions
@@ -177,8 +177,19 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `inv (mul a b) = mul (inv b) (inv a)` en une étape `kb7 a b` ; `mul a b = mul b a` : non définitif ;
   `--precedence mul,inv,e` : échec (non orientable), preuve par la recherche avec les lemmes. Scripts
   `tests/scripts/commutatif.prf` (non orientable) et `divergent.prf` (`f (g^n (f x)) -> g^n (f x)`).
-  Exemples `tests/scripts/groupe.prf`, `combinateurs.prf` ; 26 cas dans
-  `tests/expected/equational_search/` (+ 2 scripts écrits) (`lambda` :
+  Variables dans le but (amélioration 4, `surreduit`) : `l = r` avec `?x` (premier ordre ; `r` = `[*]` → code 2,
+  renvoi vers les chaînages) résolu par surréduction : états (s, t) meilleur d'abord, unification d'un
+  sous-terme non variable avec le côté gauche d'une règle, réponse quand s et t s'unifient ; règles de la
+  complétion avec `--complete` (complète : surréduction normalisante, termes normalisés, états/réponses à
+  valeur réductible écartés, réponses subsumées à normalisation près écartées), sinon sens ordinaires
+  (réponses redondantes). Historiques en listes chaînées non instanciées, index des règles par signature,
+  chaînes sans boucle (`sans_boucles`, sinon `;` appariait du mauvais côté). Variable libre affichée `_1`,
+  preuve donnée pour `[*]`. `--answers N` (10 par défaut) ; limite 2000 états sauf `--max`. Liste jamais
+  donnée pour complète. `mul ?x a = e --complete` : `x = inv a` ; `mul ?x ?y = e` : `x = inv _1, y = _1` ;
+  Peano `add ?x ?y = suc (suc zero)` : 3 réponses. Limite : réponses égales seulement modulo les équations
+  non écartées ; `inv ?x = a` sans fin (8 s pour 2000 états).
+  Exemples `tests/scripts/groupe.prf`, `combinateurs.prf` ; 32 cas dans
+  `tests/expected/equational_search/` (+ 3 scripts écrits) (`lambda` :
   pas avec `pl-v12`, qui ne calcule pas la conclusion d'une instance d'axiome sous deux lambdas). Guide
   d'utilisation : `docs/equational_search.md` (anglais) et `docs/equational_search_fr.md` (français).
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
