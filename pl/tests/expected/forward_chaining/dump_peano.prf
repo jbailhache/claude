@@ -1,0 +1,12 @@
+# Symboles de fonction (backward_chaining.py --term-depth) : addition des entiers de Peano.
+# plus x y z : x + y = z.
+& pz ^y (plus zero y y = [*]).
+& ps ^x ^y ^z (plus x y z (plus (s x) y (s z)) = [*]).
+
+# ---- Facts saturated by forward_chaining.py, goal: plus ?a ?b (s (s zero)) (3 facts) ----
+# plus zero ?0 ?0
+& fact1 (^v0 ($(pz v0))).
+# plus (s zero) ?0 (s ?0)
+& fact2 (^v0 ($((fact1 v0) (plus (s zero) v0 (s v0)) ; ps zero v0 v0))).
+# plus (s (s zero)) ?0 (s (s ?0))
+& fact3 (^v0 ($((fact2 v0) (plus (s (s zero)) v0 (s (s v0))) ; ps (s zero) v0 (s v0)))).

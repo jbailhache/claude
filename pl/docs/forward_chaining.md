@@ -57,6 +57,7 @@ argument.
 | `--magic` | Goal-directed saturation (magic sets). |
 | `--shortest` | Give a shortest proof (fewest axiom uses, then least depth). |
 | `--why` | When there is no proof, explain why. |
+| `--dump FACTS.prf` | Write the script followed by all the facts computed, as lemmas. |
 
 `--id` (and `--depth`) belong to `backward_chaining.py` only; here they cause the error
 `unknown option` (exit code 2).
@@ -513,6 +514,96 @@ relevant signatures without any fact (0): none
 ```
 python3 forward_chaining.py ../tests/scripts/nat.prf "nat (s (s (s zero)))" --max 3 --why
 python3 forward_chaining.py ../tests/scripts/court.prf "ch d ?y" --why
+```
+
+### `--dump FACTS.prf`
+
+**Syntax.** `--dump FACTS.prf`, where `FACTS.prf` must be different from the input script. It can be
+combined with every other option.
+
+**What it does.** The program saturates completely (it does not stop at the first proof of the goal;
+the proof it prints is still the one found with the fewest passes, or the shortest one with
+`--shortest`), then writes the input script followed by every fact it has computed, in the order of
+discovery, each one defined with its proof as a lemma `& factN (...)`, preceded by a comment that gives
+the fact:
+
+- a closed fact `C` (or `C = V` for a value clause) is a proof of `C = [*]` (or `C = V`); its proof
+  names the facts already written that it uses;
+- a fact with variables is abstracted over its variables, like an axiom:
+  `& factN (^v0 ^v1 (...))` proves `^v0 ^v1 C = ^v0 ^v1 [*]`, and `factN t0 t1` is a proof of the
+  instance (`$(factN t0 t1)` shows it reduced). Inside another fact with variables, it is used as
+  `(factN v0 …)`. The names `v0`, `v1`, … (`vv0`, … if the script already uses them) and `factN` never
+  clash with the names of the script.
+
+The facts are written even when the goal has no proof (they are what is provable within the limits).
+Each definition is checked by faith; with `--pl`, the written file is read again by pl, with, after it
+(in a copy only), a check of each fact: its statement and its name must have the same conclusion
+(for a fact with variables, its instance on the new symbols `v0`, … and `$(factN v0 …)`).
+Two lines are added to the output:
+
+```
+facts written: FACTS.prf (N facts)
+faith check of the facts: ok
+```
+
+and, with `--pl`, `pl-v15 check of FACTS.prf: ok`. If a check fails, the exit code is 3 (instead
+of 0).
+
+**When to use it.** To build a library of proved facts: the written file can be read by pl, and its
+facts used as lemmas in other scripts (by copying the definitions, or by appending a script to it).
+Take care with the size: without `--term-depth`, `--exclude` or `--magic`, the saturation can be large,
+and with `--magic` only the facts relevant to the goal are written.
+
+**Examples.**
+
+```
+python3 forward_chaining.py famille.prf "ancestor ?x ?y" --dump ancestors.prf --pl ../src/pl-v15
+```
+```
+...
+16 answer(s), full list (saturation complete: 23 facts, 5 passes)
+facts written: ancestors.prf (23 facts)
+faith check of the facts: ok
+pl-v15 check of ancestors.prf: ok
+```
+The file ends with:
+```
+# ---- Facts saturated by forward_chaining.py, goal: ancestor ?x ?y (23 facts) ----
+# parent allan brenda
+& fact1 (f1).
+...
+# ancestor allan brenda
+& fact8 ($(fact1 (ancestor allan brenda) ; anc1 allan brenda)).
+...
+# ancestor allan eve
+& fact23 ($(fact1 (fact21 (ancestor allan eve)) ; anc2 allan brenda eve)).
+```
+
+Facts with variables (Peano addition):
+
+```
+python3 forward_chaining.py ../tests/scripts/peano.prf "plus ?a ?b (s (s zero))" --term-depth 3 --dump plus.prf
+```
+```
+# plus zero ?0 ?0
+& fact1 (^v0 ($(pz v0))).
+# plus (s zero) ?0 (s ?0)
+& fact2 (^v0 ($((fact1 v0) (plus (s zero) v0 (s v0)) ; ps zero v0 v0))).
+# plus (s (s zero)) ?0 (s (s ?0))
+& fact3 (^v0 ($((fact2 v0) (plus (s (s zero)) v0 (s (s v0))) ; ps (s zero) v0 (s v0)))).
+```
+A script appended to `plus.prf` can then prove `plus (s (s zero)) (s zero) (s (s (s zero)))` with
+`$(fact3 (s zero))`.
+
+Value facts (`safe_logic.prf`, with RPA):
+
+```
+python3 forward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp ?p bot) bot) ?p" top --term-depth 3 --exclude p2,p3 --magic --dump rpa.prf
+```
+writes 40 facts, among them
+```
+# imp (imp (imp p1 bot) bot) p1 = top
+& fact9 ($(fact1 (imp (imp (imp p1 bot) bot) p1) ; RPA p1)).
 ```
 
 ## 6. Choosing between forward and backward chaining

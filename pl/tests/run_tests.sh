@@ -215,6 +215,17 @@ rm -f "$TMP/ecrit.prf"
 fc ecrit            famille.prf "grandparent allan charles" --write "$TMP/ecrit.prf"
 if cmp -s "$TMP/ecrit.prf" "$ROOT/tests/expected/forward_chaining/ecrit.prf"; then echo "ok   forward_chaining ecrit (script écrit)"
 else echo "FAIL forward_chaining ecrit (script écrit)"; fail=1; fi
+# --dump (point 9) : tous les faits calcules ecrits comme lemmes & factN (...), relus par pl
+fcd () { # nom script but [options...] : comme fc, puis compare le fichier ecrit
+  nom=$1; rm -f "$TMP/$nom.prf"
+  fc "$@" --dump "$TMP/$nom.prf"
+  if cmp -s "$TMP/$nom.prf" "$ROOT/tests/expected/forward_chaining/$nom.prf"; then echo "ok   forward_chaining $nom (faits écrits)"
+  else echo "FAIL forward_chaining $nom (faits écrits)"; fail=1; fi
+}
+fcd dump_famille    famille.prf "ancestor ?x ?y"
+fcd dump_non        famille.prf "ancestor eve allan"
+fcd dump_peano      "$T/peano.prf" "plus ?a ?b (s (s zero))" --term-depth 3
+fcd dump_top        ../scripts/safe_logic.prf "imp (imp (imp ?p bot) bot) ?p" top --term-depth 3 --exclude p2,p3 --magic
 # Recherche équationnelle (python/equational_search.py) : buts l = r par réécriture
 eqs () { # nom script l r [options...] : comme bc, attendu dans tests/expected/equational_search/
   nom=$1; f=$2; l=$3; r=$4; shift 4

@@ -1,0 +1,100 @@
+
+& I [*].
+
+& prop1 (prop p1 = I).
+& prop2 (prop p2 = I).
+& prop3 (prop p3 = I).
+
+& propbot (prop bot = I).
+& propimp ^p ^q (prop p (prop q (prop (imp p q))) = I).
+
+& MP ^p ^q (prop p (prop q (imp p q (p q))) = I).
+& AK ^p ^q (prop p (prop q (imp p (imp q p) = I))).
+& AS ^p ^q ^r (prop p (prop q (prop r (imp (imp p (imp q r)) (imp (imp p q) (imp p r)) = I)))).
+& RPA ^p (prop p (imp (imp (imp p bot) bot) p) = top).
+
+$(prop1 (prop2 _) ; propimp _ _).
+$(prop1 (prop2 _) ; AK _ _ ; prop1 (prop2 _)).
+
+
+# ---- Facts saturated by forward_chaining.py, goal: imp (imp (imp ?p bot) bot) ?p = top (40 facts) ----
+# prop p1
+& fact1 (prop1).
+# prop bot
+& fact2 (propbot).
+# prop (imp p1 p1)
+& fact3 ($(fact1 (fact1 (prop (imp p1 p1))) ; propimp p1 p1)).
+# prop (imp p1 bot)
+& fact4 ($(fact1 (fact2 (prop (imp p1 bot))) ; propimp p1 bot)).
+# prop (imp bot p1)
+& fact5 ($(fact2 (fact1 (prop (imp bot p1))) ; propimp bot p1)).
+# prop (imp bot bot)
+& fact6 ($(fact2 (fact2 (prop (imp bot bot))) ; propimp bot bot)).
+# prop (imp bot (imp p1 p1))
+& fact7 ($(fact2 (fact3 (prop (imp bot (imp p1 p1)))) ; propimp bot (imp p1 p1))).
+# prop (imp bot (imp p1 bot))
+& fact8 ($(fact2 (fact4 (prop (imp bot (imp p1 bot)))) ; propimp bot (imp p1 bot))).
+# imp (imp (imp p1 bot) bot) p1 = top
+& fact9 ($(fact1 (imp (imp (imp p1 bot) bot) p1) ; RPA p1)).
+# imp (imp (imp bot bot) bot) bot = top
+& fact10 ($(fact2 (imp (imp (imp bot bot) bot) bot) ; RPA bot)).
+# prop (imp p1 (imp p1 p1))
+& fact11 ($(fact1 (fact3 (prop (imp p1 (imp p1 p1)))) ; propimp p1 (imp p1 p1))).
+# prop (imp p1 (imp p1 bot))
+& fact12 ($(fact1 (fact4 (prop (imp p1 (imp p1 bot)))) ; propimp p1 (imp p1 bot))).
+# prop (imp p1 (imp bot p1))
+& fact13 ($(fact1 (fact5 (prop (imp p1 (imp bot p1)))) ; propimp p1 (imp bot p1))).
+# prop (imp p1 (imp bot bot))
+& fact14 ($(fact1 (fact6 (prop (imp p1 (imp bot bot)))) ; propimp p1 (imp bot bot))).
+# prop (imp bot (imp bot p1))
+& fact15 ($(fact2 (fact5 (prop (imp bot (imp bot p1)))) ; propimp bot (imp bot p1))).
+# prop (imp bot (imp bot bot))
+& fact16 ($(fact2 (fact6 (prop (imp bot (imp bot bot)))) ; propimp bot (imp bot bot))).
+# prop (imp (imp p1 p1) p1)
+& fact17 ($(fact3 (fact1 (prop (imp (imp p1 p1) p1))) ; propimp (imp p1 p1) p1)).
+# prop (imp (imp p1 p1) bot)
+& fact18 ($(fact3 (fact2 (prop (imp (imp p1 p1) bot))) ; propimp (imp p1 p1) bot)).
+# prop (imp (imp p1 p1) (imp p1 p1))
+& fact19 ($(fact3 (fact3 (prop (imp (imp p1 p1) (imp p1 p1)))) ; propimp (imp p1 p1) (imp p1 p1))).
+# prop (imp (imp p1 p1) (imp p1 bot))
+& fact20 ($(fact3 (fact4 (prop (imp (imp p1 p1) (imp p1 bot)))) ; propimp (imp p1 p1) (imp p1 bot))).
+# prop (imp (imp p1 p1) (imp bot p1))
+& fact21 ($(fact3 (fact5 (prop (imp (imp p1 p1) (imp bot p1)))) ; propimp (imp p1 p1) (imp bot p1))).
+# prop (imp (imp p1 p1) (imp bot bot))
+& fact22 ($(fact3 (fact6 (prop (imp (imp p1 p1) (imp bot bot)))) ; propimp (imp p1 p1) (imp bot bot))).
+# prop (imp (imp p1 bot) p1)
+& fact23 ($(fact4 (fact1 (prop (imp (imp p1 bot) p1))) ; propimp (imp p1 bot) p1)).
+# prop (imp (imp p1 bot) bot)
+& fact24 ($(fact4 (fact2 (prop (imp (imp p1 bot) bot))) ; propimp (imp p1 bot) bot)).
+# prop (imp (imp p1 bot) (imp p1 p1))
+& fact25 ($(fact4 (fact3 (prop (imp (imp p1 bot) (imp p1 p1)))) ; propimp (imp p1 bot) (imp p1 p1))).
+# prop (imp (imp p1 bot) (imp p1 bot))
+& fact26 ($(fact4 (fact4 (prop (imp (imp p1 bot) (imp p1 bot)))) ; propimp (imp p1 bot) (imp p1 bot))).
+# prop (imp (imp p1 bot) (imp bot p1))
+& fact27 ($(fact4 (fact5 (prop (imp (imp p1 bot) (imp bot p1)))) ; propimp (imp p1 bot) (imp bot p1))).
+# prop (imp (imp p1 bot) (imp bot bot))
+& fact28 ($(fact4 (fact6 (prop (imp (imp p1 bot) (imp bot bot)))) ; propimp (imp p1 bot) (imp bot bot))).
+# prop (imp (imp bot p1) p1)
+& fact29 ($(fact5 (fact1 (prop (imp (imp bot p1) p1))) ; propimp (imp bot p1) p1)).
+# prop (imp (imp bot p1) bot)
+& fact30 ($(fact5 (fact2 (prop (imp (imp bot p1) bot))) ; propimp (imp bot p1) bot)).
+# prop (imp (imp bot p1) (imp p1 p1))
+& fact31 ($(fact5 (fact3 (prop (imp (imp bot p1) (imp p1 p1)))) ; propimp (imp bot p1) (imp p1 p1))).
+# prop (imp (imp bot p1) (imp p1 bot))
+& fact32 ($(fact5 (fact4 (prop (imp (imp bot p1) (imp p1 bot)))) ; propimp (imp bot p1) (imp p1 bot))).
+# prop (imp (imp bot p1) (imp bot p1))
+& fact33 ($(fact5 (fact5 (prop (imp (imp bot p1) (imp bot p1)))) ; propimp (imp bot p1) (imp bot p1))).
+# prop (imp (imp bot p1) (imp bot bot))
+& fact34 ($(fact5 (fact6 (prop (imp (imp bot p1) (imp bot bot)))) ; propimp (imp bot p1) (imp bot bot))).
+# prop (imp (imp bot bot) p1)
+& fact35 ($(fact6 (fact1 (prop (imp (imp bot bot) p1))) ; propimp (imp bot bot) p1)).
+# prop (imp (imp bot bot) bot)
+& fact36 ($(fact6 (fact2 (prop (imp (imp bot bot) bot))) ; propimp (imp bot bot) bot)).
+# prop (imp (imp bot bot) (imp p1 p1))
+& fact37 ($(fact6 (fact3 (prop (imp (imp bot bot) (imp p1 p1)))) ; propimp (imp bot bot) (imp p1 p1))).
+# prop (imp (imp bot bot) (imp p1 bot))
+& fact38 ($(fact6 (fact4 (prop (imp (imp bot bot) (imp p1 bot)))) ; propimp (imp bot bot) (imp p1 bot))).
+# prop (imp (imp bot bot) (imp bot p1))
+& fact39 ($(fact6 (fact5 (prop (imp (imp bot bot) (imp bot p1)))) ; propimp (imp bot bot) (imp bot p1))).
+# prop (imp (imp bot bot) (imp bot bot))
+& fact40 ($(fact6 (fact6 (prop (imp (imp bot bot) (imp bot bot)))) ; propimp (imp bot bot) (imp bot bot))).

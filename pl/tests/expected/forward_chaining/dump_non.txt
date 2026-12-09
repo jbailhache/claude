@@ -1,0 +1,5 @@
+no proof (saturation complete: 23 facts, 5 passes)
+facts written: dump_non.prf (23 facts)
+faith check of the facts: ok
+pl check of dump_non.prf: ok
+exit code: 1

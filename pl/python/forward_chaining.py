@@ -54,10 +54,16 @@
 # --term-depth or with an excluded symbol is not explained further. Then the failed sub-goals that no
 # axiom concludes, and the relevant signatures without any fact. At most 200 lines; the combinations
 # of facts are enumerated up to 20000 unifications per axiom (beyond: "maybe others").
+# --dump OUT.prf (point 9): complete saturation (no stop at the goal), then the input script followed
+# by every fact computed, in the order of discovery, as a lemma & factN (...): a closed fact proves
+# C = [*] (or C = V) and its proof names the facts already written; a fact with variables is abstracted
+# like an axiom, & factN (^v0 ^v1 (...)), factN t0 t1 proving an instance. Each fact checked by faith
+# and, with --pl, the written file read again by pl (with a check of each fact). A library of lemmas.
 #
 # Usage (from python/):
 #   python3 forward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--share]
 #                               [--term-depth N] [--exclude S1,S2,...] [--write OUT.prf] [--magic] [--shortest] [--why]
+#                               [--dump FACTS.prf]
 #   example: python3 forward_chaining.py famille.prf "grandparent allan charles"
 #   example: python3 forward_chaining.py famille.prf "ancestor allan ?x"
 #   example: python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5
@@ -129,16 +135,24 @@
 # sous-buts qu'aucun axiome ne conclut, et les signatures pertinentes sans aucun fait. 200 lignes au
 # plus ; les combinaisons de faits sont enumerees jusqu'a 20000 unifications par axiome (au-dela :
 # "maybe others").
+# --dump SORTIE.prf (point 9) : saturation complete (pas d'arret au but), puis le script d'entree suivi
+# de tous les faits calcules, dans l'ordre de decouverte, comme lemmes & factN (...) : un fait clos
+# prouve C = [*] (ou C = V) et sa preuve nomme les faits deja ecrits ; un fait avec variables est
+# abstrait comme un axiome, & factN (^v0 ^v1 (...)), factN t0 t1 prouvant une instance. Chaque fait
+# verifie par faith et, avec --pl, le fichier ecrit relu par pl (avec une verification de chaque fait).
+# Une bibliotheque de lemmes.
 #
 # Utilisation (depuis python/) :
 #   python3 forward_chaining.py FICHIER.prf "l" ["r"] [--pl CHEMIN_DE_PL] [--trace] [--max N] [--share]
 #                               [--term-depth N] [--exclude S1,S2,...] [--write SORTIE.prf] [--magic] [--shortest] [--why]
+#                               [--dump FAITS.prf]
 #   exemple : python3 forward_chaining.py famille.prf "grandparent allan charles"
 #   exemple : python3 forward_chaining.py famille.prf "ancestor allan ?x"
 #   exemple : python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5
 #   exemple : python3 forward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" top --term-depth 3
 #   exemple : python3 forward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp ?p bot) bot) ?p" top --term-depth 3 --magic
 import sys, os
+import faith
 import backward_chaining as bc
 from backward_chaining import (IDENT, parse, nf, show, unifie, resout, renomme, canonique, sans_variables,
                                map_arbre, epine, deballe, emballe, prof_but, contient, priorite, marche)
@@ -291,6 +305,7 @@ class Saturation:
         self.regles = regles(clauses, but)    # (nom, n, premisses, C, valeur de la clause)
         self.clauses = clauses
         self.court = court                # --shortest : garder pour chaque fait sa preuve la plus courte
+        self.complet = False              # --dump : saturation complete, pas d'arret au but
         self.mesures = {}                 # fait -> (taille, profondeur) de sa preuve
         self.ameliores = []               # faits anciens dont la preuve a ete raccourcie pendant la passe
         self.max_faits = max_faits
@@ -413,7 +428,7 @@ class Saturation:
         self.nouveaux.add(fait)
         if self.trace:
             print('fact: ' + show(sans_variables(fait, None)))
-        if self.but is not None and not self.court:
+        if self.but is not None and not self.court and not self.complet:
             s = unifie(self.but, renomme(fait, self.frais(nv)) if nv else fait, {})
             if s is not None:
                 self.trouve = (fait, s)
@@ -565,6 +580,9 @@ class Saturation:
         self.but_initial = but
         if self.court:
             return self.cherche_court(but)
+        if self.complet:          # --dump : saturation complete, puis la premiere preuve trouvee
+            arbre, info = self.cherche_court(but)
+            return (arbre, self.passes) if arbre is not None else (None, info)
         try:
             self.sature()
         except Fini:
@@ -591,7 +609,7 @@ class Saturation:
             arbre, nv = self.faits[fait]
             base = self.frais(nv)
             s = unifie(but, renomme(fait, base), {})
-            if s is not None and (meilleur is None or self.mesures[fait] < meilleur[0]):
+            if s is not None and (meilleur is None or (self.court and self.mesures[fait] < meilleur[0])):
                 meilleur = (self.mesures[fait], fait, arbre, nv, base, s)
         complet = sature and not self.ecartes
         if meilleur is None:
@@ -885,11 +903,91 @@ class Magique(Saturation):
                           lambda t: resout_canon(t, s, noms))
         self.ajoute(fait, arbre, len(noms), m)
 
+# ---------------------------------------------------------------- export des faits (--dump)
+def ecrit_faits(sat, fichier, sortie, but_txt, pl):
+    """--dump SORTIE.prf (point 9) : ecrit le script d'entree suivi de tous les faits calcules, chacun
+    defini avec sa preuve comme un lemme & factN (...). Un fait clos C (= V) est une preuve de C = V ; sa
+    preuve nomme les faits clos deja ecrits qu'elle utilise. Un fait avec variables est abstrait sur ses
+    variables, comme un axiome : & factN (^v0 ^v1 (...)) prouve ^v0 ^v1 C = ^v0 ^v1 V, et factN t0 t1 en est
+    une instance. Chaque definition est verifiee par faith et, avec pl, le fichier ecrit est relu par pl
+    (sans modifier le fichier : les verifications sont ajoutees a une copie). Renvoie True si tout est
+    verifie."""
+    import re
+    with open(fichier) as f:
+        script = f.read()
+    if not script.endswith('\n'):
+        script += '\n'
+    mots = set(re.findall(r'[A-Za-z0-9_]+', script))
+    pre = 'v'
+    while any(re.fullmatch(re.escape(pre) + r'[0-9]+', m) for m in mots):
+        pre += 'v'                        # noms des variables abstraites, distincts des symboles du script
+    noms, n = {}, 0                       # cle de l'arbre d'un fait clos -> nom
+    lignes, controles, ok = [], [], True
+    for fait in sat.ordre:
+        arbre, _ = sat.faits[fait]
+        c, v = deballe(fait)
+        nvf = nb_variables(fait)
+        n += 1
+        while 'fact%d' % n in faith.macros or 'fact%d' % n in mots:
+            n += 1
+        nom = 'fact%d' % n
+        if nvf:                           # variables du fait -> symboles v0, v1, ... (les autres : [*])
+            vs = ['%s%d' % (pre, i) for i in range(nvf)]
+            def nomme(t, vs=vs):
+                if t[0] == '?':
+                    return ('s', vs[t[1]]) if t[1] < len(vs) else t
+                if t[0] in ('v', 's'):
+                    return t
+                return (t[0],) + tuple(nomme(u) for u in t[1:])
+            arbre_v = map_arbre(nomme, arbre)
+            corps = bc.texte_preuve(arbre_v, {}, noms, True)
+            l, r = nomme(c), nomme(v)
+            texte = ''.join('^%s ' % x for x in vs) + '(%s)' % corps
+            # controle par pl : l'instance sur les symboles v0, v1, ... (absents du script, donc
+            # quelconques) ; l'enonce sous ^v0 ... serait eta-reduit a tort par pl-v12
+            gauche, droite, appel = show(l), show(r), '$(%s)' % ' '.join([nom] + vs)
+        else:
+            corps = texte = bc.texte_preuve(arbre, {}, noms, True)
+            l, r = c, v
+            gauche, droite, appel = show(l), show(r), nom
+        if '=' in corps or not bc.verifie_faith(corps, l, r):
+            print('fact not written (faith check failed): ' + show(sans_variables(fait, None)))
+            ok = False
+            continue
+        faith.macros[nom] = parse(texte)
+        # un fait avec variables reutilise plus loin avec les memes noms v0, v1, ... (dans un autre fait
+        # avec variables) s'ecrit (factN v0 v1 ...), qui se reduit en son corps
+        if nvf:
+            noms.setdefault(bc.cle(arbre_v), '(%s)' % ' '.join([nom] + vs))
+        else:
+            noms[bc.cle(arbre)] = nom
+        enonce = show(sans_variables(c, None))
+        if v != IDENT:
+            enonce += ' = ' + show(sans_variables(v, None))
+        lignes.append('# %s\n& %s (%s).\n' % (enonce, nom, texte))
+        controles.append(bc.enonce_preuve(gauche, droite, appel))
+    texte = (script + '\n# ---- Facts saturated by forward_chaining.py, goal: %s (%d facts) ----\n'
+             % (but_txt, len(lignes)) + ''.join(lignes))
+    try:
+        with open(sortie, 'w') as f:
+            f.write(texte)
+    except OSError as e:
+        print('facts not written: %s' % e); return False
+    print('facts written: %s (%d facts)' % (sortie, len(lignes)))
+    print('faith check of the facts: ' + ('ok' if ok else 'FAILED'))
+    if pl and lignes:
+        concls = bc.lance_pl(pl, texte + ''.join(controles))[-2 * len(controles):]
+        ok_pl = len(concls) == 2 * len(controles) and all(concls[i] == concls[i + 1]
+                                                          for i in range(0, len(concls), 2))
+        print('%s check of %s: %s' % (os.path.basename(pl), sortie, 'ok' if ok_pl else 'FAILED'))
+        ok = ok and ok_pl
+    return ok
+
 # ---------------------------------------------------------------- programme principal
 def main(argv):
     args, opts, i = [], {'pl': None, 'trace': False, 'max': 100000, 'court': False, 'write': None,
                          'ecrits': [], 'share': False, 'lemmes': '', 'why': False, 'prof_termes': None,
-                         'exclus': frozenset(), 'magic': False}, 0
+                         'exclus': frozenset(), 'magic': False, 'dump': None}, 0
     while i < len(argv):
         if argv[i] == '--max': opts['max'] = int(argv[i + 1]); i += 2
         elif argv[i] == '--write': opts['write'] = argv[i + 1]; i += 2
@@ -901,14 +999,17 @@ def main(argv):
         elif argv[i] == '--magic': opts['magic'] = True; i += 1
         elif argv[i] == '--shortest': opts['court'] = True; i += 1
         elif argv[i] == '--why': opts['why'] = True; i += 1
+        elif argv[i] == '--dump': opts['dump'] = argv[i + 1]; i += 2
         elif argv[i].startswith('--'):
             print('unknown option: %s (--id is a backward_chaining.py option)' % argv[i]); return 2
         else: args.append(argv[i]); i += 1
     if len(args) < 2:
-        print('usage: python3 forward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--share] [--term-depth N] [--exclude S1,S2,...] [--write OUT.prf] [--magic] [--shortest] [--why]'); return 2
+        print('usage: python3 forward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--share] [--term-depth N] [--exclude S1,S2,...] [--write OUT.prf] [--magic] [--shortest] [--why] [--dump FACTS.prf]'); return 2
     fichier, l_txt = args[0], args[1]
     if opts['write'] and os.path.exists(opts['write']) and os.path.samefile(opts['write'], fichier):
         print('--write: the output file must differ from the input script'); return 2
+    if opts['dump'] and os.path.exists(opts['dump']) and os.path.samefile(opts['dump'], fichier):
+        print('--dump: the output file must differ from the input script'); return 2
     r_txt = args[2] if len(args) > 2 else '[*]'
     with open(fichier) as f:
         axiomes = bc.lire_axiomes(f.read())
@@ -927,15 +1028,21 @@ def main(argv):
     but = emballe(l, r)
     moteur = Magique if opts['magic'] else Saturation
     sat = moteur(clauses, but, opts['max'], opts['trace'], opts['prof_termes'], opts['exclus'], opts['court'])
+    sat.complet = bool(opts['dump'])
+
+    def exporte(code):            # --dump : faits ecrits apres les reponses (meme sans preuve du but)
+        if opts['dump'] and not ecrit_faits(sat, fichier, opts['dump'], l_txt if r_txt == '[*]' else '%s = %s' % (l_txt, r_txt), opts['pl']) and code == 0:
+            return 3
+        return code
     if noms:
-        code = bc.toutes_reponses(clauses, but, noms, r, r_txt, fichier, opts, sat)
+        code = exporte(bc.toutes_reponses(clauses, but, noms, r, r_txt, fichier, opts, sat))
         return bc.ecrit_si_demande(code, fichier, l_txt, opts, PROGRAMME)
     arbre, info = sat.cherche(but)
     if arbre is None:
         print(info)
         if opts['why']:
             sat.explique(but)
-        return 1
+        return exporte(1)
     preuve = bc.texte_partage(arbre, opts)
     if opts['court']:             # comme backward_chaining.py --shortest
         complet, message = info
@@ -943,7 +1050,7 @@ def main(argv):
         print(('shortest proof (%s)' if complet else 'proof possibly not the shortest (%s)') % message)
     else:
         print('proof (depth %d, %d passes): %s' % (bc.profondeur(arbre), info, preuve))
-    code = 0 if bc.verifie(preuve, l, r, l_txt, r_txt, fichier, opts['pl'], opts['lemmes']) else 3
+    code = exporte(0 if bc.verifie(preuve, l, r, l_txt, r_txt, fichier, opts['pl'], opts['lemmes']) else 3)
     opts['ecrits'].append(('', l_txt, r_txt, preuve))
     return bc.ecrit_si_demande(code, fichier, l_txt, opts, PROGRAMME)
 

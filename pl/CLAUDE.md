@@ -127,8 +127,16 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `backward_chaining.py --why` (prémisses sans fait, expliquées à leur tour ; toutes les prémisses ont des faits :
   conclusion écartée, raison donnée ; sous-but plus profond que `--term-depth` ou avec un symbole exclu : pas
   expliqué plus loin), puis feuilles et « relevant signatures without any fact » ; 200 lignes au plus,
-  20000 unifications par axiome (`clauses.prf` `thm (imp p1 p2)` profondeur 5 : 0,3 s). 41 cas dans
-  `tests/expected/forward_chaining/` (+ script écrit). Exemples :
+  20000 unifications par axiome (`clauses.prf` `thm (imp p1 p2)` profondeur 5 : 0,3 s).
+  `--dump SORTIE.prf` (point 9, `ecrit_faits`) : saturation complète (drapeau `complet` : pas d'arrêt au but ;
+  preuve affichée inchangée), puis script d'entrée suivi de tous les faits (`sat.ordre`) comme lemmes
+  `& factN (...)`, même sans preuve du but ; fait clos : preuve de `C = [*]` (ou `= V`), sous-preuves égales à un
+  fait clos déjà écrit remplacées par son nom ; fait avec variables abstrait comme un axiome
+  `& factN (^v0 … (...))`, réutilisé dans un autre fait général sous la forme `(factN v0 …)` ; noms `v…`, `fact…`
+  sans collision avec le script. Vérifié par faith ; avec `--pl`, fichier relu par pl suivi (copie seulement)
+  d'un contrôle par fait (fait avec variables : instance sur les symboles `v0`… et `$(factN v0 …)`, car pl-v12
+  eta-réduit à tort `^v0 (plus zero v0 v0)`). `clauses.prf` `thm (imp p1 p1)` profondeur 5 : 723 faits, 3 s avec `--pl`.
+  45 cas dans `tests/expected/forward_chaining/` (+ script écrit, 4 fichiers de faits `dump_*.prf`). Exemples :
   `sh tests/forward_chaining_tests.sh [pl-v1x]` (`pl-v15` par défaut ; 22 exemples et le script écrit, attendus
   dans `tests/expected/forward_chaining_examples/` ; aussi lancé par `tests/run_tests.sh` avec la version testée,
   lignes `ok   forward_chaining_tests …`). Guide d'utilisation (syntaxe, exemples, chaque option : syntaxe, quand

@@ -1,0 +1,13 @@
+answer 1: imp (imp (imp p1 bot) bot) p1   (p = p1)
+proof (depth 2): $(prop1 (imp (imp (imp p1 bot) bot) p1) ; RPA p1)
+faith check: ok
+pl check: ok
+answer 2: imp (imp (imp bot bot) bot) bot   (p = bot)
+proof (depth 2): $(propbot (imp (imp (imp bot bot) bot) bot) ; RPA bot)
+faith check: ok
+pl check: ok
+2 answer(s), list possibly incomplete (facts with terms deeper than 3 or with an excluded symbol (p2, p3) discarded; 40 facts, 4 demands, 4 passes)
+facts written: dump_top.prf (40 facts)
+faith check of the facts: ok
+pl check of dump_top.prf: ok
+exit code: 0

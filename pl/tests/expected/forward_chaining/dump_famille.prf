@@ -1,0 +1,69 @@
+# Exemple pour backward_chaining.py : genealogie avec regles recursives.
+# Faits : parent x y = [*] (x est parent de y).
+& f1 (parent allan brenda = [*]).
+& f2 (parent brenda charles = [*]).
+& f3 (parent charles dave = [*]).
+& f4 (parent dave eve = [*]).
+& f5 (parent allan frank = [*]).
+& f6 (parent frank gina = [*]).
+& f7 (parent gina hugo = [*]).
+
+# grandparent x z si parent x y et parent y z.
+& gp ^x ^y ^z (parent x y (parent y z (grandparent x z)) = [*]).
+
+# ancestor x y si parent x y ; ancestor x z si parent x y et ancestor y z.
+& anc1 ^x ^y (parent x y (ancestor x y) = [*]).
+& anc2 ^x ^y ^z (parent x y (ancestor y z (ancestor x z)) = [*]).
+# Variante recursive a gauche (piege classique de Prolog) : ancestor x z si ancestor x y et parent y z.
+& anc3 ^x ^y ^z (ancestor x y (parent y z (ancestor x z)) = [*]).
+
+# cousin x y si leurs parents sont freres et soeurs (meme parent).
+& cous ^x ^y ^px ^py ^g (parent g px (parent g py (parent px x (parent py y (cousin x y)))) = [*]).
+
+# ---- Facts saturated by forward_chaining.py, goal: ancestor ?x ?y (23 facts) ----
+# parent allan brenda
+& fact1 (f1).
+# parent brenda charles
+& fact2 (f2).
+# parent charles dave
+& fact3 (f3).
+# parent dave eve
+& fact4 (f4).
+# parent allan frank
+& fact5 (f5).
+# parent frank gina
+& fact6 (f6).
+# parent gina hugo
+& fact7 (f7).
+# ancestor allan brenda
+& fact8 ($(fact1 (ancestor allan brenda) ; anc1 allan brenda)).
+# ancestor brenda charles
+& fact9 ($(fact2 (ancestor brenda charles) ; anc1 brenda charles)).
+# ancestor charles dave
+& fact10 ($(fact3 (ancestor charles dave) ; anc1 charles dave)).
+# ancestor dave eve
+& fact11 ($(fact4 (ancestor dave eve) ; anc1 dave eve)).
+# ancestor allan frank
+& fact12 ($(fact5 (ancestor allan frank) ; anc1 allan frank)).
+# ancestor frank gina
+& fact13 ($(fact6 (ancestor frank gina) ; anc1 frank gina)).
+# ancestor gina hugo
+& fact14 ($(fact7 (ancestor gina hugo) ; anc1 gina hugo)).
+# ancestor allan charles
+& fact15 ($(fact1 (fact9 (ancestor allan charles)) ; anc2 allan brenda charles)).
+# ancestor brenda dave
+& fact16 ($(fact2 (fact10 (ancestor brenda dave)) ; anc2 brenda charles dave)).
+# ancestor charles eve
+& fact17 ($(fact3 (fact11 (ancestor charles eve)) ; anc2 charles dave eve)).
+# ancestor allan gina
+& fact18 ($(fact5 (fact13 (ancestor allan gina)) ; anc2 allan frank gina)).
+# ancestor frank hugo
+& fact19 ($(fact6 (fact14 (ancestor frank hugo)) ; anc2 frank gina hugo)).
+# ancestor allan dave
+& fact20 ($(fact1 (fact16 (ancestor allan dave)) ; anc2 allan brenda dave)).
+# ancestor brenda eve
+& fact21 ($(fact2 (fact17 (ancestor brenda eve)) ; anc2 brenda charles eve)).
+# ancestor allan hugo
+& fact22 ($(fact5 (fact19 (ancestor allan hugo)) ; anc2 allan frank hugo)).
+# ancestor allan eve
+& fact23 ($(fact1 (fact21 (ancestor allan eve)) ; anc2 allan brenda eve)).

@@ -1,0 +1,69 @@
+answer 1: ancestor allan brenda   (x = allan, y = brenda)
+proof (depth 2): $(f1 (ancestor allan brenda) ; anc1 allan brenda)
+faith check: ok
+pl check: ok
+answer 2: ancestor brenda charles   (x = brenda, y = charles)
+proof (depth 2): $(f2 (ancestor brenda charles) ; anc1 brenda charles)
+faith check: ok
+pl check: ok
+answer 3: ancestor charles dave   (x = charles, y = dave)
+proof (depth 2): $(f3 (ancestor charles dave) ; anc1 charles dave)
+faith check: ok
+pl check: ok
+answer 4: ancestor dave eve   (x = dave, y = eve)
+proof (depth 2): $(f4 (ancestor dave eve) ; anc1 dave eve)
+faith check: ok
+pl check: ok
+answer 5: ancestor allan frank   (x = allan, y = frank)
+proof (depth 2): $(f5 (ancestor allan frank) ; anc1 allan frank)
+faith check: ok
+pl check: ok
+answer 6: ancestor frank gina   (x = frank, y = gina)
+proof (depth 2): $(f6 (ancestor frank gina) ; anc1 frank gina)
+faith check: ok
+pl check: ok
+answer 7: ancestor gina hugo   (x = gina, y = hugo)
+proof (depth 2): $(f7 (ancestor gina hugo) ; anc1 gina hugo)
+faith check: ok
+pl check: ok
+answer 8: ancestor allan charles   (x = allan, y = charles)
+proof (depth 3): $(f1 ($(f2 (ancestor brenda charles) ; anc1 brenda charles) (ancestor allan charles)) ; anc2 allan brenda charles)
+faith check: ok
+pl check: ok
+answer 9: ancestor brenda dave   (x = brenda, y = dave)
+proof (depth 3): $(f2 ($(f3 (ancestor charles dave) ; anc1 charles dave) (ancestor brenda dave)) ; anc2 brenda charles dave)
+faith check: ok
+pl check: ok
+answer 10: ancestor charles eve   (x = charles, y = eve)
+proof (depth 3): $(f3 ($(f4 (ancestor dave eve) ; anc1 dave eve) (ancestor charles eve)) ; anc2 charles dave eve)
+faith check: ok
+pl check: ok
+answer 11: ancestor allan gina   (x = allan, y = gina)
+proof (depth 3): $(f5 ($(f6 (ancestor frank gina) ; anc1 frank gina) (ancestor allan gina)) ; anc2 allan frank gina)
+faith check: ok
+pl check: ok
+answer 12: ancestor frank hugo   (x = frank, y = hugo)
+proof (depth 3): $(f6 ($(f7 (ancestor gina hugo) ; anc1 gina hugo) (ancestor frank hugo)) ; anc2 frank gina hugo)
+faith check: ok
+pl check: ok
+answer 13: ancestor allan dave   (x = allan, y = dave)
+proof (depth 4): $(f1 ($(f2 ($(f3 (ancestor charles dave) ; anc1 charles dave) (ancestor brenda dave)) ; anc2 brenda charles dave) (ancestor allan dave)) ; anc2 allan brenda dave)
+faith check: ok
+pl check: ok
+answer 14: ancestor brenda eve   (x = brenda, y = eve)
+proof (depth 4): $(f2 ($(f3 ($(f4 (ancestor dave eve) ; anc1 dave eve) (ancestor charles eve)) ; anc2 charles dave eve) (ancestor brenda eve)) ; anc2 brenda charles eve)
+faith check: ok
+pl check: ok
+answer 15: ancestor allan hugo   (x = allan, y = hugo)
+proof (depth 4): $(f5 ($(f6 ($(f7 (ancestor gina hugo) ; anc1 gina hugo) (ancestor frank hugo)) ; anc2 frank gina hugo) (ancestor allan hugo)) ; anc2 allan frank hugo)
+faith check: ok
+pl check: ok
+answer 16: ancestor allan eve   (x = allan, y = eve)
+proof (depth 5): $(f1 ($(f2 ($(f3 ($(f4 (ancestor dave eve) ; anc1 dave eve) (ancestor charles eve)) ; anc2 charles dave eve) (ancestor brenda eve)) ; anc2 brenda charles eve) (ancestor allan eve)) ; anc2 allan brenda eve)
+faith check: ok
+pl check: ok
+16 answer(s), full list (saturation complete: 23 facts, 5 passes)
+facts written: dump_famille.prf (23 facts)
+faith check of the facts: ok
+pl check of dump_famille.prf: ok
+exit code: 0

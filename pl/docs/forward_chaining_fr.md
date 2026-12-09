@@ -59,6 +59,7 @@ valeur (`--max N`) prend l'argument suivant.
 | `--magic` | Saturation guidée par le but (magic sets). |
 | `--shortest` | Donne une preuve la plus courte (le moins d'axiomes, puis la moins profonde). |
 | `--why` | En l'absence de preuve, explique pourquoi. |
+| `--dump FAITS.prf` | Écrit le script suivi de tous les faits calculés, comme lemmes. |
 
 `--id` (et `--depth`) n'existent que dans `backward_chaining.py` ; ici, elles provoquent
 l'erreur `unknown option` (code de sortie 2).
@@ -526,6 +527,95 @@ relevant signatures without any fact (0): none
 ```
 python3 forward_chaining.py ../tests/scripts/nat.prf "nat (s (s (s zero)))" --max 3 --why
 python3 forward_chaining.py ../tests/scripts/court.prf "ch d ?y" --why
+```
+
+### `--dump FAITS.prf`
+
+**Syntaxe.** `--dump FAITS.prf`, où `FAITS.prf` doit être différent du script d'entrée. Elle se
+combine avec toutes les autres options.
+
+**Ce qu'elle fait.** Le programme sature complètement (il ne s'arrête pas à la première preuve du but ;
+la preuve affichée reste celle trouvée en le moins de passes, ou la plus courte avec `--shortest`),
+puis écrit le script d'entrée suivi de tous les faits calculés, dans l'ordre de découverte, chacun
+défini avec sa preuve comme un lemme `& factN (...)`, précédé d'un commentaire qui donne le fait :
+
+- un fait clos `C` (ou `C = V` pour une clause de valeur) est une preuve de `C = [*]` (ou `C = V`) ;
+  sa preuve nomme les faits déjà écrits qu'elle utilise ;
+- un fait avec variables est abstrait sur ses variables, comme un axiome :
+  `& factN (^v0 ^v1 (...))` prouve `^v0 ^v1 C = ^v0 ^v1 [*]`, et `factN t0 t1` est une preuve de
+  l'instance (`$(factN t0 t1)` l'affiche réduite). Dans un autre fait avec variables, il est utilisé
+  sous la forme `(factN v0 …)`. Les noms `v0`, `v1`, … (`vv0`, … si le script les utilise déjà) et
+  `factN` n'entrent jamais en conflit avec les noms du script.
+
+Les faits sont écrits même quand le but n'a pas de preuve (ce sont ceux qui sont démontrables dans les
+limites données). Chaque définition est vérifiée par faith ; avec `--pl`, le fichier écrit est relu
+par pl, suivi (dans une copie seulement) d'une vérification de chaque fait : son énoncé et son nom
+doivent avoir la même conclusion (pour un fait avec variables, son instance sur les nouveaux
+symboles `v0`, … et `$(factN v0 …)`). Deux lignes s'ajoutent à la sortie :
+
+```
+facts written: FAITS.prf (N facts)
+faith check of the facts: ok
+```
+
+et, avec `--pl`, `pl-v15 check of FAITS.prf: ok`. Si une vérification échoue, le code de sortie
+est 3 (au lieu de 0).
+
+**Quand l'utiliser.** Pour construire une bibliothèque de faits démontrés : le fichier écrit est lu par
+pl, et ses faits peuvent servir de lemmes dans d'autres scripts (en recopiant les définitions, ou en
+ajoutant un script à la suite). Attention à la taille : sans `--term-depth`, `--exclude` ou `--magic`,
+la saturation peut être grande ; avec `--magic`, seuls les faits utiles au but sont écrits.
+
+**Exemples.**
+
+```
+python3 forward_chaining.py famille.prf "ancestor ?x ?y" --dump ancetres.prf --pl ../src/pl-v15
+```
+```
+...
+16 answer(s), full list (saturation complete: 23 facts, 5 passes)
+facts written: ancetres.prf (23 facts)
+faith check of the facts: ok
+pl-v15 check of ancetres.prf: ok
+```
+Le fichier se termine par :
+```
+# ---- Facts saturated by forward_chaining.py, goal: ancestor ?x ?y (23 facts) ----
+# parent allan brenda
+& fact1 (f1).
+...
+# ancestor allan brenda
+& fact8 ($(fact1 (ancestor allan brenda) ; anc1 allan brenda)).
+...
+# ancestor allan eve
+& fact23 ($(fact1 (fact21 (ancestor allan eve)) ; anc2 allan brenda eve)).
+```
+
+Faits avec variables (addition de Peano) :
+
+```
+python3 forward_chaining.py ../tests/scripts/peano.prf "plus ?a ?b (s (s zero))" --term-depth 3 --dump plus.prf
+```
+```
+# plus zero ?0 ?0
+& fact1 (^v0 ($(pz v0))).
+# plus (s zero) ?0 (s ?0)
+& fact2 (^v0 ($((fact1 v0) (plus (s zero) v0 (s v0)) ; ps zero v0 v0))).
+# plus (s (s zero)) ?0 (s (s ?0))
+& fact3 (^v0 ($((fact2 v0) (plus (s (s zero)) v0 (s (s v0))) ; ps (s zero) v0 (s v0)))).
+```
+Un script ajouté à la suite de `plus.prf` peut alors démontrer
+`plus (s (s zero)) (s zero) (s (s (s zero)))` par `$(fact3 (s zero))`.
+
+Faits de valeur (`safe_logic.prf`, avec RPA) :
+
+```
+python3 forward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp ?p bot) bot) ?p" top --term-depth 3 --exclude p2,p3 --magic --dump rpa.prf
+```
+écrit 40 faits, dont
+```
+# imp (imp (imp p1 bot) bot) p1 = top
+& fact9 ($(fact1 (imp (imp (imp p1 bot) bot) p1) ; RPA p1)).
 ```
 
 ## 6. Choisir entre chaînage avant et chaînage arrière
