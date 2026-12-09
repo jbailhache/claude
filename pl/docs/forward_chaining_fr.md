@@ -259,6 +259,13 @@ pas trouvée. Si N est trop grand, la recherche est lente. Les faits plus profon
 donc le résultat n'est alors pas définitif. Avec `--magic`, une demande plus profonde que N est
 généralisée ; aucune réponse n'est perdue à cause de cela.
 
+Comme en chaînage arrière, le but et ses réponses ne sont jamais coupés : si le but est plus profond
+que N, N est porté à la profondeur du but (les messages donnent la valeur utilisée). Écarter un fait
+général (avec variables) ne fait rien perdre de plus : ses instances sont au moins aussi profondes que
+lui. Sans `--magic`, une réponse peut même être plus profonde que N quand elle est une instance d'un
+fait général qui ne l'est pas (avec `--magic` et avec `backward_chaining.py`, une telle réponse est
+écartée).
+
 **Exemples.**
 
 ```
@@ -272,8 +279,8 @@ answer 3: plus (s (s zero)) zero (s (s zero))   (a = s (s zero), b = zero)
 3 answer(s), list possibly incomplete (facts with terms deeper than 3 discarded; 3 facts, 4 passes)
 ```
 
-Avec `--term-depth 2`, le même but ne donne que 2 réponses : la troisième,
-`plus (s (s zero)) zero (s (s zero))`, a la profondeur 3 et elle est écartée.
+Avec `--term-depth 2` ou `--term-depth 1`, le même but donne les mêmes 3 réponses : le but a la
+profondeur 3 (`s (s zero)`), donc N est porté à 3.
 
 ```
 python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5

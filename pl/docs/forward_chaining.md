@@ -252,6 +252,12 @@ the depth of the terms needed by the proof. If N is too small, the proof is not 
 large, the search is slow. Facts deeper than N are discarded, so the result is then not definitive.
 With `--magic`, a demand deeper than N is generalized; no answer is lost because of that.
 
+As in backward chaining, the goal and its answers are never cut: if the goal is deeper than N, N is
+raised to the depth of the goal (the messages give the value used). Discarding a general fact (with
+variables) loses nothing more: its instances are at least as deep as it is. Without `--magic`, an
+answer can even be deeper than N when it is an instance of a general fact that is not (with
+`--magic` and with `backward_chaining.py`, such an answer is discarded).
+
 **Examples.**
 
 ```
@@ -265,8 +271,8 @@ answer 3: plus (s (s zero)) zero (s (s zero))   (a = s (s zero), b = zero)
 3 answer(s), list possibly incomplete (facts with terms deeper than 3 discarded; 3 facts, 4 passes)
 ```
 
-With `--term-depth 2`, the same goal gives only 2 answers: the third one,
-`plus (s (s zero)) zero (s (s zero))`, has depth 3 and is discarded.
+With `--term-depth 2` or `--term-depth 1`, the same goal gives the same 3 answers: the goal has depth 3
+(`s (s zero)`), so N is raised to 3.
 
 ```
 python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5

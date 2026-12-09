@@ -88,8 +88,12 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `clauses.prf` `"thm (imp p1 p1)" --term-depth 5` 0,05 s (0,6 s avant le point 2), `"thm ?x" --term-depth 5`
   (46 réponses) 0,3 s, `safe_logic.prf` `"imp p1 p1" --term-depth 4 --exclude p2,p3,bot` 0,06 s (1,9 s),
   mais `top (imp p1 F)` à la profondeur 5 atteint la limite de 100 000 faits (chaînage arrière : 0,06 s) ;
-  `--term-depth` écarte des faits généraux (`plus (s (s zero)) ?y …`) dont des instances seraient des
-  réponses. `--magic` : saturation guidée par le but (magic sets / magic templates) : demandes (buts avec
+  `--term-depth` (point 7) : N porté à la profondeur du but comme en chaînage arrière (avant : peano
+  `plus ?a ?b (s (s zero))` profondeur 2 donnait 2 réponses au lieu de 3) ; un fait général n'est jamais moins
+  profond que ses instances, l'écarter ne perd rien d'autre ; sans `--magic`, une réponse plus profonde que N
+  peut venir d'un fait général (`plus ?a (s zero) ?c` profondeur 3 : 3 réponses, 2 avec `--magic` et en
+  chaînage arrière, qui écartent les réponses trop profondes). Mêmes réponses que le chaînage arrière (et
+  `--magic`) sur 9 autres buts avec `--term-depth` (peano, nat, `clauses.prf`, `safe_logic.prf`). `--magic` : saturation guidée par le but (magic sets / magic templates) : demandes (buts avec
   variables, graine = le but) saturées avec les faits, clause appliquée seulement à une demande (toutes ses
   décompositions, via `bc.Index`/`bc.essais`), chaque prémisse atteinte dans la jointure devient une demande
   (généralisée au-delà de `--term-depth`), jointure coupée dès que la conclusion serait écartée ; `--max` compte
@@ -112,7 +116,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `backward_chaining.py --why` (prémisses sans fait, expliquées à leur tour ; toutes les prémisses ont des faits :
   conclusion écartée, raison donnée ; sous-but plus profond que `--term-depth` ou avec un symbole exclu : pas
   expliqué plus loin), puis feuilles et « relevant signatures without any fact » ; 200 lignes au plus,
-  20000 unifications par axiome (`clauses.prf` `thm (imp p1 p2)` profondeur 5 : 0,3 s). 40 cas dans
+  20000 unifications par axiome (`clauses.prf` `thm (imp p1 p2)` profondeur 5 : 0,3 s). 41 cas dans
   `tests/expected/forward_chaining/` (+ script écrit). Exemples :
   `sh tests/forward_chaining_tests.sh [pl-v1x]` (`pl-v15` par défaut ; 22 exemples et le script écrit, attendus
   dans `tests/expected/forward_chaining_examples/` ; aussi lancé par `tests/run_tests.sh` avec la version testée,

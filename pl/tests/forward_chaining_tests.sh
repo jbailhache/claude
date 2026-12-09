@@ -59,7 +59,7 @@ rm -f "$TMP/gp.prf"
 fc ecrit        famille.prf "grandparent allan charles" --write "$TMP/gp.prf"
 if cmp -s "$TMP/gp.prf" "$EXP/ecrit.prf"; then echo "ok   ecrit (written script)"
 else echo "FAIL ecrit (written script)"; fail=1; fi
-# 8. Function symbols, bounded depth (a general fact too deep is discarded: 2 answers, not 3)
+# 8. Function symbols, bounded depth (the limit is raised to the depth of the goal: 3 answers)
 fc peano        "$T/peano.prf" "plus ?a ?b (s (s zero))" --term-depth 2
 # 9. No fact at all: definitive "no" (backward chaining needs a limit)
 fc sans_fait    "$T/fonction_infinie.prf" "p zero"

@@ -6,5 +6,9 @@ answer 2: plus (s zero) (s zero) (s (s zero))   (a = s zero, b = s zero)
 proof (depth 2): $($(pz (s zero)) (plus (s zero) (s zero) (s (s zero))) ; ps zero (s zero) (s zero))
 faith check: ok
 pl check: ok
-2 answer(s), list possibly incomplete (facts with terms deeper than 2 discarded; 3 facts, 2 demands, 3 passes)
+answer 3: plus (s (s zero)) zero (s (s zero))   (a = s (s zero), b = zero)
+proof (depth 3): $($($(pz zero) (plus (s zero) zero (s zero)) ; ps zero zero zero) (plus (s (s zero)) zero (s (s zero))) ; ps (s zero) zero (s zero))
+faith check: ok
+pl check: ok
+3 answer(s), full list (saturation complete: 6 facts, 3 demands, 6 passes)
 exit code: 0

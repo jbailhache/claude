@@ -167,6 +167,7 @@ fc gauche           "$T/famille_gauche.prf" "ancestor allan eve"
 fc partage          "$T/partage.prf" "common brenda charles eve" --share
 fc trace            "$T/nat.prf" "nat (s (s zero))" --trace
 fc peano            "$T/peano.prf" "plus ?a ?b (s (s zero))" --term-depth 2
+fc peano_td1        "$T/peano.prf" "plus ?a ?b (s (s zero))" --term-depth 1
 fc sans_fait        "$T/fonction_infinie.prf" "p zero"
 fc limite           "$T/nat.prf" "nat ?n" --max 3
 fc deriv32          ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --share

@@ -15,7 +15,9 @@
 # decompositions used (fixed point); a variable conclusion (MP of safe_logic.prf) is always used. The
 # computation stays bottom-up; only the set of rules depends on the goal.
 # Without function symbols (Datalog), the saturation always terminates and "no proof (saturation
-# complete ...)" is a definitive no. Otherwise use --term-depth N (facts deeper than N discarded) and
+# complete ...)" is a definitive no. Otherwise use --term-depth N (facts deeper than N discarded; point 7:
+# N is raised to the depth of the goal, as in backward chaining, so that the goal and its answers are
+# never cut; a general fact is never shallower than its instances, so discarding it loses nothing more) and
 # --exclude S1,S2,... (facts containing these symbols discarded); --max N limits the number of facts.
 # Joins: facts are indexed by head signature and, for each argument position, by the shape of the
 # argument (head kind, symbol, number of arguments; a variable argument matches every shape); a premise
@@ -81,7 +83,10 @@
 # premisses des decompositions utilisees (point fixe) ; une conclusion variable (MP de safe_logic.prf)
 # est toujours utilisee. Le calcul reste ascendant ; seul l'ensemble des regles depend du but.
 # Sans symbole de fonction (Datalog), la saturation termine toujours et "no proof (saturation complete
-# ...)" est un non definitif. Sinon, utiliser --term-depth N (faits plus profonds que N ecartes) et
+# ...)" est un non definitif. Sinon, utiliser --term-depth N (faits plus profonds que N ecartes ; point 7 :
+# N est porte a la profondeur du but, comme en chainage arriere, pour que le but et ses reponses ne soient
+# jamais coupes ; un fait general n'est jamais moins profond que ses instances : l'ecarter ne fait rien
+# perdre de plus) et
 # --exclude S1,S2,... (faits contenant ces symboles ecartes) ; --max N limite le nombre de faits.
 # Jointures : les faits sont indexes par signature de tete et, pour chaque position d'argument, par la
 # forme de l'argument (genre de la tete, symbole, nombre d'arguments ; un argument variable convient a
@@ -290,7 +295,11 @@ class Saturation:
         self.ameliores = []               # faits anciens dont la preuve a ete raccourcie pendant la passe
         self.max_faits = max_faits
         self.trace = trace
-        self.prof_termes = prof_termes
+        # --term-depth (point 7) : comme en chainage arriere, le but et ses reponses ne sont jamais
+        # coupes (la limite est portee a la profondeur du but) ; la profondeur d'un fait general ne
+        # depasse celle d'aucune de ses instances, donc ecarter un fait general n'ecarte que des
+        # instances elles-memes trop profondes
+        self.prof_termes = prof_termes if prof_termes is None else max(prof_termes, prof_but(but))
         self.exclus = exclus
         self.faits = {}                   # fait canonique (C ou ('eq', C, V)) -> (arbre canonique, nb de variables)
         self.ordre = []                   # faits dans l'ordre ou ils ont ete trouves
