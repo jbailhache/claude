@@ -264,6 +264,13 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   « non » des chaînages pas définitif, réécriture à l'essai 3. Le résultat peut dépendre de la vitesse de la
   machine (limite de temps). 24 cas (`pv` : plans ; `pvr` : exécutions avec `--pl`, dont `--time-limit 1`,
   `--verbose`, `--write` ; attendus dans `tests/expected/prove/`). Guide : `docs/prove.md`, `docs/prove_fr.md`.
+  Étape 4 : `tests/prove_eval.py [--time-limit S] [--only]` (pas dans `run_tests.sh`, ≈ 4 min) : chaque but des
+  cas de test des trois programmes (`run_tests.sh`, `rpa_tests.sh`, `forward_chaining_tests.sh`) lancé par
+  `prove.py` sans option, code comparé au meilleur cas de test. 82 buts : 62 preuves et 17 « non » comme les
+  tests, 3 cas d'erreur des tests traités autrement ; toutes les preuves trouvées. Défaut trouvé et corrigé :
+  but sans constante (`imp ?x ?x`) → toutes exclues ; maintenant la première constante (`a.gardee`, `p1`) est
+  gardée (cas `constante_gardee`, `run_constante`). 212 s en tout, surtout les échecs (jusqu'à 47 s : tous
+  les essais). Ligne « Not sure… / Pas sûr… » vers `prove.py` dans la section 6 des trois guides.
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
   (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` / `pl-v15` (ajoute un test de `-p`). Sorties
   attendues dans `tests/expected/`, remplacées par `tests/expected/<version>/` quand il existe (`pl-v15`

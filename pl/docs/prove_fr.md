@@ -8,7 +8,7 @@ options. Il est écrit par étapes :
    recherche depuis Python » de leurs guides) — fait ;
 2. analyse des axiomes et du but, et plan, affiché par `--plan` — fait ;
 3. exécution du plan : un essai après l'autre jusqu'à une preuve ou un « non » définitif — fait ;
-4. tests et documentation de l'ensemble.
+4. tests et documentation de l'ensemble, et évaluation sur tous les buts des tests (section 6) — fait.
 
 Comme pour les trois programmes, la recherche est extérieure au noyau : chaque preuve trouvée est revérifiée
 par `faith` et, avec `--pl`, par `pl`.
@@ -79,7 +79,8 @@ dans `forward_chaining.py`). Elles disent :
 - l'**argument le plus profond** du but et de ces clauses : la première valeur de `N` ;
 - les **constantes** de ces clauses qui n'apparaissent pas dans le but. Pour `imp p1 p1` dans
   `safe_logic.prf`, ce sont `p2`, `p3`, `bot` : les premiers essais les excluent (`--exclude`), ce qui réduit
-  beaucoup la recherche.
+  beaucoup la recherche. Quand le but ne contient aucune constante (`imp ?x ?x`), la première constante des
+  clauses (`p1`) est gardée : les exclure toutes ne laisserait aucune réponse.
 
 ## 3. Le plan
 
@@ -192,7 +193,35 @@ plan:
 the plan stops at the first proof or at a definitive "no"
 ```
 
-## 6. Limites
+## 6. Évaluation
+
+`tests/prove_eval.py` prend chaque but des cas de test des trois programmes (`tests/run_tests.sh`,
+`tests/rpa_tests.sh`, `tests/forward_chaining_tests.sh`), dont les options ont été choisies à la main, lance
+`prove.py` dessus sans aucune option, et compare les codes de sortie (plusieurs minutes ; pas lancé par
+`run_tests.sh`) :
+
+```
+python3 tests/prove_eval.py [--time-limit S] [--only]
+```
+
+Sur les 82 buts distincts (décembre 2026, 10 s par essai) :
+
+| Tests (meilleur cas) | `prove.py` | Buts |
+|---|---|---|
+| preuve | preuve | 62 |
+| pas de preuve | pas de preuve | 17 |
+| but ou options non traités | preuve ou pas de preuve | 3 |
+
+`prove.py` trouve toutes les preuves trouvées avec des options choisies à la main. Les 3 autres buts sont des
+cas d'erreur des tests (`--id` avec `--term-depth`, un côté droit `bot` qui n'est pas une valeur, un but
+`l = [*]` à variables donné à `equational_search.py`), que `prove.py` traite avec un autre programme ou
+d'autres options. L'évaluation a trouvé un défaut, corrigé depuis : pour `imp ?x ?x` (`safe_logic.prf`),
+toutes les constantes étaient exclues, `p1` compris, et il ne restait aucune réponse.
+
+L'ensemble des buts prend 212 s, surtout dans les échecs : un but sans preuve passe par tous les essais,
+jusqu'à 47 s (`imp p1 p2` dans `safe_logic.prf` : 7 essais, dont 3 arrêtés par la limite de temps).
+
+## 7. Limites
 
 - `--max` compte les appels et les réponses, pas le temps : dans `safe_logic.prf`, `imp p1 p1` avec
   `--term-depth 3` et sans `--exclude` échoue au bout de 33 s avec moins de 20000 appels et réponses.

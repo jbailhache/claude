@@ -8,7 +8,7 @@ options. It is being written in steps:
    from Python" of their guides) — done;
 2. analysis of the axioms and of the goal, and the plan, shown by `--plan` — done;
 3. running the plan: one attempt after another until a proof or a definitive "no" — done;
-4. tests and documentation of the whole.
+4. tests and documentation of the whole, and an evaluation on all the test goals (section 6) — done.
 
 As with the three programs, the search is external to the kernel: every proof found is checked again by
 `faith` and, with `--pl`, by `pl`.
@@ -77,7 +77,8 @@ signature (head symbol, number of arguments) of the goal, then of their premises
 - the **deepest argument** of the goal and of these clauses: the first value of `N`;
 - the **constants** of these clauses that do not occur in the goal. For `imp p1 p1` in `safe_logic.prf`,
   these are `p2`, `p3`, `bot`: the first attempts exclude them (`--exclude`), which makes the search much
-  smaller.
+  smaller. When the goal has no constant at all (`imp ?x ?x`), the first constant of the clauses (`p1`) is
+  kept: excluding all of them would leave no answer.
 
 ## 3. The plan
 
@@ -189,7 +190,35 @@ plan:
 the plan stops at the first proof or at a definitive "no"
 ```
 
-## 6. Limits
+## 6. Evaluation
+
+`tests/prove_eval.py` takes every goal of the test cases of the three programs (`tests/run_tests.sh`,
+`tests/rpa_tests.sh`, `tests/forward_chaining_tests.sh`), whose options were chosen by hand, runs
+`prove.py` on it without any option, and compares the exit codes (several minutes; not part of
+`run_tests.sh`):
+
+```
+python3 tests/prove_eval.py [--time-limit S] [--only]
+```
+
+On the 82 distinct goals (December 2026, 10 s per attempt):
+
+| Tests (best case) | `prove.py` | Goals |
+|---|---|---|
+| proof | proof | 62 |
+| no proof | no proof | 17 |
+| goal or options not handled | proof or no proof | 3 |
+
+`prove.py` finds every proof found with hand-chosen options. The 3 other goals are error cases of the tests
+(`--id` with `--term-depth`, a right-hand side `bot` that is not a value, a goal `l = [*]` with variables given
+to `equational_search.py`), which `prove.py` handles with another program or other options. The
+evaluation found one fault, corrected since: for `imp ?x ?x` (`safe_logic.prf`), every constant was
+excluded, `p1` included, and no answer was left.
+
+All the goals take 212 s, mostly in the failures: a goal without proof runs every attempt, up to 47 s
+(`imp p1 p2` in `safe_logic.prf`: 7 attempts, 3 stopped by the time limit).
+
+## 7. Limits
 
 - `--max` counts calls and answers, not time: in `safe_logic.prf`, `imp p1 p1` with `--term-depth 3` and
   without `--exclude` fails after 33 s with fewer than 20000 calls and answers. Hence the time limit per

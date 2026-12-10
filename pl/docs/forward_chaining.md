@@ -617,6 +617,7 @@ writes 40 facts, among them
 | Explanation of a failure | `--why` with either program. |
 | Left-recursive axioms (`anc3` of `famille.prf`) | Both programs handle them. |
 | Guards that are cheap to saturate (`prop` with `--exclude`), complete fixed point | `backward_chaining.py --forward prop`: guards saturated forward, the rest backward. |
+| Not sure, or let the program choose | `prove.py` chooses the program and the options (`--term-depth`, `--exclude`, ...) from the axioms and the goal, and tries several in turn ([prove.md](prove.md)). |
 
 ## 7. Performance
 

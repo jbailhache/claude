@@ -550,6 +550,7 @@ no proof found up to depth 2
 | Explication d'un échec | `--why` avec l'un ou l'autre programme. |
 | Axiomes récursifs à gauche (`anc3` de `famille.prf`) | Les deux programmes les traitent. |
 | Gardes bon marché à saturer (`prop` avec `--exclude`), point fixe complet | `backward_chaining.py --forward prop`. |
+| Pas sûr, ou laisser le programme choisir | `prove.py` choisit le programme et les options (`--term-depth`, `--exclude`, …) d'après les axiomes et le but, et en essaie plusieurs à la suite ([prove_fr.md](prove_fr.md)). |
 
 ## 7. Appeler la recherche depuis Python
 

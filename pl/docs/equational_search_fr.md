@@ -905,6 +905,7 @@ python3 equational_search.py ../tests/scripts/combinateurs.prf "add ?x (suc zero
 | `l = r` entre deux termes, à partir d'équations `L = R` | `equational_search.py`. |
 | But `l = [*]` avec variables (`?x`) | `backward_chaining.py` ou `forward_chaining.py`. |
 | But `l = r` avec variables, à partir d'équations | `equational_search.py` (surréduction, avec `--complete` si possible). |
+| Pas sûr, ou laisser le programme choisir | `prove.py` choisit le programme et les options (`--term-depth`, `--exclude`, …) d'après les axiomes et le but, et en essaie plusieurs à la suite ([prove_fr.md](prove_fr.md)). |
 
 ## 7. Appeler la recherche depuis Python
 

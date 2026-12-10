@@ -321,6 +321,7 @@ pv surreduction     "../tests/scripts/groupe.prf" "mul ?x a" "e" --plan
 pv seulement_eqs    "../tests/scripts/groupe.prf" "mul a b" --plan
 pv commutatif       "../tests/scripts/monoide_commutatif.prf" "plus a b" "plus b a" --plan
 pv melange          "../tests/scripts/combinateurs.prf" "f a" --plan
+pv constante_gardee ../scripts/safe_logic.prf "imp ?x ?x" --plan
 pv option_inconnue  famille.prf "grandparent allan charles" --planx
 # Exécution du plan (étape 3) : essais dans l'ordre, preuves revérifiées par faith et la version testée
 pvr () { # nom script l [r] [options...] : comme pv, avec --pl (chemin et nom de la version effacés)
@@ -341,6 +342,7 @@ pvr run_kb_non      "../tests/scripts/groupe.prf" "mul a b" "mul b a"
 pvr run_ordonne     "../tests/scripts/monoide_commutatif.prf" "plus (plus a (plus b c)) (plus (plus d e) (plus (plus f g) h))" "plus h (plus (plus g f) (plus (plus e d) (plus c (plus b a))))"
 pvr run_surreduction "../tests/scripts/groupe.prf" "mul ?x a" "e"
 pvr run_melange     "../tests/scripts/combinateurs.prf" "f a"
+pvr run_constante  ../scripts/safe_logic.prf "imp ?x ?x"
 pvr run_verbose     famille.prf "grandparent allan charles" --verbose
 rm -f "$TMP/prove_ecrit.prf"
 pvr run_ecrit       famille.prf "ancestor ?x charles" --share --write "$TMP/prove_ecrit.prf"

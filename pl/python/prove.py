@@ -22,7 +22,8 @@
 # variable) or variable premises; without either (Datalog), the chainings terminate and their "no" is
 # definitive. Otherwise terms must be bounded (--term-depth N): N starts at the depth of the deepest
 # argument of the goal and of the relevant clauses; the constants of the relevant clauses that do not occur
-# in the goal (p2, p3, bot for imp p1 p1 in safe_logic.prf) are excluded in the first attempts.
+# in the goal (p2, p3, bot for imp p1 p1 in safe_logic.prf) are excluded in the first attempts (when the goal
+# has no constant, as imp ?x ?x, the first one, p1, is kept).
 # Plan: a list of attempts (program, options), from the cheapest to the most general; each one is shown
 # with its command line. Running the plan (step 3): each attempt runs in a forked process (the programs keep
 # global state such as faith.macros, and an attempt stopped by the time limit must leave nothing behind),
@@ -38,7 +39,8 @@
 #   example: python3 prove.py ../scripts/safe_logic.prf "imp p1 p1"
 #   example: python3 prove.py ../scripts/safe_logic.prf "imp p1 p1" --plan
 #   example: python3 prove.py ../tests/scripts/monoide_commutatif.prf "plus a b" "plus b a" --plan
-# User guide: docs/prove.md (English), docs/prove_fr.md (French).
+# User guide: docs/prove.md (English), docs/prove_fr.md (French). Evaluation on all the goals of the tests of the
+# three programs: python3 tests/prove_eval.py.
 # ------------------------------------------------------------------------------------------------
 # Prototype : choix de la methode de recherche et de ses options d'apres les axiomes et le but, puis
 # recherche (etape 2 : analyse et plan ; etape 3 : execution du plan).
@@ -56,7 +58,8 @@
 # (forward_chaining.regles) disent s'il y a des symboles de fonction ou des premisses variables ; sans
 # eux (Datalog), les chainages terminent et leur "non" est definitif. Sinon il faut borner les termes
 # (--term-depth N), N partant de la profondeur de l'argument le plus profond du but et des clauses
-# pertinentes ; les constantes des clauses pertinentes absentes du but sont exclues dans les premiers essais.
+# pertinentes ; les constantes des clauses pertinentes absentes du but sont exclues dans les premiers essais
+# (but sans constante, comme imp ?x ?x : la premiere, p1, est gardee).
 # Plan : liste d'essais (programme, options), du moins couteux au plus general, chacun affiche avec sa ligne
 # de commande. Execution (etape 3) : chaque essai dans un processus fils (fork : etat global des programmes,
 # essai arrete par la limite de temps), sortie capturee, au plus --time-limit secondes (10 par defaut :
@@ -68,7 +71,8 @@
 #                    [--share] [--write SORTIE.prf]
 #   exemple : python3 prove.py ../scripts/safe_logic.prf "imp p1 p1"
 #   exemple : python3 prove.py ../scripts/safe_logic.prf "imp p1 p1" --plan
-# Guide d'utilisation : docs/prove.md (anglais), docs/prove_fr.md (francais).
+# Guide d'utilisation : docs/prove.md (anglais), docs/prove_fr.md (francais). Evaluation sur tous les buts des
+# tests des trois programmes : python3 tests/prove_eval.py.
 
 import sys, io, time, contextlib, multiprocessing
 from faith import parse, nf, show
@@ -157,6 +161,7 @@ class Analyse:
         self.but_po = all(es.premier_ordre(es.map_vars(t, lambda i: ('?', i))) for t in (l, r)) \
             if not self.relationnel else es.premier_ordre(l)
         self.fonctions, self.constantes, self.prof, self.var_premisses = set(), set(), 0, False
+        self.gardee = None    # constante gardee quand le but n'en contient aucune
         # les clauses proprement dites (pas les equations que les chainages lisent aussi comme des clauses)
         vraies = set(self.horn + self.gardees + self.valeurs)
         self.vraies_clauses = [c for c in self.clauses if c[0] in vraies]
@@ -174,14 +179,21 @@ class Analyse:
                 else:
                     atomes.append(a)
         dans_but = symboles(atomes[0])
+        ordre = []            # constantes des clauses pertinentes, dans l'ordre d'apparition
         for k, a in enumerate(atomes):
             for x in bc.epine(a)[1]:
                 d = bc.prof_terme(x)
                 self.prof = max(self.prof, d)
                 if d > 1:
                     self.fonctions |= sous_fonctions(x)
-                elif x[0] == 's' and k > 0 and x[1] not in dans_but:
-                    self.constantes.add(x[1])
+                elif x[0] == 's' and k > 0 and x[1] not in ordre:
+                    ordre.append(x[1])
+        self.constantes = {x for x in ordre if x not in dans_but}
+        if ordre and len(self.constantes) == len(ordre):
+            # le but ne contient aucune constante (imp ?x ?x) : tout exclure ne laisserait aucune reponse ;
+            # la premiere est gardee (p1 de safe_logic.prf)
+            self.gardee = ordre[0]
+            self.constantes.discard(self.gardee)
 
     @property
     def datalog(self):
@@ -300,7 +312,8 @@ def affiche_analyse(a):
                 details.append('variable premises')
             print('relevant clauses: %s; deepest argument %d' % ('; '.join(details), a.prof))
             if a.constantes:
-                print('constants absent from the goal: %s' % ', '.join(sorted(a.constantes)))
+                print('constants absent from the goal: %s%s' % (', '.join(sorted(a.constantes)),
+                      ' (%s kept: the goal has no constant)' % a.gardee if a.gardee else ''))
 
 # ---------------------------------------------------------------- execution du plan
 def essai_enfant(conn, module, fichier, l_txt, r_txt, opts):

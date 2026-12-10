@@ -889,6 +889,7 @@ python3 equational_search.py ../tests/scripts/combinateurs.prf "add ?x (suc zero
 | `l = r` between two terms, from equations `L = R` | `equational_search.py`. |
 | Goal `l = [*]` with variables (`?x`) | `backward_chaining.py` or `forward_chaining.py`. |
 | Goal `l = r` with variables, from equations | `equational_search.py` (narrowing, with `--complete` if possible). |
+| Not sure, or let the program choose | `prove.py` chooses the program and the options (`--term-depth`, `--exclude`, ...) from the axioms and the goal, and tries several in turn ([prove.md](prove.md)). |
 
 ## 7. Calling the search from Python
 
