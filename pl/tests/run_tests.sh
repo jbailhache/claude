@@ -321,8 +321,31 @@ pv surreduction     "../tests/scripts/groupe.prf" "mul ?x a" "e" --plan
 pv seulement_eqs    "../tests/scripts/groupe.prf" "mul a b" --plan
 pv commutatif       "../tests/scripts/monoide_commutatif.prf" "plus a b" "plus b a" --plan
 pv melange          "../tests/scripts/combinateurs.prf" "f a" --plan
-pv sans_plan        famille.prf "grandparent allan charles"
 pv option_inconnue  famille.prf "grandparent allan charles" --planx
+# Exécution du plan (étape 3) : essais dans l'ordre, preuves revérifiées par faith et la version testée
+pvr () { # nom script l [r] [options...] : comme pv, avec --pl (chemin et nom de la version effacés)
+  nom=$1; shift
+  python3 prove.py "$@" --pl "$BIN" > "$TMP/pv" 2>&1
+  echo "exit code: $?" >> "$TMP/pv"
+  sed -e "s#$BIN#PL#g" -e "s/$VER check/pl check/" -e "s#$TMP/##g" "$TMP/pv" > "$TMP/out"
+  if cmp -s "$TMP/out" "$ROOT/tests/expected/prove/$nom.txt"; then echo "ok   prove $nom"; else echo "FAIL prove $nom"; fail=1; fi
+}
+pvr run_datalog     famille.prf "grandparent allan charles"
+pvr run_non         famille.prf "parent charles allan"
+pvr run_reponses    famille.prf "ancestor allan ?x"
+pvr run_safe_logic  ../scripts/safe_logic.prf "imp p1 p1"
+pvr run_valeur      ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" top
+pvr run_limite      ../scripts/clauses.prf "thm (imp p1 p1)" --time-limit 1
+pvr run_peano       "../tests/scripts/peano.prf" "plus ?a ?b (s (s zero))"
+pvr run_kb_non      "../tests/scripts/groupe.prf" "mul a b" "mul b a"
+pvr run_ordonne     "../tests/scripts/monoide_commutatif.prf" "plus (plus a (plus b c)) (plus (plus d e) (plus (plus f g) h))" "plus h (plus (plus g f) (plus (plus e d) (plus c (plus b a))))"
+pvr run_surreduction "../tests/scripts/groupe.prf" "mul ?x a" "e"
+pvr run_melange     "../tests/scripts/combinateurs.prf" "f a"
+pvr run_verbose     famille.prf "grandparent allan charles" --verbose
+rm -f "$TMP/prove_ecrit.prf"
+pvr run_ecrit       famille.prf "ancestor ?x charles" --share --write "$TMP/prove_ecrit.prf"
+if cmp -s "$TMP/prove_ecrit.prf" "$ROOT/tests/expected/prove/run_ecrit.prf"; then echo "ok   prove run_ecrit (script écrit)"
+else echo "FAIL prove run_ecrit (script écrit)"; fail=1; fi
 # Exemples avec la règle RPA de scripts/safe_logic.prf (tests/rpa_tests.sh), avec la version testée
 sh "$ROOT/tests/rpa_tests.sh" "$VER" > "$TMP/rpa" 2>&1 || fail=1
 grep -v "^RPA tests with" "$TMP/rpa" | sed -e 's/^ok   /ok   rpa /' -e 's/^FAIL /FAIL rpa /'

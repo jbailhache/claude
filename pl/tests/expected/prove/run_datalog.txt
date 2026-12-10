@@ -1,0 +1,7 @@
+attempt 1/2: python3 backward_chaining.py famille.prf "grandparent allan charles" --pl PL
+  -> proof found
+proof (depth 2, 1 passes): $(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles)
+faith check: ok
+pl check: ok
+proof found by attempt 1: python3 backward_chaining.py famille.prf "grandparent allan charles" --pl PL
+exit code: 0

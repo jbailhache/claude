@@ -1,0 +1,5 @@
+attempt 1/2: python3 backward_chaining.py famille.prf "parent charles allan" --pl PL
+  -> no proof (tabling complete: 1 calls, 0 answers, 2 passes), definitive
+no proof (tabling complete: 1 calls, 0 answers, 2 passes)
+definitive "no" by attempt 1: python3 backward_chaining.py famille.prf "parent charles allan" --pl PL
+exit code: 1

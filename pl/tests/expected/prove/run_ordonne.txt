@@ -1,0 +1,50 @@
+attempt 1/2: python3 equational_search.py ../tests/scripts/monoide_commutatif.prf "plus (plus a (plus b c)) (plus (plus d e) (plus (plus f g) h))" "plus h (plus (plus g f) (plus (plus e d) (plus c (plus b a))))" --max 2000 --pl PL
+  -> no proof found (limit of 2000 terms reached)
+attempt 2/2: python3 equational_search.py ../tests/scripts/monoide_commutatif.prf "plus (plus a (plus b c)) (plus (plus d e) (plus (plus f g) h))" "plus h (plus (plus g f) (plus (plus e d) (plus c (plus b a))))" --ordered --pl PL
+  -> proof found
+completion: ground complete system of 3 rules and 3 equations (ordered completion), 104 critical pairs processed, 6 rules and equations made
+precedence: plus > zero > a > b > c > d > e > f > g > h
+  zero_g: plus zero ?0 -> ?0
+  kb1: plus ?0 zero -> ?0
+  assoc: plus (plus ?0 ?1) ?2 -> plus ?0 (plus ?1 ?2)
+  com: plus ?0 ?1 = plus ?1 ?0   (ordered)
+  kb2: plus ?0 (plus ?1 ?2) = plus ?2 (plus ?0 ?1)   (ordered)
+  kb3: plus ?0 (plus ?1 ?2) = plus ?1 (plus ?0 ?2)   (ordered)
+lemmas used (2):
+& kb2 (^v0 ^v1 ^v2 ($(((plus v0 (plus v1 v2) ; assoc v0 v1 v2) ; com (plus v0 v1) v2)))).
+& kb3 (^v0 ^v1 ^v2 ($((((plus v0 (plus v1 v2) ; assoc v0 v1 v2) ; plus (com v0 v1) v2) ; assoc v1 v0 v2)))).
+proof (completion, normal form plus h (plus g (plus f (plus e (plus d (plus c (plus b a)))))), 29 rewriting steps): $((((((((((((((((((((((((((((((plus (plus a (plus b c)) (plus (plus d e) (plus (plus f g) h)) ; assoc a (plus b c) (plus (plus d e) (plus (plus f g) h))) ; plus a (assoc b c (plus (plus d e) (plus (plus f g) h)))) ; kb3 a b (plus c (plus (plus d e) (plus (plus f g) h)))) ; plus b (kb3 a c (plus (plus d e) (plus (plus f g) h)))) ; kb3 b c (plus a (plus (plus d e) (plus (plus f g) h)))) ; plus c (plus b (plus a (assoc d e (plus (plus f g) h))))) ; plus c (plus b (kb3 a d (plus e (plus (plus f g) h))))) ; plus c (kb3 b d (plus a (plus e (plus (plus f g) h))))) ; kb3 c d (plus b (plus a (plus e (plus (plus f g) h))))) ; plus d (plus c (plus b (kb3 a e (plus (plus f g) h))))) ; plus d (plus c (kb3 b e (plus a (plus (plus f g) h))))) ; plus d (kb3 c e (plus b (plus a (plus (plus f g) h))))) ; kb3 d e (plus c (plus b (plus a (plus (plus f g) h))))) ; plus e (plus d (plus c (plus b (kb2 a (plus f g) h))))) ; plus e (plus d (plus c (kb3 b h (plus a (plus f g)))))) ; plus e (plus d (kb3 c h (plus b (plus a (plus f g)))))) ; plus e (kb3 d h (plus c (plus b (plus a (plus f g)))))) ; kb3 e h (plus d (plus c (plus b (plus a (plus f g)))))) ; plus h (plus e (plus d (plus c (plus b (kb2 a f g)))))) ; plus h (plus e (plus d (plus c (kb3 b g (plus a f)))))) ; plus h (plus e (plus d (kb3 c g (plus b (plus a f)))))) ; plus h (plus e (kb3 d g (plus c (plus b (plus a f)))))) ; plus h (kb3 e g (plus d (plus c (plus b (plus a f)))))) ; plus h (plus g (plus e (plus d (plus c (kb2 b a f)))))) ; plus h (plus g (plus e (plus d (kb3 c f (plus b a)))))) ; plus h (plus g (plus e (kb3 d f (plus c (plus b a)))))) ; plus h (plus g (kb3 e f (plus d (plus c (plus b a)))))) ; plus h (plus g (plus f (assoc e d (plus c (plus b a)))))) ; plus h (assoc g f (plus (plus e d) (plus c (plus b a))))))
+  plus (plus a (plus b c)) (plus (plus d e) (plus (plus f g) h))
+  = plus a (plus (plus b c) (plus (plus d e) (plus (plus f g) h)))   [assoc ->]
+  = plus a (plus b (plus c (plus (plus d e) (plus (plus f g) h))))   [assoc ->]
+  = plus b (plus a (plus c (plus (plus d e) (plus (plus f g) h))))   [kb3 ->]
+  = plus b (plus c (plus a (plus (plus d e) (plus (plus f g) h))))   [kb3 ->]
+  = plus c (plus b (plus a (plus (plus d e) (plus (plus f g) h))))   [kb3 ->]
+  = plus c (plus b (plus a (plus d (plus e (plus (plus f g) h)))))   [assoc ->]
+  = plus c (plus b (plus d (plus a (plus e (plus (plus f g) h)))))   [kb3 ->]
+  = plus c (plus d (plus b (plus a (plus e (plus (plus f g) h)))))   [kb3 ->]
+  = plus d (plus c (plus b (plus a (plus e (plus (plus f g) h)))))   [kb3 ->]
+  = plus d (plus c (plus b (plus e (plus a (plus (plus f g) h)))))   [kb3 ->]
+  = plus d (plus c (plus e (plus b (plus a (plus (plus f g) h)))))   [kb3 ->]
+  = plus d (plus e (plus c (plus b (plus a (plus (plus f g) h)))))   [kb3 ->]
+  = plus e (plus d (plus c (plus b (plus a (plus (plus f g) h)))))   [kb3 ->]
+  = plus e (plus d (plus c (plus b (plus h (plus a (plus f g))))))   [kb2 ->]
+  = plus e (plus d (plus c (plus h (plus b (plus a (plus f g))))))   [kb3 ->]
+  = plus e (plus d (plus h (plus c (plus b (plus a (plus f g))))))   [kb3 ->]
+  = plus e (plus h (plus d (plus c (plus b (plus a (plus f g))))))   [kb3 ->]
+  = plus h (plus e (plus d (plus c (plus b (plus a (plus f g))))))   [kb3 ->]
+  = plus h (plus e (plus d (plus c (plus b (plus g (plus a f))))))   [kb2 ->]
+  = plus h (plus e (plus d (plus c (plus g (plus b (plus a f))))))   [kb3 ->]
+  = plus h (plus e (plus d (plus g (plus c (plus b (plus a f))))))   [kb3 ->]
+  = plus h (plus e (plus g (plus d (plus c (plus b (plus a f))))))   [kb3 ->]
+  = plus h (plus g (plus e (plus d (plus c (plus b (plus a f))))))   [kb3 ->]
+  = plus h (plus g (plus e (plus d (plus c (plus f (plus b a))))))   [kb2 ->]
+  = plus h (plus g (plus e (plus d (plus f (plus c (plus b a))))))   [kb3 ->]
+  = plus h (plus g (plus e (plus f (plus d (plus c (plus b a))))))   [kb3 ->]
+  = plus h (plus g (plus f (plus e (plus d (plus c (plus b a))))))   [kb3 ->]
+  = plus h (plus g (plus f (plus (plus e d) (plus c (plus b a)))))   [assoc <-]
+  = plus h (plus (plus g f) (plus (plus e d) (plus c (plus b a))))   [assoc <-]
+faith check: ok
+pl check: ok
+proof found by attempt 2: python3 equational_search.py ../tests/scripts/monoide_commutatif.prf "plus (plus a (plus b c)) (plus (plus d e) (plus (plus f g) h))" "plus h (plus (plus g f) (plus (plus e d) (plus c (plus b a))))" --ordered --pl PL
+exit code: 0

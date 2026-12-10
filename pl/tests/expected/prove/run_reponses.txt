@@ -1,0 +1,33 @@
+attempt 1/2: python3 backward_chaining.py famille.prf "ancestor allan ?x" --pl PL
+  -> 7 answer(s)
+answer 1: ancestor allan brenda   (x = brenda)
+proof (depth 2): $(f1 (ancestor allan brenda) ; anc1 allan brenda)
+faith check: ok
+pl check: ok
+answer 2: ancestor allan frank   (x = frank)
+proof (depth 2): $(f5 (ancestor allan frank) ; anc1 allan frank)
+faith check: ok
+pl check: ok
+answer 3: ancestor allan charles   (x = charles)
+proof (depth 3): $(f1 ($(f2 (ancestor brenda charles) ; anc1 brenda charles) (ancestor allan charles)) ; anc2 allan brenda charles)
+faith check: ok
+pl check: ok
+answer 4: ancestor allan dave   (x = dave)
+proof (depth 4): $(f1 ($(f2 ($(f3 (ancestor charles dave) ; anc1 charles dave) (ancestor brenda dave)) ; anc2 brenda charles dave) (ancestor allan dave)) ; anc2 allan brenda dave)
+faith check: ok
+pl check: ok
+answer 5: ancestor allan eve   (x = eve)
+proof (depth 5): $(f1 ($(f2 ($(f3 ($(f4 (ancestor dave eve) ; anc1 dave eve) (ancestor charles eve)) ; anc2 charles dave eve) (ancestor brenda eve)) ; anc2 brenda charles eve) (ancestor allan eve)) ; anc2 allan brenda eve)
+faith check: ok
+pl check: ok
+answer 6: ancestor allan gina   (x = gina)
+proof (depth 3): $(f5 ($(f6 (ancestor frank gina) ; anc1 frank gina) (ancestor allan gina)) ; anc2 allan frank gina)
+faith check: ok
+pl check: ok
+answer 7: ancestor allan hugo   (x = hugo)
+proof (depth 4): $(f5 ($(f6 ($(f7 (ancestor gina hugo) ; anc1 gina hugo) (ancestor frank hugo)) ; anc2 frank gina hugo) (ancestor allan hugo)) ; anc2 allan frank hugo)
+faith check: ok
+pl check: ok
+7 answer(s), full list (tabling complete: 16 calls, 23 answers, 2 passes)
+answers found by attempt 1: python3 backward_chaining.py famille.prf "ancestor allan ?x" --pl PL
+exit code: 0

@@ -1,0 +1,17 @@
+attempt 1/2: python3 backward_chaining.py famille.prf "ancestor ?x charles" --share --pl PL --write prove_ecrit.prf
+  -> 2 answer(s)
+& lemma1 ($(f2 (ancestor brenda charles) ; anc1 brenda charles)).
+sharing: 1 lemma(s), 126 characters instead of 167
+answer 1: ancestor brenda charles   (x = brenda)
+proof (depth 2): lemma1
+faith check: ok
+pl check: ok
+answer 2: ancestor allan charles   (x = allan)
+proof (depth 3): $(f1 (lemma1 (ancestor allan charles)) ; anc2 allan brenda charles)
+faith check: ok
+pl check: ok
+2 answer(s), full list (tabling complete: 32 calls, 42 answers, 2 passes)
+script written: prove_ecrit.prf (2 proof(s))
+pl check of prove_ecrit.prf: ok
+answers found by attempt 1: python3 backward_chaining.py famille.prf "ancestor ?x charles" --share --pl PL --write prove_ecrit.prf
+exit code: 0

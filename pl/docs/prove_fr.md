@@ -6,8 +6,8 @@ options. Il est écrit par étapes :
 
 1. les trois programmes peuvent être appelés depuis Python (`recherche_preuve`, voir la section « Appeler la
    recherche depuis Python » de leurs guides) — fait ;
-2. analyse des axiomes et du but, et plan, affiché par `--plan` — ce guide ;
-3. exécution du plan : un essai après l'autre jusqu'à une preuve ou un « non » définitif (pas encore) ;
+2. analyse des axiomes et du but, et plan, affiché par `--plan` — fait ;
+3. exécution du plan : un essai après l'autre jusqu'à une preuve ou un « non » définitif — fait ;
 4. tests et documentation de l'ensemble.
 
 Comme pour les trois programmes, la recherche est extérieure au noyau : chaque preuve trouvée est revérifiée
@@ -18,12 +18,22 @@ par `faith` et, avec `--pl`, par `pl`.
 Depuis `python/` :
 
 ```
-python3 prove.py FICHIER.prf "l" ["r"] --plan
+python3 prove.py FICHIER.prf "l" ["r"] [--plan] [--verbose] [--times] [--time-limit S]
+                 [--pl CHEMIN_DE_PL] [--share] [--write SORTIE.prf]
 ```
 
-`r` vaut `[*]` par défaut. Avec `--plan`, l'analyse et le plan sont affichés et rien n'est cherché. Sans
-`--plan`, la même chose est affichée, suivie d'un message disant que l'exécution du plan n'est pas encore
-écrite (code de sortie 2).
+`r` vaut `[*]` par défaut. Sans option, le plan est exécuté (section 4).
+
+| Option | Effet |
+|---|---|
+| `--plan` | affiche l'analyse et le plan, ne cherche rien |
+| `--verbose` | affiche l'analyse et le plan, puis l'exécute, avec toute la sortie de chaque essai (lignes marquées par une barre verticale) |
+| `--times` | affiche la durée de chaque essai |
+| `--time-limit S` | au plus `S` secondes par essai (10 par défaut) |
+| `--pl CHEMIN`, `--share`, `--write SORTIE.prf` | transmises à chaque essai, comme pour les trois programmes |
+
+Code de sortie : 0 preuve (ou réponses) trouvée et vérifiée, 1 pas de preuve (définitif ou non), 2 but non
+traité ou options erronées, 3 une vérification a échoué.
 
 ## 1. Analyse des axiomes
 
@@ -98,7 +108,49 @@ le permettent, puis avec les sens des équations.
 Le plan s'arrête à la première preuve (ou, pour un but à variables, au premier essai qui donne des
 réponses), ou à un « non » définitif.
 
-## 4. Exemples
+## 4. Exécution du plan
+
+Les essais sont lancés l'un après l'autre. Chacun tourne dans un processus séparé (les programmes de
+recherche gardent un état global, et un essai arrêté par la limite de temps ne doit rien laisser derrière
+lui), avec sa sortie capturée. Pour chaque essai, une ligne donne sa ligne de commande, et une ligne son
+résultat :
+
+- `proof found` (ou `N answer(s)` pour un but à variables) : le plan s'arrête ; la sortie de l'essai
+  (preuve, vérifications par `faith` et `pl`, script écrit) est affichée, puis l'essai qui l'a trouvée ;
+- un « non » définitif (tabulation ou saturation complète sans symbole de fonction, ou système de règles
+  complet) : le plan s'arrête, code de sortie 1 — sauf un « non » des chaînages quand il y a des équations,
+  qu'ils n'utilisent pas ;
+- `no proof found (...)`, avec la raison (limite atteinte, réponses écartées par `--term-depth` ou
+  `--exclude`, …), `time limit of S s reached`, ou `goal not handled by this program` : l'essai suivant est
+  lancé.
+
+Si tous les essais échouent, `prove.py` le dit et renvoie 1.
+
+```
+$ python3 prove.py ../scripts/safe_logic.prf "imp p1 p1" --times
+attempt 1/7: python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 3 --max 20000 --exclude bot,p2,p3
+  -> no proof found (answers with terms deeper than 3 or with an excluded symbol (bot, p2, p3) discarded; 33 calls, 33 answers, 3 passes) (0.03 s)
+attempt 2/7: python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 4 --max 20000 --exclude bot,p2,p3
+  -> proof found (0.13 s)
+proof (depth 6, 2 passes): $($(prop1 ...
+faith check: ok
+proof found by attempt 2: python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 4 --max 20000 --exclude bot,p2,p3
+```
+
+La ligne de commande de l'essai qui a trouvé la preuve peut être lancée seule pour retrouver la même preuve.
+
+Autres résultats, avec `tests/scripts/` :
+
+| But | Résultat |
+|---|---|
+| `famille.prf` `parent charles allan` | « non » définitif du chaînage arrière (essai 1) |
+| `clauses.prf` `thm (imp p1 p1)` | l'essai 1 (`--term-depth 4`) échoue en 3,6 s, l'essai 2 (`--term-depth 5`) trouve la preuve |
+| `groupe.prf` `mul a b = mul b a` | l'essai 1 atteint sa limite, l'essai 2 (`--complete`) : « non » définitif |
+| `monoide_commutatif.prf`, somme de 8 termes dans un autre ordre | l'essai 1 atteint sa limite, l'essai 2 (`--ordered`) trouve la preuve (1,1 s) |
+| `combinateurs.prf` `f a` | les chaînages disent « non », pas définitif (l'axiome `f a = g b` est une équation) ; la réécriture le démontre (essai 3) |
+| `groupe.prf` `mul ?x a = e` | surréduction avec `--complete` : `x = inv a` |
+
+## 5. Exemples de plans
 
 ```
 $ python3 prove.py ../scripts/safe_logic.prf "imp p1 p1" --plan
@@ -140,11 +192,14 @@ plan:
 the plan stops at the first proof or at a definitive "no"
 ```
 
-## 5. Limites
+## 6. Limites
 
 - `--max` compte les appels et les réponses, pas le temps : dans `safe_logic.prf`, `imp p1 p1` avec
   `--term-depth 3` et sans `--exclude` échoue au bout de 33 s avec moins de 20000 appels et réponses.
-  L'exécution du plan (étape 3) demandera un budget de temps par essai.
+  D'où la limite de temps par essai (`--time-limit`, 10 s par défaut).
+- Avec la limite de temps, le résultat peut dépendre de la vitesse de la machine : un essai proche de la
+  limite peut réussir sur une machine et être arrêté sur une autre, et les essais suivants sont alors
+  essayés.
 - Dans `scripts/clauses.prf`, `thm (imp p1 p1)` échoue avec `--term-depth 4` en 3,6 s, puis est démontré
   tout de suite avec `--term-depth 5` : une borne plus profonde peut coûter moins, parce que la recherche
   s'arrête à la première preuve.

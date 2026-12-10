@@ -6,8 +6,8 @@ options. It is being written in steps:
 
 1. the three programs can be called from Python (`recherche_preuve`, see the section "Calling the search
    from Python" of their guides) — done;
-2. analysis of the axioms and of the goal, and the plan, shown by `--plan` — this guide;
-3. running the plan: one attempt after another until a proof or a definitive "no" (not yet);
+2. analysis of the axioms and of the goal, and the plan, shown by `--plan` — done;
+3. running the plan: one attempt after another until a proof or a definitive "no" — done;
 4. tests and documentation of the whole.
 
 As with the three programs, the search is external to the kernel: every proof found is checked again by
@@ -18,12 +18,22 @@ As with the three programs, the search is external to the kernel: every proof fo
 From `python/`:
 
 ```
-python3 prove.py FILE.prf "l" ["r"] --plan
+python3 prove.py FILE.prf "l" ["r"] [--plan] [--verbose] [--times] [--time-limit S]
+                 [--pl PATH_TO_PL] [--share] [--write OUT.prf]
 ```
 
-`r` defaults to `[*]`. With `--plan`, the analysis and the plan are shown and nothing is searched. Without
-`--plan`, the same is shown, followed by a message saying that running the plan is not implemented yet
-(exit code 2).
+`r` defaults to `[*]`. Without option, the plan is run (section 4).
+
+| Option | Effect |
+|---|---|
+| `--plan` | shows the analysis and the plan, searches nothing |
+| `--verbose` | shows the analysis and the plan, then runs it, with the whole output of every attempt (lines marked by a vertical bar) |
+| `--times` | shows the time of each attempt |
+| `--time-limit S` | at most `S` seconds per attempt (default 10) |
+| `--pl PATH`, `--share`, `--write OUT.prf` | given to every attempt, as for the three programs |
+
+Exit code: 0 proof (or answers) found and checked, 1 no proof (definitive or not), 2 goal not handled or
+wrong options, 3 a check failed.
 
 ## 1. Analysis of the axioms
 
@@ -96,7 +106,48 @@ allow it, then with the directions of the equations.
 The plan stops at the first proof (or, for a goal with variables, at the first attempt that gives
 answers), or at a definitive "no".
 
-## 4. Examples
+## 4. Running the plan
+
+The attempts are run one after the other. Each one runs in a separate process (the search programs keep
+global state, and an attempt stopped by the time limit must not leave anything behind), with its output
+captured. For each attempt, one line gives its command line, and one line its result:
+
+- `proof found` (or `N answer(s)` for a goal with variables): the plan stops; the output of the attempt
+  (proof, checks by `faith` and `pl`, written script) is shown, then the attempt that found it;
+- a definitive "no" (a complete tabling or saturation without function symbol, or a complete system of
+  rewrite rules): the plan stops, exit code 1 — except for a "no" of the chainings when there are
+  equations, which they do not use;
+- `no proof found (...)`, with the reason (limit reached, answers discarded by `--term-depth` or
+  `--exclude`, ...), `time limit of S s reached`, or `goal not handled by this program`: the next attempt
+  is run.
+
+If every attempt fails, `prove.py` says so and returns 1.
+
+```
+$ python3 prove.py ../scripts/safe_logic.prf "imp p1 p1" --times
+attempt 1/7: python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 3 --max 20000 --exclude bot,p2,p3
+  -> no proof found (answers with terms deeper than 3 or with an excluded symbol (bot, p2, p3) discarded; 33 calls, 33 answers, 3 passes) (0.03 s)
+attempt 2/7: python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 4 --max 20000 --exclude bot,p2,p3
+  -> proof found (0.13 s)
+proof (depth 6, 2 passes): $($(prop1 ...
+faith check: ok
+proof found by attempt 2: python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 4 --max 20000 --exclude bot,p2,p3
+```
+
+The command line of the attempt that found the proof can be run alone to find the same proof again.
+
+Other results, with `tests/scripts/`:
+
+| Goal | Result |
+|---|---|
+| `famille.prf` `parent charles allan` | definitive "no" by the backward chaining (attempt 1) |
+| `clauses.prf` `thm (imp p1 p1)` | attempt 1 (`--term-depth 4`) fails in 3.6 s, attempt 2 (`--term-depth 5`) finds the proof |
+| `groupe.prf` `mul a b = mul b a` | attempt 1 reaches its limit, attempt 2 (`--complete`): definitive "no" |
+| `monoide_commutatif.prf`, sum of 8 terms in another order | attempt 1 reaches its limit, attempt 2 (`--ordered`) finds the proof (1.1 s) |
+| `combinateurs.prf` `f a` | the chainings say "no", not definitive (the axiom `f a = g b` is an equation); the rewriting proves it (attempt 3) |
+| `groupe.prf` `mul ?x a = e` | narrowing with `--complete`: `x = inv a` |
+
+## 5. Examples of plans
 
 ```
 $ python3 prove.py ../scripts/safe_logic.prf "imp p1 p1" --plan
@@ -138,11 +189,13 @@ plan:
 the plan stops at the first proof or at a definitive "no"
 ```
 
-## 5. Limits
+## 6. Limits
 
 - `--max` counts calls and answers, not time: in `safe_logic.prf`, `imp p1 p1` with `--term-depth 3` and
-  without `--exclude` fails after 33 s with fewer than 20000 calls and answers. Running the plan (step 3)
-  will need a time budget per attempt.
+  without `--exclude` fails after 33 s with fewer than 20000 calls and answers. Hence the time limit per
+  attempt (`--time-limit`, 10 s by default).
+- With the time limit, the result can depend on the speed of the machine: an attempt close to the limit
+  can succeed on one machine and be stopped on another, and the next attempts are then tried.
 - In `scripts/clauses.prf`, `thm (imp p1 p1)` fails with `--term-depth 4` in 3.6 s, then is proved at
   once with `--term-depth 5`: a deeper bound can be cheaper, because the search stops at the first proof.
 - The constants to exclude are only a guess: a proof may need a constant that is not in the goal. That is

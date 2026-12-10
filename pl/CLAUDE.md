@@ -240,8 +240,8 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   est lu par le chaînage arrière comme une clause (`^x x` est `[*]`). Test : `tests/scripts/recherche_preuve.py`
   (attendu `tests/expected/recherche_preuve/api.txt`, ligne `ok   recherche_preuve api`) ; section « Calling
   the search from Python » / « Appeler la recherche depuis Python » des trois guides.
-  `prove.py` (étape 2 : analyse et plan ; l'étape 3 exécutera le plan) : `python3 prove.py FICHIER.prf "l"
-  ["r"] --plan` (sans `--plan` : plan affiché puis code 2). Classe `Analyse` : axiomes classés (Horn, gardées,
+  `prove.py` (étape 2 : analyse et plan ; étape 3 : exécution) : `python3 prove.py FICHIER.prf "l" ["r"]
+  [--plan] [--verbose] [--times] [--time-limit S] [--pl …] [--share] [--write …]`. Classe `Analyse` : axiomes classés (Horn, gardées,
   de valeur, à prémisse variable, équations : pas du premier ordre, permutatives comme la commutativité,
   expansives, aussi lues comme clauses ; autres définitions comme `& I [*].`) ; clause de valeur seulement si
   `V` est une marque absente de tout autre terme (`top`), sinon équation (`mul (inv x) x = e` : `e` est dans
@@ -253,8 +253,17 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   des chaînages ne termine pas le plan, `decisif`) ; but équationnel : `--max 2000`, `--complete` (ou
   `--ordered` si permutative), `--ordered` ; variables : surréduction. Mesures pour l'étape 3 : `--max` ne
   borne pas le temps (`safe_logic` `imp p1 p1` profondeur 3 sans `--exclude` : 33 s, échec) ; `clauses.prf`
-  profondeur 4 : échec en 3,6 s, profondeur 5 : preuve en 0,06 s. 12 cas (`pv`, attendus dans
-  `tests/expected/prove/`). Guide : `docs/prove.md`, `docs/prove_fr.md`.
+  profondeur 4 : échec en 3,6 s, profondeur 5 : preuve en 0,06 s.
+  Exécution (étape 3, `execute`, `lance_essai`) : chaque essai dans un processus fils (`multiprocessing`
+  fork : état global comme `faith.macros`, essai arrêté proprement), sortie capturée (`--verbose` : affichée,
+  lignes `  | `), au plus `--time-limit` s (10 par défaut) ; arrêt à la première preuve (réponses pour un but à
+  variables ; sortie de l'essai affichée, puis sa ligne de commande) ou à un « non » définitif (`decisif`) ;
+  `--pl`, `--share`, `--write` transmises à chaque essai. Code : celui de l'essai qui réussit, 1 sinon.
+  `safe_logic` `imp p1 p1` : essai 2 ; `clauses.prf` : essai 1 échoue (3,6 s), essai 2 ; somme de 8 termes
+  du monoïde commutatif : essai 1 (`--max 2000`) échoue, essai 2 `--ordered` 1,1 s ; `combinateurs.prf` `f a` :
+  « non » des chaînages pas définitif, réécriture à l'essai 3. Le résultat peut dépendre de la vitesse de la
+  machine (limite de temps). 24 cas (`pv` : plans ; `pvr` : exécutions avec `--pl`, dont `--time-limit 1`,
+  `--verbose`, `--write` ; attendus dans `tests/expected/prove/`). Guide : `docs/prove.md`, `docs/prove_fr.md`.
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
   (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` / `pl-v15` (ajoute un test de `-p`). Sorties
   attendues dans `tests/expected/`, remplacées par `tests/expected/<version>/` quand il existe (`pl-v15`
