@@ -84,5 +84,7 @@ fc why_td       ../scripts/clauses.prf "thm (imp p1 p2)" --term-depth 5 --why
 fc magic_trace  famille.prf "grandparent allan charles" --magic --trace
 fc magic_ak_rpa "$H" "top (imp p1 (imp (imp (imp p1 bot) bot) p1))" --term-depth 5 --exclude p2,p3 --magic
 fc magic_rpa_var "$H" "imp (imp (imp ?p bot) bot) ?p" top --term-depth 3 --magic
+# Loeb's theorem written for the search (scripts/lob_search.prf): MP and necessitation as clauses
+fc magic_lob    ../scripts/lob_search.prf "C" --term-depth 4 --magic
 rm -rf "$TMP"
 exit $fail

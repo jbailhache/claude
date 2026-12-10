@@ -324,3 +324,11 @@ jusqu'à 47 s (`imp p1 p2` dans `safe_logic.prf` : 7 essais, dont 3 arrêtés pa
   s'arrête à la première preuve.
 - Les constantes à exclure ne sont qu'une supposition : une preuve peut avoir besoin d'une constante absente
   du but. C'est pourquoi les mêmes profondeurs sont essayées ensuite sans exclusion.
+- Les scripts écrits pour le noyau ne sont pas toujours utilisables par la recherche. `scripts/lob.prf`
+  (théorème de Löb) écrit le modus ponens `imp [*] = [*]` et utilise des inconnues `_` : `prove.py lob.prf C`
+  ne trouve pas de preuve. `scripts/lob_search.prf` est le même théorème écrit pour la recherche (modus
+  ponens et nécessitation comme clauses, B1 et B2 comme règles, phrase de Löb en deux implications).
+  `forward_chaining.py` démontre `C` avec `--term-depth 4 --magic` en 5 s environ, `backward_chaining.py`
+  avec `--term-depth 4` en 25 s environ ; mais pas `prove.py` sans option : ses premiers essais excluent `L`
+  (absent du but, nécessaire à la preuve) ou épuisent leurs 10 s, et le chaînage avant n'est essayé qu'à la
+  profondeur 5 (100 s environ).

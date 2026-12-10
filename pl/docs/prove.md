@@ -315,3 +315,10 @@ All the goals take 212 s, mostly in the failures: a goal without proof runs ever
   once with `--term-depth 5`: a deeper bound can be cheaper, because the search stops at the first proof.
 - The constants to exclude are only a guess: a proof may need a constant that is not in the goal. That is
   why the same depths are tried again without exclusion.
+- Scripts written for the kernel are not always usable by the search. `scripts/lob.prf` (Löb's theorem)
+  writes modus ponens as `imp [*] = [*]` and uses unknowns `_`: `prove.py lob.prf C` finds no proof.
+  `scripts/lob_search.prf` is the same theorem written for the search (modus ponens and necessitation as
+  clauses, B1 and B2 as rules, Löb's sentence as two implications). `forward_chaining.py` proves `C` with
+  `--term-depth 4 --magic` in about 5 s, `backward_chaining.py` with `--term-depth 4` in about 25 s; but
+  `prove.py` without options does not: its first attempts exclude `L` (absent from the goal, needed by the
+  proof) or use up their 10 s, and forward chaining is only tried at depth 5 (about 100 s).

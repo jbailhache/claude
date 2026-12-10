@@ -137,7 +137,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   d'un contrôle par fait (fait avec variables : instance sur les symboles `v0`… et `$(factN v0 …)`, car pl-v12
   eta-réduit à tort `^v0 (plus zero v0 v0)`). `clauses.prf` `thm (imp p1 p1)` profondeur 5 : 723 faits, 3 s avec `--pl`.
   45 cas dans `tests/expected/forward_chaining/` (+ script écrit, 4 fichiers de faits `dump_*.prf`). Exemples :
-  `sh tests/forward_chaining_tests.sh [pl-v1x]` (`pl-v15` par défaut ; 22 exemples et le script écrit, attendus
+  `sh tests/forward_chaining_tests.sh [pl-v1x]` (`pl-v15` par défaut ; 23 exemples et le script écrit, attendus
   dans `tests/expected/forward_chaining_examples/` ; aussi lancé par `tests/run_tests.sh` avec la version testée,
   lignes `ok   forward_chaining_tests …`). Guide d'utilisation (syntaxe, exemples, chaque option : syntaxe, quand
   l'utiliser, exemples) : `docs/forward_chaining.md` (anglais) et `docs/forward_chaining_fr.md` (français).
@@ -274,6 +274,11 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `--write` identique au script d'entrée ou `--pl` qui n'est pas un exécutable : refusés d'emblée (code 2,
   cas `ecrit_entree`, `pl_absent`) ; avant, chaque essai refusait et le plan finissait sans preuve (code 1).
   Guide : `--pl`, `--share`, `--write` détaillées (ce qu'elles font, quand les utiliser, exemples).
+  `scripts/lob_search.prf` : théorème de Löb écrit pour la recherche (`lob.prf` : MP `imp [*] = [*]` et inconnues
+  `_`, inutilisables par la recherche) ; MP et nécessitation `A1 ^x (x (nec x) = [*])` en clauses, B1/B2 en
+  règles (AI, AK, AS omis), phrase de Löb en deux implications LS1/LS2. `forward_chaining.py … "C" --term-depth 4
+  --magic` : 4,7 s (exemple `magic_lob`) ; chaînage arrière profondeur 4 : 23 s, preuve longue ; `prove.py`
+  sans option : pas de preuve (`L` exclu, essais à 10 s, chaînage avant `--magic` seulement à la profondeur 5 : 100 s).
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
   (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` / `pl-v15` (ajoute un test de `-p`). Sorties
   attendues dans `tests/expected/`, remplacées par `tests/expected/<version>/` quand il existe (`pl-v15`
