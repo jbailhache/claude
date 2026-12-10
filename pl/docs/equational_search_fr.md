@@ -112,6 +112,8 @@ code de sortie 2).
 | `--max-rules N` | Arrête la complétion après N règles créées ; 200 par défaut (25 avec `--ordered`). |
 | `--ordered` | Complétion ordonnée : les équations non orientables (commutativité) sont gardées. |
 | `--answers N` | But avec variables : s'arrête après N réponses ; 10 par défaut. |
+| `--share` | Parties répétées de la preuve définies une fois comme lemmes. |
+| `--why` | En cas d'échec, explique pourquoi la recherche n'a pas trouvé de preuve. |
 
 ## 3. Sortie et codes de sortie
 
@@ -677,6 +679,115 @@ completion: failed (limit of 20 rules reached)
 ...
 proof (3 rewriting steps, 9 terms explored): $((((inv (mul a b) ; inv (kb16 b a)) ; kb6 (mul (inv b) (inv a))) ; com (inv a) (inv b)))
 ```
+
+### `--share`
+
+**Syntaxe.** `--share` (sans valeur).
+
+**Ce qu'elle fait.** Comme avec `backward_chaining.py --share`, les parties de la preuve qui seraient écrites
+plusieurs fois sont définies une fois comme lemmes `& lemma1 (...).` et remplacées par leur nom. Dans une
+chaîne de réécriture, les parties répétées sont surtout des termes du contexte, réécrits à chaque étape :
+un terme est aussi une preuve (de lui-même), on peut donc le nommer comme une sous-preuve. Seul ce qui
+raccourcit le texte est nommé (en comptant la définition) ; les définitions sont affichées, puis
+`sharing: N lemma(s), X characters instead of Y` et la preuve avec les noms (`proof with shared
+sub-proofs: …`), vérifiée par faith et pl avec les définitions, et écrite par `--write` après les lemmes de
+la complétion. Aussi pour les buts avec variables (les noms sont partagés entre les réponses).
+
+**Quand l'utiliser.** Pour les longues preuves dont les étapes répètent de grands contextes (complétion
+ordonnée, sommes). Le gain est plus faible que pour le chaînage arrière (environ 10 %) : l'essentiel du
+texte est dans les contextes, qui diffèrent d'une étape à l'autre. Si rien ne vaut d'être nommé, le
+message est `sharing: no repeated sub-proof worth naming` et la preuve est inchangée.
+
+**Exemples.**
+
+```
+python3 equational_search.py ../tests/scripts/monoide_commutatif.prf "plus (plus a (plus b c)) (plus (plus d e) (plus a b))" "plus (plus b a) (plus (plus e d) (plus (plus c b) a))" --ordered --share
+```
+```
+...
+& lemma1 (plus (plus c b) a).
+& lemma2 (plus (plus d e) (plus a b)).
+sharing: 2 lemma(s), 1215 characters instead of 1366
+proof with shared sub-proofs: $(((((((((((((((((((((((((((plus (plus a (plus b c)) lemma2 ; assoc a (plus b c) lemma2) ; ...
+```
+
+```
+python3 equational_search.py ../tests/scripts/groupe.prf "mul (mul a ?x) ?y" "b" --complete --answers 3 --share
+```
+
+### `--why`
+
+**Syntaxe.** `--why` (sans valeur).
+
+**Ce qu'elle fait.** Quand la recherche par réécriture ne trouve pas de preuve, une explication est
+affichée (`why:`, 200 lignes au plus) :
+
+- le nombre de termes atteints depuis `l` et depuis `r`, et les 8 plus petits de chaque côté ;
+- les deux termes les plus proches, un de chaque côté (parmi les 200 plus petits de chaque côté), avec le
+  nombre de nœuds qui diffèrent : souvent, l'étape qui manque est entre eux ;
+- le nombre de réécritures non explorées parce que le terme dépassait `--max-size` ;
+- avec `--no-expand`, les sens expansifs non utilisés ; sinon, les valeurs essayées pour les variables qui
+  n'apparaissent que dans la cible d'un sens (prises dans `l` et `r` : section 1) ;
+- les définitions du script qui ne sont pas des équations (sans `=`, ou triviales).
+
+**Quand l'utiliser.** Pour voir pourquoi un but n'est pas démontré : un sens manquant (`--no-expand`), un
+`--max-size` trop petit, une valeur d'une variable en plus qui n'est ni dans `l` ni dans `r`, ou un axiome
+qui manque.
+
+**Exemples.**
+
+```
+python3 equational_search.py ../tests/scripts/groupe.prf "inv (inv a)" "a" --no-expand --why
+```
+```
+no proof found (search space exhausted: 2 terms of at most 60 nodes reachable from l and r)
+why:
+  terms reached from l: 1 (all listed)
+    inv (inv a)
+  terms reached from r: 1 (all listed)
+    a
+  closest terms (among the 200 smallest of each side, 6 nodes differ):
+    from l: inv (inv a)
+    from r: a
+  expansive directions not used (--no-expand): neutre_g <-, neutre_d <-, inv_g <-, inv_d <-
+```
+
+```
+python3 equational_search.py ../tests/scripts/groupe.prf "mul a (mul b (mul a b))" "e" --why --max-size 9 --max 3000
+```
+```
+no proof found (search space exhausted: 23 terms of at most 9 nodes reachable from l and r)
+why:
+  terms reached from l: 1 (all listed)
+    mul a (mul b (mul a b))
+  terms reached from r: 22
+    e
+    ...
+  rewritings not explored (terms larger than --max-size 9): 494
+  values tried for the variables only in the target of a direction: a, b, e, mul a b, mul b (mul a b), mul a (mul b (mul a b))
+```
+
+### Scripts écrits comme bibliothèque
+
+Un script écrit par `--write` (le script d'entrée, puis les lemmes `kbN` de la complétion ou `lemmaN` de
+`--share`, puis les buts et leurs preuves) peut être redonné en entrée : chaque définition dont la
+conclusion est une égalité est une équation pour la recherche, lemmes compris (leur conclusion est
+calculée par faith) ; les lemmes démontrés une fois sont donc réutilisés comme des axiomes. Les nouveaux
+lemmes de la complétion prennent d'autres noms. De même pour les faits écrits par
+`forward_chaining.py --dump` (comme clauses, pour les buts `l = [*]`).
+
+```
+python3 equational_search.py ../tests/expected/equational_search/kb_ecrit.prf "mul (inv (inv a)) (inv (inv b))" "mul a b"
+```
+```
+proof (2 rewriting steps, 5 terms explored): $(((mul (inv (inv a)) (inv (inv b)) ; mul (kb3 a) (inv (inv b))) ; mul a (kb3 b)))
+  mul (inv (inv a)) (inv (inv b))
+  = mul a (inv (inv b))   [kb3 <-]
+  = mul a b   [kb3 <-]
+faith check: ok
+```
+
+Le lemme `kb3` (`inv (inv x) = x`), démontré par un `--complete --write` précédent, est utilisé directement.
 
 ## 5b. Buts avec variables
 

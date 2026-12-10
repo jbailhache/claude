@@ -1,0 +1,11 @@
+no proof found (search space exhausted: 2 terms of at most 60 nodes reachable from l and r)
+why:
+  terms reached from l: 1 (all listed)
+    inv (inv a)
+  terms reached from r: 1 (all listed)
+    a
+  closest terms (among the 200 smallest of each side, 6 nodes differ):
+    from l: inv (inv a)
+    from r: a
+  expansive directions not used (--no-expand): neutre_g <-, neutre_d <-, inv_g <-, inv_d <-
+exit code: 1

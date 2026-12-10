@@ -287,6 +287,15 @@ eqs ord_non         "$T/monoide_commutatif.prf" "plus a b" "plus a c" --ordered
 eqs ord_var         "$T/monoide_commutatif.prf" "plus ?x a" "plus a b" --ordered --max 300
 eqs ord_abelien     "$T/groupe_abelien.prf" "inv (mul a b)" "mul (inv a) (inv b)" --ordered --max-rules 20
 eqs ord_defaut      "$T/groupe_abelien.prf" "mul a (mul b (inv a))" "b" --ordered
+# Options reprises des autres prototypes (amelioration 6) : --why, --share, script ecrit relu comme bibliotheque
+eqs why_expand      "$T/groupe.prf" "inv (inv a)" "a" --no-expand --why
+eqs why_taille      "$T/groupe.prf" "mul a (mul b (mul a b))" "e" --why --max-size 9 --max 3000
+eqs share_var       "$T/groupe.prf" "mul (mul a ?x) ?y" "b" --complete --answers 3 --share
+rm -f "$TMP/share_ecrit.prf"
+eqs share_ecrit     "$T/monoide_commutatif.prf" "plus (plus a (plus b c)) (plus (plus d e) (plus a b))" "plus (plus b a) (plus (plus e d) (plus (plus c b) a))" --ordered --share --write "$TMP/share_ecrit.prf"
+if cmp -s "$TMP/share_ecrit.prf" "$ROOT/tests/expected/equational_search/share_ecrit.prf"; then echo "ok   equational_search share_ecrit (script écrit)"
+else echo "FAIL equational_search share_ecrit (script écrit)"; fail=1; fi
+eqs bibliotheque    "$ROOT/tests/expected/equational_search/kb_ecrit.prf" "mul (inv (inv a)) (inv (inv b))" "mul a b"
 rm -f "$TMP/ecrit.prf"
 eqs ecrit           "$T/groupe.prf" "mul (inv a) (mul a b)" "b" --write "$TMP/ecrit.prf"
 if cmp -s "$TMP/ecrit.prf" "$ROOT/tests/expected/equational_search/ecrit.prf"; then echo "ok   equational_search ecrit (script écrit)"

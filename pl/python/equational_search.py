@@ -39,6 +39,11 @@
 # for every order between the values of its variables) is not kept. With no critical pair left, the
 # system is ground complete: closed goals are decided by their normal forms. With --ordered, --max-rules
 # is 25 by default (200 otherwise): the ordered completion may not end (abelian groups).
+# Options taken from the other prototypes (improvement 6): --share, repeated parts of the proof (terms of the
+# contexts and sub-proofs) defined once as lemmas & lemmaN (...). when this makes the text shorter; --why, on
+# failure of the rewriting search, terms reached from each side, closest pair, rewritings cut by --max-size,
+# directions not used, values tried for extra variables. A script written by --write (or --dump) can be read
+# back as input: its lemmas are equations like the axioms (library).
 # Goal variables ?x (improvement 4, first-order goal, r not [*]): values found by narrowing (unification of
 # a non-variable subterm with the left side of a rule, answer when both sides unify), with the rules of the
 # completion (--complete; normalising narrowing if the system is complete) or the ordinary directions.
@@ -49,6 +54,7 @@
 #   python3 equational_search.py FILE.prf "l" "r" [--pl PATH_TO_PL] [--max N] [--max-size N] [--trace]
 #                                [--write OUT.prf] [--no-expand] [--breadth] [--complete]
 #                                [--precedence S1,S2,...] [--max-rules N] [--ordered] [--answers N]
+#                                [--share] [--why]
 #   example: python3 equational_search.py ../tests/scripts/groupe.prf "mul (inv a) (mul a b)" "b"
 #
 # ------------------------------------------------------------------------------------------------
@@ -99,6 +105,12 @@
 # gardee. Sans paire critique restante, le systeme est complet sur les termes clos : les buts clos sont
 # decides par leurs formes normales. Avec --ordered, --max-rules vaut 25 par defaut (200 sinon) : la
 # completion ordonnee peut ne pas terminer (groupes abeliens).
+# Options reprises des autres prototypes (amelioration 6) : --share, parties repetees de la preuve (termes des
+# contextes et sous-preuves) definies une fois comme lemmes & lemmaN (...). quand le texte est plus court ;
+# --why, en cas d'echec de la recherche par reecriture, termes atteints de chaque cote, paire la plus proche,
+# reecritures coupees par --max-size, sens non utilises, valeurs essayees pour les variables en plus. Un script
+# ecrit par --write (ou --dump) peut etre relu en entree : ses lemmes sont des equations comme les axiomes
+# (bibliotheque).
 # Variables ?x dans le but (amelioration 4, but du premier ordre, r different de [*]) : valeurs trouvees par
 # surreduction (unification d'un sous-terme non variable avec le cote gauche d'une regle, reponse quand les
 # deux cotes s'unifient), avec les regles de la completion (--complete ; surreduction normalisante si le
@@ -110,6 +122,7 @@
 #   python3 equational_search.py FICHIER.prf "l" "r" [--pl CHEMIN_DE_PL] [--max N] [--max-size N] [--trace]
 #                                [--write SORTIE.prf] [--no-expand] [--breadth] [--complete]
 #                                [--precedence S1,S2,...] [--max-rules N] [--ordered] [--answers N]
+#                                [--share] [--why]
 #   exemple : python3 equational_search.py ../tests/scripts/groupe.prf "mul (inv a) (mul a b)" "b"
 import sys, heapq, re, functools
 from collections import deque
@@ -270,13 +283,15 @@ def voisins(t, regles_, cands=(), quels=None):
 # sur les exemples de groupe.prf ; une expansion n'est essayee que si rien de moins cher ne reste
 POIDS = 20
 
-def cherche(l, r, regles_, max_termes=20000, max_taille=60, trace=False, largeur=False):
+def cherche(l, r, regles_, max_termes=20000, max_taille=60, trace=False, largeur=False, diag=None):
     """Renvoie (chaine, nb de termes) ou (None, raison). chaine : liste de (terme, preuve, nom, sens)
     de l a r, le premier element etant (l, None, None, None) ; le sens est celui du parcours de l vers r.
     Recherche bidirectionnelle (amelioration 3) : par defaut meilleur d'abord, chaque cote developpant le terme de
     plus petite priorite (taille du terme + nombre d'etapes depuis son extremite), le cote dont le
     meilleur terme est le plus petit ; avec largeur, en largeur niveau par niveau (le cote dont la
-    frontiere est la plus petite developpe un niveau entier) : chaine la plus courte."""
+    frontiere est la plus petite developpe un niveau entier) : chaine la plus courte. diag (--why) : dict
+    rempli avec les termes atteints (vus), le nombre de reecritures ecartees par max_taille (trop_grands)
+    et les valeurs essayees pour les variables en plus (cands)."""
     # termes en forme normale beta ; deux termes sont identifies s'ils ont la meme forme beta-eta (cle)
     l, r = nf_beta(l), nf_beta(r)
     if nf(l) == nf(r):
@@ -286,6 +301,8 @@ def cherche(l, r, regles_, max_termes=20000, max_taille=60, trace=False, largeur
     etapes = ({nf(l): 0}, {nf(r): 0})
     cout = ({nf(l): 0}, {nf(r): 0})       # etapes, une etape expansive comptant POIDS
     explores = [2]
+    if diag is not None:
+        diag.update(vus=vus, trop_grands=0, cands=list(cands))
 
     def developpe(cote, t, quels=None):
         """Les voisins nouveaux de t, ajoutes a vus ; renvoie (nouveaux, rencontres)."""
@@ -293,6 +310,8 @@ def cherche(l, r, regles_, max_termes=20000, max_taille=60, trace=False, largeur
         ct = nf(t)
         for nouveau, preuve, nom, sens, expansif in voisins(t, regles_, cands, quels):
             if taille_terme(nouveau) > max_taille:
+                if diag is not None:
+                    diag['trop_grands'] += 1
                 continue
             cle = nf(nouveau)
             if cle in vus[cote]:
@@ -993,6 +1012,11 @@ def reponses_but(l, r, noms, l_txt, r_txt, regles_, comp, fichier, opts):
     if comp is not None:
         lemmes_txt = comp.lemmes_utiles(' '.join(preuves))
         affiche_lemmes(lemmes_txt)
+    if opts['share'] and preuves:
+        with open(fichier) as f:
+            mots = set(re.findall(r'[A-Za-z0-9_]+', f.read() + lemmes_txt))
+        preuves, texte = partage_preuves(preuves, mots)
+        lemmes_txt += texte
     for i, ((vals, ch), preuve) in enumerate(zip(reps, preuves), 1):
         libres = canonique_vars(vals + [ch[0][0], ch[-1][0]])
         nomme = lambda t: show(map_vars(t, lambda j: ('s', '_%d' % (j + 1))))
@@ -1012,7 +1036,7 @@ def reponses_but(l, r, noms, l_txt, r_txt, regles_, comp, fichier, opts):
     code = 0 if ok else 3
     if opts['write'] and code == 0:
         if not bc.ecrit_script(fichier, opts['write'], '%s = %s' % (l_txt, r_txt), ecrits, opts['pl'],
-                               lemmes_txt, 'equational_search.py', 'lemmas proved by completion (--complete)'):
+                               lemmes_txt, 'equational_search.py', titre_lemmes(comp, opts)):
             code = 3
     return code
 
@@ -1025,6 +1049,151 @@ def lire_but_eq(l_txt, r_txt):
         r = map_vars(r, lambda i: ('?', tous.index(noms_r[i])))
         noms = tous
     return l, r, noms
+
+# ---------------------------------------------------------------- --share et --why (amelioration 6)
+def sous_expressions(t, tete=False):
+    """Les sous-expressions de t (terme ou preuve) avec leur indicateur tete (fonction d'une application)."""
+    yield t, tete
+    if t[0] == 'a':
+        yield from sous_expressions(t[1], True)
+        yield from sous_expressions(t[2])
+    elif t[0] in ('l', 'dol'):
+        yield from sous_expressions(t[1])
+    elif t[0] in ('semi', 'eq'):
+        yield from sous_expressions(t[1])
+        yield from sous_expressions(t[2])
+
+def partage_preuves(preuves, mots):
+    """--share : les sous-expressions (termes et sous-preuves, hors fonction d'une application, sans
+    indice de De Bruijn libre, d'au moins 3 noeuds) qui apparaitraient au moins deux fois dans le texte
+    final sont definies une fois (& lemma1 (...).) et remplacees par leur nom, comme le --share de
+    backward_chaining.py. Renvoie (nouvelles preuves, texte des definitions), apres affichage."""
+    macros, faith.macros = faith.macros, {}  # lecture sans developper les definitions (noms gardes)
+    try:
+        termes = [parse(p) for p in preuves]
+    finally:
+        faith.macros = macros
+    uniques = {}
+    for t in termes:
+        for u, tete in sous_expressions(t):
+            if not tete:
+                uniques.setdefault(u, None)
+    apparitions = dict.fromkeys(uniques, 0)
+    for t in termes:
+        apparitions[t] += 1
+    def directs(u):
+        """Sous-expressions immediates (hors tete), en descendant a travers les fonctions d'application."""
+        res = []
+        def va(v, tete):
+            if not tete:
+                res.append(v); return
+            if v[0] == 'a':
+                va(v[1], True); va(v[2], False)
+        if u[0] == 'a':
+            va(u[1], True); va(u[2], False)
+        elif u[0] in ('l', 'dol'):
+            res.append(u[1])
+        elif u[0] in ('semi', 'eq'):
+            res += [u[1], u[2]]
+        return res
+    nommees = []
+    for u in sorted(uniques, key=lambda u: -taille_terme(u)):
+        c = apparitions[u]
+        # nommer u fait gagner c fois son texte moins le nom, et coute sa definition & lemmaN (...).
+        long_u = len(show(u))
+        if c >= 2 and taille_terme(u) >= 3 and not libre_sous(u, 10 ** 9) and \
+                c * (long_u - 7) > long_u + 15:
+            nommees.append(u); c = 1
+        for v in directs(u):
+            apparitions[v] += c
+    noms, n = {}, 0
+    for u in reversed(nommees):             # les plus petites d'abord : chacune n'utilise que les precedentes
+        n += 1
+        while 'lemma%d' % n in faith.macros or 'lemma%d' % n in mots:
+            n += 1
+        noms[u] = 'lemma%d' % n
+    def remplace_noms(u, racine=True):
+        if not racine and u in noms:
+            return ('s', noms[u])
+        if u[0] in ('s', 'v', '?'):
+            return u
+        if u[0] == 'a':
+            return ('a', remplace_noms_tete(u[1]), remplace_noms(u[2], False))
+        return (u[0],) + tuple(remplace_noms(v, False) for v in u[1:])
+    def remplace_noms_tete(u):
+        if u[0] == 'a':
+            return ('a', remplace_noms_tete(u[1]), remplace_noms(u[2], False))
+        return u
+    texte = ''
+    for u in reversed(nommees):
+        d = show(remplace_noms(u))
+        print('& %s (%s).' % (noms[u], d))
+        faith.macros[noms[u]] = parse(d)
+        texte += '& %s (%s).\n' % (noms[u], d)
+    nouvelles = [show(remplace_noms(t, t not in noms)) for t in termes]
+    if not nommees:
+        print('sharing: no repeated sub-proof worth naming')
+        return list(preuves), ''
+    avant = sum(len(p) for p in preuves)
+    apres = sum(len(p) for p in nouvelles) + sum(len(l) - 4 for l in texte.splitlines())
+    print('sharing: %d lemma(s), %d characters instead of %d' % (len(nommees), apres, avant))
+    return nouvelles, texte
+
+def ecart(a, b):
+    """Nombre de noeuds qui different entre a et b (sous-termes differents comptes en entier)."""
+    if a == b:
+        return 0
+    if a[0] == b[0] == 'a':
+        return ecart(a[1], b[1]) + ecart(a[2], b[2])
+    return taille_terme(a) + taille_terme(b)
+
+def pourquoi(diag, l, r, equations, axiomes, opts, lignes_max=200):
+    """--why : explication d'un echec de la recherche par reecriture."""
+    lignes = []
+    vus = diag.get('vus')
+    if vus is not None:
+        termes = [sorted((v[0] if v is not None else (l, r)[c] for v in vus[c].values()),
+                         key=lambda t: (taille_terme(t), show(t))) for c in (0, 1)]
+        for c, cote in enumerate(('l', 'r')):
+            lignes.append('terms reached from %s: %d%s' % (cote, len(termes[c]), '' if len(termes[c]) > 8 else
+                                                          ' (all listed)'))
+            for t in termes[c][:8]:
+                lignes.append('  ' + show(t))
+        a, b = termes[0][:200], termes[1][:200]
+        if a and b:
+            d, _, t, u = min(((ecart(t, u), taille_terme(t) + taille_terme(u), show(t), show(u))
+                              for t in a for u in b))
+            lignes.append('closest terms (among the 200 smallest of each side, %d nodes differ):' % d)
+            lignes.append('  from l: ' + t)
+            lignes.append('  from r: ' + u)
+        if diag.get('trop_grands'):
+            lignes.append('rewritings not explored (terms larger than --max-size %d): %d'
+                          % (opts['taille'], diag['trop_grands']))
+    toutes = regles(equations, True)
+    if not opts['expand']:
+        exp = [x for x in toutes if x[2][0] == '?' or x[5]]
+        if exp:
+            lignes.append('expansive directions not used (--no-expand): ' + ', '.join(
+                '%s %s' % (x[0], x[4]) for x in exp))
+    elif diag.get('cands') is not None and any(x[5] for x in toutes):
+        lignes.append('values tried for the variables only in the target of a direction: ' +
+                      (', '.join(show(c) for c in diag['cands'][:10]) or 'none') +
+                      (' ...' if len(diag['cands']) > 10 else ''))
+    noms_eq = {e[0] for e in equations}
+    autres = [nom for nom, _ in axiomes if nom not in noms_eq]
+    if autres:
+        lignes.append('definitions not used as equations (no "=" or trivial): ' + ', '.join(autres))
+    print('why:')
+    for x in lignes[:lignes_max]:
+        print('  ' + x)
+    if len(lignes) > lignes_max:
+        print('  ... (%d lines)' % len(lignes))
+
+def titre_lemmes(comp, opts):
+    if not opts['share']:
+        return 'lemmas proved by completion (--complete)'
+    return 'lemmas proved by completion (--complete), then shared sub-proofs (--share)' if comp else \
+        'shared sub-proofs (--share)'
 
 def affiche_lemmes(texte):
     if texte:
@@ -1110,7 +1279,7 @@ def main(argv):
     args, opts, i = [], {'pl': None, 'trace': False, 'max': 20000, 'taille': 60, 'write': None,
                          'expand': True, 'largeur': False, 'complete': False, 'precedence': [],
                          'max_regles': 200, 'reponses': 10, 'max_donne': False, 'ordered': False,
-                         'max_regles_donne': False}, 0
+                         'max_regles_donne': False, 'share': False, 'why': False}, 0
     while i < len(argv):
         if argv[i] == '--pl': opts['pl'] = argv[i + 1]; i += 2
         elif argv[i] == '--max': opts['max'] = int(argv[i + 1]); opts['max_donne'] = True; i += 2
@@ -1121,6 +1290,8 @@ def main(argv):
         elif argv[i] == '--breadth': opts['largeur'] = True; i += 1
         elif argv[i] == '--complete': opts['complete'] = True; i += 1
         elif argv[i] == '--ordered': opts['ordered'] = True; opts['complete'] = True; i += 1
+        elif argv[i] == '--share': opts['share'] = True; i += 1
+        elif argv[i] == '--why': opts['why'] = True; i += 1
         elif argv[i] == '--answers': opts['reponses'] = int(argv[i + 1]); i += 2
         elif argv[i] == '--precedence': opts['precedence'] = argv[i + 1].split(','); opts['complete'] = True; i += 2
         elif argv[i] == '--max-rules': opts['max_regles'] = int(argv[i + 1]); opts['complete'] = True; opts['max_regles_donne'] = True; i += 2
@@ -1134,7 +1305,7 @@ def main(argv):
     if len(args) != 3:
         print('usage: python3 equational_search.py FILE.prf "l" "r" [--pl PATH_TO_PL] [--max N] [--max-size N] '
               '[--trace] [--write OUT.prf] [--no-expand] [--breadth] [--complete] [--precedence S1,S2,...] '
-              '[--max-rules N] [--ordered] [--answers N]'); return 2
+              '[--max-rules N] [--ordered] [--answers N] [--share] [--why]'); return 2
     fichier, l_txt, r_txt = args
     if opts['write'] and bc.os.path.exists(opts['write']) and bc.os.path.samefile(opts['write'], fichier):
         print('--write: the output file must differ from the input script'); return 2
@@ -1180,13 +1351,17 @@ def main(argv):
                 deja = {e[0] for e in equations}
                 equations += [rg for rg in comp.regles + comp.equations if rg[0] not in deja]
     if preuve is None:
+        diag = {}
         try:
             ch, info = cherche(l, r, regles(equations, opts['expand']), opts['max'], opts['taille'], opts['trace'],
-                                opts['largeur'])
+                                opts['largeur'], diag)
         except RecursionError:
             ch, info = None, 'no proof found (terms nested too deeply)'
         if ch is None:
-            print(info); return 1
+            print(info)
+            if opts['why']:
+                pourquoi(diag, l, r, equations, axiomes, opts)
+            return 1
         preuve = show(preuve_chaine(ch))
         if comp is not None:
             lemmes_txt = comp.lemmes_utiles(preuve)
@@ -1195,11 +1370,15 @@ def main(argv):
         print('  ' + show(ch[0][0]))
         for t, _, nom, sens in ch[1:]:
             print('  = %s   [%s %s]' % (show(t), nom, sens))
+    if opts['share']:
+        (preuve,), texte = partage_preuves([preuve], set(re.findall(r'[A-Za-z0-9_]+', texte_script + lemmes_txt)))
+        if texte:
+            lemmes_txt += texte
+            print('proof with shared sub-proofs: ' + preuve)
     code = 0 if bc.verifie(preuve, l, r, l_txt, r_txt, fichier, opts['pl'], lemmes_txt) else 3
     if opts['write'] and code == 0:
         if not bc.ecrit_script(fichier, opts['write'], '%s = %s' % (l_txt, r_txt), [('', l_txt, r_txt, preuve)],
-                               opts['pl'], lemmes_txt, 'equational_search.py',
-                               'lemmas proved by completion (--complete)'):
+                               opts['pl'], lemmes_txt, 'equational_search.py', titre_lemmes(comp, opts)):
             code = 3
     return code
 

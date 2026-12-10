@@ -1,0 +1,7 @@
+proof (2 rewriting steps, 5 terms explored): $(((mul (inv (inv a)) (inv (inv b)) ; mul (kb3 a) (inv (inv b))) ; mul a (kb3 b)))
+  mul (inv (inv a)) (inv (inv b))
+  = mul a (inv (inv b))   [kb3 <-]
+  = mul a b   [kb3 <-]
+faith check: ok
+pl check: ok
+exit code: 0

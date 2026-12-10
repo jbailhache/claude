@@ -1,0 +1,48 @@
+completion: ground complete system of 3 rules and 3 equations (ordered completion), 104 critical pairs processed, 6 rules and equations made
+precedence: plus > zero > a > b > c > d > e
+  zero_g: plus zero ?0 -> ?0
+  kb1: plus ?0 zero -> ?0
+  assoc: plus (plus ?0 ?1) ?2 -> plus ?0 (plus ?1 ?2)
+  com: plus ?0 ?1 = plus ?1 ?0   (ordered)
+  kb2: plus ?0 (plus ?1 ?2) = plus ?2 (plus ?0 ?1)   (ordered)
+  kb3: plus ?0 (plus ?1 ?2) = plus ?1 (plus ?0 ?2)   (ordered)
+lemmas used (2):
+& kb2 (^v0 ^v1 ^v2 ($(((plus v0 (plus v1 v2) ; assoc v0 v1 v2) ; com (plus v0 v1) v2)))).
+& kb3 (^v0 ^v1 ^v2 ($((((plus v0 (plus v1 v2) ; assoc v0 v1 v2) ; plus (com v0 v1) v2) ; assoc v1 v0 v2)))).
+proof (completion, normal form plus e (plus d (plus c (plus b (plus b (plus a a))))), 26 rewriting steps): $(((((((((((((((((((((((((((plus (plus a (plus b c)) (plus (plus d e) (plus a b)) ; assoc a (plus b c) (plus (plus d e) (plus a b))) ; plus a (assoc b c (plus (plus d e) (plus a b)))) ; kb3 a b (plus c (plus (plus d e) (plus a b)))) ; plus b (kb3 a c (plus (plus d e) (plus a b)))) ; kb3 b c (plus a (plus (plus d e) (plus a b)))) ; plus c (plus b (plus a (assoc d e (plus a b))))) ; plus c (plus b (kb3 a d (plus e (plus a b))))) ; plus c (kb3 b d (plus a (plus e (plus a b))))) ; kb3 c d (plus b (plus a (plus e (plus a b))))) ; plus d (plus c (plus b (kb3 a e (plus a b))))) ; plus d (plus c (kb3 b e (plus a (plus a b))))) ; plus d (kb3 c e (plus b (plus a (plus a b))))) ; kb3 d e (plus c (plus b (plus a (plus a b))))) ; plus e (plus d (plus c (plus b (kb2 a a b))))) ; plus e (plus d (kb3 b c (plus b (plus a a))))) ; plus e (plus d (plus b (kb3 b c (plus a a))))) ; plus e (plus d (plus b (plus b (kb2 a a c))))) ; plus e (plus d (plus b (kb3 a b (plus a c))))) ; plus e (plus d (plus b (plus a (kb2 a c b))))) ; plus e (plus d (plus b (kb2 a (plus c b) a)))) ; plus e (kb3 b d (plus a (plus (plus c b) a)))) ; plus e (plus b (kb3 a d (plus (plus c b) a)))) ; kb3 b e (plus a (plus d (plus (plus c b) a)))) ; plus b (kb3 a e (plus d (plus (plus c b) a)))) ; plus b (plus a (assoc e d (plus (plus c b) a)))) ; assoc b a (plus (plus e d) (plus (plus c b) a))))
+  plus (plus a (plus b c)) (plus (plus d e) (plus a b))
+  = plus a (plus (plus b c) (plus (plus d e) (plus a b)))   [assoc ->]
+  = plus a (plus b (plus c (plus (plus d e) (plus a b))))   [assoc ->]
+  = plus b (plus a (plus c (plus (plus d e) (plus a b))))   [kb3 ->]
+  = plus b (plus c (plus a (plus (plus d e) (plus a b))))   [kb3 ->]
+  = plus c (plus b (plus a (plus (plus d e) (plus a b))))   [kb3 ->]
+  = plus c (plus b (plus a (plus d (plus e (plus a b)))))   [assoc ->]
+  = plus c (plus b (plus d (plus a (plus e (plus a b)))))   [kb3 ->]
+  = plus c (plus d (plus b (plus a (plus e (plus a b)))))   [kb3 ->]
+  = plus d (plus c (plus b (plus a (plus e (plus a b)))))   [kb3 ->]
+  = plus d (plus c (plus b (plus e (plus a (plus a b)))))   [kb3 ->]
+  = plus d (plus c (plus e (plus b (plus a (plus a b)))))   [kb3 ->]
+  = plus d (plus e (plus c (plus b (plus a (plus a b)))))   [kb3 ->]
+  = plus e (plus d (plus c (plus b (plus a (plus a b)))))   [kb3 ->]
+  = plus e (plus d (plus c (plus b (plus b (plus a a)))))   [kb2 ->]
+  = plus e (plus d (plus b (plus c (plus b (plus a a)))))   [kb3 <-]
+  = plus e (plus d (plus b (plus b (plus c (plus a a)))))   [kb3 <-]
+  = plus e (plus d (plus b (plus b (plus a (plus a c)))))   [kb2 <-]
+  = plus e (plus d (plus b (plus a (plus b (plus a c)))))   [kb3 <-]
+  = plus e (plus d (plus b (plus a (plus a (plus c b)))))   [kb2 <-]
+  = plus e (plus d (plus b (plus a (plus (plus c b) a))))   [kb2 <-]
+  = plus e (plus b (plus d (plus a (plus (plus c b) a))))   [kb3 <-]
+  = plus e (plus b (plus a (plus d (plus (plus c b) a))))   [kb3 <-]
+  = plus b (plus e (plus a (plus d (plus (plus c b) a))))   [kb3 <-]
+  = plus b (plus a (plus e (plus d (plus (plus c b) a))))   [kb3 <-]
+  = plus b (plus a (plus (plus e d) (plus (plus c b) a)))   [assoc <-]
+  = plus (plus b a) (plus (plus e d) (plus (plus c b) a))   [assoc <-]
+& lemma1 (plus (plus c b) a).
+& lemma2 (plus (plus d e) (plus a b)).
+sharing: 2 lemma(s), 1215 characters instead of 1366
+proof with shared sub-proofs: $(((((((((((((((((((((((((((plus (plus a (plus b c)) lemma2 ; assoc a (plus b c) lemma2) ; plus a (assoc b c lemma2)) ; kb3 a b (plus c lemma2)) ; plus b (kb3 a c lemma2)) ; kb3 b c (plus a lemma2)) ; plus c (plus b (plus a (assoc d e (plus a b))))) ; plus c (plus b (kb3 a d (plus e (plus a b))))) ; plus c (kb3 b d (plus a (plus e (plus a b))))) ; kb3 c d (plus b (plus a (plus e (plus a b))))) ; plus d (plus c (plus b (kb3 a e (plus a b))))) ; plus d (plus c (kb3 b e (plus a (plus a b))))) ; plus d (kb3 c e (plus b (plus a (plus a b))))) ; kb3 d e (plus c (plus b (plus a (plus a b))))) ; plus e (plus d (plus c (plus b (kb2 a a b))))) ; plus e (plus d (kb3 b c (plus b (plus a a))))) ; plus e (plus d (plus b (kb3 b c (plus a a))))) ; plus e (plus d (plus b (plus b (kb2 a a c))))) ; plus e (plus d (plus b (kb3 a b (plus a c))))) ; plus e (plus d (plus b (plus a (kb2 a c b))))) ; plus e (plus d (plus b (kb2 a (plus c b) a)))) ; plus e (kb3 b d (plus a lemma1))) ; plus e (plus b (kb3 a d lemma1))) ; kb3 b e (plus a (plus d lemma1))) ; plus b (kb3 a e (plus d lemma1))) ; plus b (plus a (assoc e d lemma1))) ; assoc b a (plus (plus e d) lemma1)))
+faith check: ok
+pl check: ok
+script written: share_ecrit.prf (1 proof(s))
+pl check of share_ecrit.prf: ok
+exit code: 0

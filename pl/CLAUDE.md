@@ -143,7 +143,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   l'utiliser, exemples) : `docs/forward_chaining.md` (anglais) et `docs/forward_chaining_fr.md` (français).
   `equational_search.py` : buts `l = r` quelconques par réécriture (point 9) ; `python3 equational_search.py
   FICHIER.prf "l" "r" [--pl ../src/pl-v15] [--max N] [--max-size N] [--trace] [--write SORTIE.prf]
-  [--no-expand] [--breadth] [--complete] [--ordered] [--answers N]`. Axiomes `^x… (L = R)` utilisés dans les deux sens, réécriture d'un sous-terme
+  [--no-expand] [--breadth] [--complete] [--ordered] [--answers N] [--share] [--why]`. Axiomes `^x… (L = R)` utilisés dans les deux sens, réécriture d'un sous-terme
   (aussi sous lambda), termes en forme normale β (identifiés à βη près), recherche bidirectionnelle ; preuve
   `$(l ; C1[A t…] ; … )` revérifiée par `faith` et `pl`. Sens expansifs (amélioration 1 ; `--no-expand` : sens
   ordinaires seulement, comme avant) : source variable seule (`x -> mul x e`) appliquée aux positions
@@ -203,8 +203,19 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   d'où `--max-rules` à 25 par défaut avec `--ordered` (`MAX_REGLES_ORDONNEE`, 0,1 s ; 200 sinon). Petits
   buts : recherche seule 0,05 s, `--ordered` 1,4 s (coût fixe) ; sommes de 7 termes et plus : seul `--ordered`
   trouve (la recherche atteint 20000 termes).
-  Exemples `tests/scripts/groupe.prf`, `combinateurs.prf` ; 38 cas dans
-  `tests/expected/equational_search/` (+ 3 scripts écrits) (`lambda` :
+  Amélioration 6 (options des autres prototypes) : `--share` (`partage_preuves`) : sous-expressions de la
+  preuve (termes des contextes et sous-preuves, hors fonction d'une application, sans indice libre, 3 nœuds au
+  moins) apparaissant au moins deux fois dans le texte final (comptage comme `bc.partage`, par taille
+  décroissante) nommées `& lemmaN (...)` si le texte raccourcit (c × (longueur − 7) > longueur + 15) ;
+  lecture sans développer les définitions (`faith.macros` vidé pendant `parse`) ; aussi pour les réponses de
+  la surréduction et `--write` (titre `titre_lemmes`) ; gain modeste (≈ 10 %, contextes différents à chaque
+  étape). `--why` (`pourquoi`, `cherche(…, diag)`) : termes atteints de chaque côté (8 plus petits), paire la
+  plus proche (`ecart`, parmi les 200 plus petits), réécritures coupées par `--max-size`, sens expansifs non
+  utilisés (`--no-expand`) ou valeurs essayées (`candidats`), définitions qui ne sont pas des équations.
+  Bibliothèque : un script écrit par `--write` (ou `--dump`) se relit tel quel (lemmes = équations par
+  `concl`) ; testé (`bibliotheque` : `kb_ecrit.prf`, `kb3` réutilisé).
+  Exemples `tests/scripts/groupe.prf`, `combinateurs.prf` ; 43 cas dans
+  `tests/expected/equational_search/` (+ 4 scripts écrits) (`lambda` :
   pas avec `pl-v12`, qui ne calcule pas la conclusion d'une instance d'axiome sous deux lambdas). Guide
   d'utilisation : `docs/equational_search.md` (anglais) et `docs/equational_search_fr.md` (français).
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`

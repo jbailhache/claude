@@ -1,0 +1,15 @@
+# Completion ordonnee (equational_search.py --ordered) : monoide commutatif. La commutativite (et la
+# commutativite a gauche qu'elle engendre avec l'associativite) ne peut pas etre orientee : elle est gardee
+# comme equation, utilisee seulement dans le sens ou l'instance decroit.
+& assoc ^x ^y ^z (plus (plus x y) z = plus x (plus y z)).
+& com ^x ^y (plus x y = plus y x).
+& zero_g ^x (plus zero x = x).
+
+# ---- Proofs found by equational_search.py, goal: plus (plus a (plus b c)) (plus (plus d e) (plus a b)) = plus (plus b a) (plus (plus e d) (plus (plus c b) a)) ----
+# lemmas proved by completion (--complete), then shared sub-proofs (--share)
+& kb2 (^v0 ^v1 ^v2 ($(((plus v0 (plus v1 v2) ; assoc v0 v1 v2) ; com (plus v0 v1) v2)))).
+& kb3 (^v0 ^v1 ^v2 ($((((plus v0 (plus v1 v2) ; assoc v0 v1 v2) ; plus (com v0 v1) v2) ; assoc v1 v0 v2)))).
+& lemma1 (plus (plus c b) a).
+& lemma2 (plus (plus d e) (plus a b)).
+$((plus (plus a (plus b c)) (plus (plus d e) (plus a b))) = (plus (plus b a) (plus (plus e d) (plus (plus c b) a)))).
+$(((((((((((((((((((((((((((plus (plus a (plus b c)) lemma2 ; assoc a (plus b c) lemma2) ; plus a (assoc b c lemma2)) ; kb3 a b (plus c lemma2)) ; plus b (kb3 a c lemma2)) ; kb3 b c (plus a lemma2)) ; plus c (plus b (plus a (assoc d e (plus a b))))) ; plus c (plus b (kb3 a d (plus e (plus a b))))) ; plus c (kb3 b d (plus a (plus e (plus a b))))) ; kb3 c d (plus b (plus a (plus e (plus a b))))) ; plus d (plus c (plus b (kb3 a e (plus a b))))) ; plus d (plus c (kb3 b e (plus a (plus a b))))) ; plus d (kb3 c e (plus b (plus a (plus a b))))) ; kb3 d e (plus c (plus b (plus a (plus a b))))) ; plus e (plus d (plus c (plus b (kb2 a a b))))) ; plus e (plus d (kb3 b c (plus b (plus a a))))) ; plus e (plus d (plus b (kb3 b c (plus a a))))) ; plus e (plus d (plus b (plus b (kb2 a a c))))) ; plus e (plus d (plus b (kb3 a b (plus a c))))) ; plus e (plus d (plus b (plus a (kb2 a c b))))) ; plus e (plus d (plus b (kb2 a (plus c b) a)))) ; plus e (kb3 b d (plus a lemma1))) ; plus e (plus b (kb3 a d lemma1))) ; kb3 b e (plus a (plus d lemma1))) ; plus b (kb3 a e (plus d lemma1))) ; plus b (plus a (assoc e d lemma1))) ; assoc b a (plus (plus e d) lemma1))).

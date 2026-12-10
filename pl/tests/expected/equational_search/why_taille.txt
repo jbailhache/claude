@@ -1,0 +1,19 @@
+no proof found (search space exhausted: 23 terms of at most 9 nodes reachable from l and r)
+why:
+  terms reached from l: 1 (all listed)
+    mul a (mul b (mul a b))
+  terms reached from r: 22
+    e
+    inv e
+    inv (inv e)
+    mul e e
+    inv (mul e e)
+    mul (inv a) a
+    mul (inv b) b
+    mul (inv e) e
+  closest terms (among the 200 smallest of each side, 8 nodes differ):
+    from l: mul a (mul b (mul a b))
+    from r: inv (mul b (inv b))
+  rewritings not explored (terms larger than --max-size 9): 494
+  values tried for the variables only in the target of a direction: a, b, e, mul a b, mul b (mul a b), mul a (mul b (mul a b))
+exit code: 1

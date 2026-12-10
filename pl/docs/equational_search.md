@@ -109,6 +109,8 @@ argument. An unknown option is rejected (`unknown option: …`, exit code 2).
 | `--max-rules N` | Stop the completion after N rules made; default 200 (25 with `--ordered`). |
 | `--ordered` | Ordered completion: equations that cannot be oriented (commutativity) are kept. |
 | `--answers N` | Goal with variables: stop after N answers; default 10. |
+| `--share` | Repeated parts of the proof defined once as lemmas. |
+| `--why` | On failure, explain why the search found no proof. |
 
 ## 3. Output and exit codes
 
@@ -665,6 +667,114 @@ completion: failed (limit of 20 rules reached)
 ...
 proof (3 rewriting steps, 9 terms explored): $((((inv (mul a b) ; inv (kb16 b a)) ; kb6 (mul (inv b) (inv a))) ; com (inv a) (inv b)))
 ```
+
+### `--share`
+
+**Syntax.** `--share` (no value).
+
+**What it does.** As with `backward_chaining.py --share`, the parts of the proof that would be written
+several times are defined once as lemmas `& lemma1 (...).` and replaced by their name. In a rewriting
+chain, the repeated parts are mostly terms of the context, written again at each step: a term is also a
+proof (of itself), so it can be named like a sub-proof. Only what makes the text shorter is named
+(counting the definition); the definitions are printed, then `sharing: N lemma(s), X characters instead
+of Y` and the proof with the names (`proof with shared sub-proofs: …`), checked by faith and pl with
+the definitions, and written by `--write` after the lemmas of the completion. Also for goals with
+variables (the names are shared between the answers).
+
+**When to use it.** For long proofs whose steps repeat large contexts (ordered completion, sums). The
+gain is smaller than for backward chaining (about 10 %): most of the text is in the contexts that differ
+from one step to the next. If nothing is worth naming, the message is `sharing: no repeated sub-proof
+worth naming` and the proof is unchanged.
+
+**Examples.**
+
+```
+python3 equational_search.py ../tests/scripts/monoide_commutatif.prf "plus (plus a (plus b c)) (plus (plus d e) (plus a b))" "plus (plus b a) (plus (plus e d) (plus (plus c b) a))" --ordered --share
+```
+```
+...
+& lemma1 (plus (plus c b) a).
+& lemma2 (plus (plus d e) (plus a b)).
+sharing: 2 lemma(s), 1215 characters instead of 1366
+proof with shared sub-proofs: $(((((((((((((((((((((((((((plus (plus a (plus b c)) lemma2 ; assoc a (plus b c) lemma2) ; ...
+```
+
+```
+python3 equational_search.py ../tests/scripts/groupe.prf "mul (mul a ?x) ?y" "b" --complete --answers 3 --share
+```
+
+### `--why`
+
+**Syntax.** `--why` (no value).
+
+**What it does.** When the rewriting search finds no proof, it prints an explanation (`why:`, 200 lines
+at most):
+
+- the number of terms reached from `l` and from `r`, and the 8 smallest of each side;
+- the two closest terms, one from each side (among the 200 smallest of each side), with the number of
+  nodes that differ: often the step that is missing is between them;
+- the number of rewritings not explored because the term was larger than `--max-size`;
+- with `--no-expand`, the expansive directions that were not used; otherwise, the values tried for the
+  variables that occur only in the target of a direction (taken in `l` and `r`: section 1);
+- the definitions of the script that are not equations (no `=`, or trivial).
+
+**When to use it.** To see why a goal is not proved: a missing direction (`--no-expand`), a too small
+`--max-size`, a value of an extra variable that is not in `l` nor in `r`, or a missing axiom.
+
+**Examples.**
+
+```
+python3 equational_search.py ../tests/scripts/groupe.prf "inv (inv a)" "a" --no-expand --why
+```
+```
+no proof found (search space exhausted: 2 terms of at most 60 nodes reachable from l and r)
+why:
+  terms reached from l: 1 (all listed)
+    inv (inv a)
+  terms reached from r: 1 (all listed)
+    a
+  closest terms (among the 200 smallest of each side, 6 nodes differ):
+    from l: inv (inv a)
+    from r: a
+  expansive directions not used (--no-expand): neutre_g <-, neutre_d <-, inv_g <-, inv_d <-
+```
+
+```
+python3 equational_search.py ../tests/scripts/groupe.prf "mul a (mul b (mul a b))" "e" --why --max-size 9 --max 3000
+```
+```
+no proof found (search space exhausted: 23 terms of at most 9 nodes reachable from l and r)
+why:
+  terms reached from l: 1 (all listed)
+    mul a (mul b (mul a b))
+  terms reached from r: 22
+    e
+    ...
+  rewritings not explored (terms larger than --max-size 9): 494
+  values tried for the variables only in the target of a direction: a, b, e, mul a b, mul b (mul a b), mul a (mul b (mul a b))
+```
+
+### Written scripts as a library
+
+A script written by `--write` (the input script, then the lemmas `kbN` of the completion or `lemmaN` of
+`--share`, then the goals and their proofs) can be given back as input: every definition whose
+conclusion is an equation is an equation for the search, lemmas included (their conclusion is
+computed by faith), so the lemmas proved once are reused as axioms. New lemmas of the completion take
+other names. The same holds for the facts written by `forward_chaining.py --dump` (as clauses, for goals
+`l = [*]`).
+
+```
+python3 equational_search.py ../tests/expected/equational_search/kb_ecrit.prf "mul (inv (inv a)) (inv (inv b))" "mul a b"
+```
+```
+proof (2 rewriting steps, 5 terms explored): $(((mul (inv (inv a)) (inv (inv b)) ; mul (kb3 a) (inv (inv b))) ; mul a (kb3 b)))
+  mul (inv (inv a)) (inv (inv b))
+  = mul a (inv (inv b))   [kb3 <-]
+  = mul a b   [kb3 <-]
+faith check: ok
+```
+
+The lemma `kb3` (`inv (inv x) = x`), proved by an earlier `--complete --write`, is used directly.
 
 ## 5b. Goals with variables
 
