@@ -1,0 +1,390 @@
+Improvement 1 of prove.py (not applied): skip the attempts whose result is already known.
+The chainings report what they discarded and why (Resultat.ecartes); after an attempt that ended
+without proof and without reaching its limit, prove.py skips the same attempt without --exclude
+(nothing discarded for exclusion), deeper (nothing discarded for depth), and the backward chaining or
+forward chaining --magic at the same depth and exclusion (same bounded fixpoint). prove_eval.py:
+240 s instead of 295, same results. Not applied: small gain for more code.
+Apply from pl/:  git apply python/prove_1_skip.patch
+----
+Amelioration 1 de prove.py (non appliquee) : essais dont le resultat est deja connu sautes.
+Gain faible pour plus de code. Appliquer depuis pl/ : git apply python/prove_1_skip.patch
+
+diff --git a/docs/prove.md b/docs/prove.md
+index 8cbc3d0..f3a53af 100644
+--- a/docs/prove.md
++++ b/docs/prove.md
+@@ -208,13 +208,34 @@ captured. For each attempt, one line gives its command line, and one line its re
+   equations, which they do not use;
+ - `no proof found (...)`, with the reason (limit reached, answers discarded by `--term-depth` or
+   `--exclude`, ...), `time limit of S s reached`, or `goal not handled by this program`: the next attempt
+-  is run.
++  is run;
++- `skipped: same result as attempt K (...)`: an attempt already made gives the result of this one, which
++  is not run (see below).
++
++**Skipped attempts.** A chaining attempt bounded by `--term-depth N` that ends without proof and without
++reaching its limit (not stopped by `--max`, nor by the time limit) tells which answers it discarded, and
++why (`Resultat.ecartes`: discarded for their depth, for an excluded symbol, limit reached). Then:
++
++- if nothing was discarded for an excluded symbol, the same attempt without `--exclude` would make the
++  same computations: it is skipped;
++- if nothing was discarded for its depth, its result is the one of the unbounded search (with the same
++  exclusion): the same attempt deeper is skipped;
++- the backward chaining and the forward chaining with `--magic` compute the same bounded fixpoint
++  (conclusions deeper than `N` or with an excluded symbol discarded, deeper calls or demands generalized):
++  at the same depth and with the same exclusion, one gives the result of the other. Not the forward
++  chaining without `--magic`, where a general fact can give an answer deeper than `N`. Checked on the test
++  goals: on the 60 pairs where both went to the end, the same result and the same number of answers.
++
++A skipped attempt can never lose a proof that the attempt it relies on did not find; it saves its time,
++often the whole time limit: in `safe_logic.prf`, `imp p1 p2` and `top p1` fail in 58 s and 52 s instead
++of 68 s and 62 s (the backward chaining at depth 3, stopped after 10 s, is skipped after `--magic` at depth 3
++failed in 1 s).
+ 
+ If every attempt fails, `prove.py` says so and returns 1.
+ 
+ ```
+ $ python3 prove.py ../scripts/safe_logic.prf "imp p1 p1" --times
+-attempt 1/7: python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 3 --max 20000 --exclude bot,p2,p3
++attempt 1/9: python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 3 --max 20000 --exclude bot,p2,p3
+   -> no proof found (answers with terms deeper than 3 or with an excluded symbol (bot, p2, p3) discarded; 33 calls, 33 answers, 3 passes) (0.03 s)
+ attempt 2/9: python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 4 --max 20000 --exclude bot,p2,p3
+   -> proof found (0.13 s)
+@@ -230,7 +251,7 @@ Other results, with `tests/scripts/`:
+ | Goal | Result |
+ |---|---|
+ | `famille.prf` `parent charles allan` | definitive "no" by the backward chaining (attempt 1) |
+-| `clauses.prf` `thm (imp p1 p1)` | attempts 1 and 2 (`--term-depth 4`, `--magic` then backward) fail (3.6 s), attempt 3 (`--term-depth 5 --magic`) finds the proof (0.9 s) |
++| `clauses.prf` `thm (imp p1 p1)` | attempt 1 (`--term-depth 4 --magic`) fails (0.02 s), attempt 2 (backward, same depth) is skipped, attempt 3 (`--term-depth 5 --magic`) finds the proof (0.9 s) |
+ | `groupe.prf` `mul a b = mul b a` | attempt 1 reaches its limit, attempt 2 (`--complete`): definitive "no" |
+ | `monoide_commutatif.prf`, sum of 8 terms in another order | attempt 1 reaches its limit, attempt 2 (`--ordered`) finds the proof (1.1 s) |
+ | `combinateurs.prf` `f a` | the chainings say "no", not definitive (the axiom `f a = g b` is an equation); the rewriting proves it (attempt 3) |
+@@ -303,8 +324,9 @@ to `equational_search.py`), which `prove.py` handles with another program or oth
+ evaluation found one fault, corrected since: for `imp ?x ?x` (`safe_logic.prf`), every constant was
+ excluded, `p1` included, and no answer was left.
+ 
+-All the goals take 295 s, mostly in the failures: a goal without proof runs every attempt, up to 68 s
+-(`imp p1 p2` in `safe_logic.prf`: 9 attempts, 5 stopped by the time limit). With the previous plan
++All the goals take 240 s, mostly in the failures: a goal without proof runs every attempt, up to 58 s
++(`imp p1 p2` in `safe_logic.prf`: 9 attempts, 3 stopped by the time limit, 1 skipped). Without the skipped
++attempts (section 4): 295 s, up to 68 s, the same results. With the previous plan
+ (`--magic` only once, at the largest depth, after all the backward attempts): 212 s, up to 47 s, and no
+ proof for `lob_search.prf`; the other results are the same.
+ 
+diff --git a/docs/prove_fr.md b/docs/prove_fr.md
+index 3dfff4d..f1e4f2c 100644
+--- a/docs/prove_fr.md
++++ b/docs/prove_fr.md
+@@ -216,13 +216,35 @@ résultat :
+   qu'ils n'utilisent pas ;
+ - `no proof found (...)`, avec la raison (limite atteinte, réponses écartées par `--term-depth` ou
+   `--exclude`, …), `time limit of S s reached`, ou `goal not handled by this program` : l'essai suivant est
+-  lancé.
++  lancé ;
++- `skipped: same result as attempt K (...)` : un essai déjà fait donne le résultat de celui-ci, qui n'est
++  pas lancé (voir ci-dessous).
++
++**Essais sautés.** Un essai de chaînage borné par `--term-depth N` qui finit sans preuve et sans atteindre
++sa limite (ni arrêté par `--max`, ni par la limite de temps) dit quelles réponses il a écartées, et
++pourquoi (`Resultat.ecartes` : écartées pour leur profondeur, pour un symbole exclu, limite atteinte).
++Alors :
++
++- si rien n'a été écarté pour un symbole exclu, le même essai sans `--exclude` ferait les mêmes calculs :
++  il est sauté ;
++- si rien n'a été écarté pour sa profondeur, son résultat est celui de la recherche sans borne (avec la
++  même exclusion) : le même essai plus profond est sauté ;
++- le chaînage arrière et le chaînage avant avec `--magic` calculent le même point fixe borné (conclusions
++  plus profondes que `N` ou avec un symbole exclu écartées, appels ou demandes plus profonds généralisés) :
++  à la même profondeur et avec la même exclusion, l'un donne le résultat de l'autre. Pas le chaînage avant
++  sans `--magic`, où un fait général peut donner une réponse plus profonde que `N`. Vérifié sur les buts de
++  test : sur les 60 paires où les deux sont allés au bout, même résultat et même nombre de réponses.
++
++Un essai sauté ne peut jamais perdre une preuve que l'essai dont il dépend n'a pas trouvée ; il économise
++son temps, souvent toute la limite de temps : dans `safe_logic.prf`, `imp p1 p2` et `top p1` échouent en
++58 s et 52 s au lieu de 68 s et 62 s (le chaînage arrière à la profondeur 3, arrêté au bout de 10 s, est
++sauté après l'échec de `--magic` à la profondeur 3 en 1 s).
+ 
+ Si tous les essais échouent, `prove.py` le dit et renvoie 1.
+ 
+ ```
+ $ python3 prove.py ../scripts/safe_logic.prf "imp p1 p1" --times
+-attempt 1/7: python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 3 --max 20000 --exclude bot,p2,p3
++attempt 1/9: python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 3 --max 20000 --exclude bot,p2,p3
+   -> no proof found (answers with terms deeper than 3 or with an excluded symbol (bot, p2, p3) discarded; 33 calls, 33 answers, 3 passes) (0.03 s)
+ attempt 2/9: python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 4 --max 20000 --exclude bot,p2,p3
+   -> proof found (0.13 s)
+@@ -238,7 +260,7 @@ Autres résultats, avec `tests/scripts/` :
+ | But | Résultat |
+ |---|---|
+ | `famille.prf` `parent charles allan` | « non » définitif du chaînage arrière (essai 1) |
+-| `clauses.prf` `thm (imp p1 p1)` | les essais 1 et 2 (`--term-depth 4`, `--magic` puis arrière) échouent (3,6 s), l'essai 3 (`--term-depth 5 --magic`) trouve la preuve (0,9 s) |
++| `clauses.prf` `thm (imp p1 p1)` | l'essai 1 (`--term-depth 4 --magic`) échoue (0,02 s), l'essai 2 (arrière, même profondeur) est sauté, l'essai 3 (`--term-depth 5 --magic`) trouve la preuve (0,9 s) |
+ | `groupe.prf` `mul a b = mul b a` | l'essai 1 atteint sa limite, l'essai 2 (`--complete`) : « non » définitif |
+ | `monoide_commutatif.prf`, somme de 8 termes dans un autre ordre | l'essai 1 atteint sa limite, l'essai 2 (`--ordered`) trouve la preuve (1,1 s) |
+ | `combinateurs.prf` `f a` | les chaînages disent « non », pas définitif (l'axiome `f a = g b` est une équation) ; la réécriture le démontre (essai 3) |
+@@ -311,8 +333,9 @@ cas d'erreur des tests (`--id` avec `--term-depth`, un côté droit `bot` qui n'
+ d'autres options. L'évaluation a trouvé un défaut, corrigé depuis : pour `imp ?x ?x` (`safe_logic.prf`),
+ toutes les constantes étaient exclues, `p1` compris, et il ne restait aucune réponse.
+ 
+-L'ensemble des buts prend 295 s, surtout dans les échecs : un but sans preuve passe par tous les essais,
+-jusqu'à 68 s (`imp p1 p2` dans `safe_logic.prf` : 9 essais, dont 5 arrêtés par la limite de temps). Avec
++L'ensemble des buts prend 240 s, surtout dans les échecs : un but sans preuve passe par tous les essais,
++jusqu'à 58 s (`imp p1 p2` dans `safe_logic.prf` : 9 essais, dont 3 arrêtés par la limite de temps, 1 sauté).
++Sans les essais sautés (section 4) : 295 s, jusqu'à 68 s, mêmes résultats. Avec
+ le plan précédent (`--magic` une seule fois, à la plus grande profondeur, après tous les essais en
+ arrière) : 212 s, jusqu'à 47 s, et pas de preuve pour `lob_search.prf` ; les autres résultats sont les mêmes.
+ 
+diff --git a/python/backward_chaining.py b/python/backward_chaining.py
+index 5580871..7ad7c20 100644
+--- a/python/backward_chaining.py
++++ b/python/backward_chaining.py
+@@ -475,6 +475,7 @@ class Tabulation:
+         # reponses plus profondes sont ecartees (cela peut en perdre : le "non" n'est plus definitif)
+         self.prof_termes = prof_termes
+         self.ecartees = 0
++        self.ecartees_prof = self.ecartees_exclus = 0   # par raison (prove.py)
+         self.index = Index(clauses)
+         self.cible = None      # cle du but de cherche (arret a sa premiere reponse)
+         self.exclus = exclus   # --exclude : les reponses contenant ces symboles sont ecartees
+@@ -634,10 +635,10 @@ class Tabulation:
+                     if connue and not self.court:
+                         continue          # reponse deja connue : inutile de construire sa preuve
+                     if self.prof_termes is not None and prof_but(rep) > self.prof_termes:
+-                        self.ecartees += 1
++                        self.ecartees += 1; self.ecartees_prof += 1
+                         continue          # --term-depth : reponse trop profonde ecartee
+                     if self.exclus and contient(rep, self.exclus):
+-                        self.ecartees += 1
++                        self.ecartees += 1; self.ecartees_exclus += 1
+                         continue          # --exclude : reponse avec un symbole exclu ecartee
+                     arbre = (nom, [('?', base + i) for i in range(n)], preuves, c)
+                     if connue:
+@@ -1019,6 +1020,8 @@ def toutes_reponses(clauses, l, noms, r, r_txt, fichier, opts, tab=None, res=Non
+         tab = Tabulation(clauses, opts['max'], opts['trace'], opts['court'], opts['prof_termes'], opts['exclus'])
+         tab.noms_avant = opts.get('avant', ()); tab.max_avant = opts.get('max_avant', 5000)
+     reps, complet, info = tab.toutes(l)
++    if res is not None:
++        res.releve(tab)
+     if res is not None:
+         res.complet, res.info = complet, info
+     ok = True
+@@ -1145,6 +1148,13 @@ class Resultat:
+     def __init__(self):
+         self.code, self.etat, self.info = None, None, ''
+         self.preuves, self.lemmes, self.ignores, self.complet = [], '', [], False
++        self.ecartes = None       # chainages : {'depth': n, 'exclude': n, 'limit': bool}, sinon None
++
++    def releve(self, moteur):
++        """Note ce que le moteur (Tabulation, Saturation) a ecarte, et s'il a atteint sa limite : prove.py
++        en deduit les essais suivants inutiles."""
++        self.ecartes = {'depth': getattr(moteur, 'ecartees_prof', 0), 'exclude': getattr(moteur, 'ecartees_exclus', 0),
++                        'limit': bool(getattr(moteur, 'limite_atteinte', False))}
+ 
+     def fin(self, code, complet=False):
+         """Fixe le code et l'etat (complet : le non est definitif) ; renvoie le resultat."""
+@@ -1240,6 +1250,7 @@ def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
+         tab = Tabulation(clauses, opts['max'], opts['trace'], True, opts['prof_termes'], opts['exclus'])
+         tab.noms_avant = opts['avant']; tab.max_avant = opts['max_avant']
+         reps, complet, info = tab.toutes(but)
++        res.releve(tab)
+         if not reps:
+             print(('no proof (%s)' if complet else 'no proof found (%s)') % info)
+             if opts['why']:
+@@ -1254,6 +1265,7 @@ def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
+         tab = Tabulation(clauses, opts['max'], opts['trace'], False, opts['prof_termes'], opts['exclus'])
+         tab.noms_avant = opts['avant']; tab.max_avant = opts['max_avant']
+         arbre, info = tab.cherche(but)
++        res.releve(tab)
+         if arbre is None:
+             print(info)
+             if opts['why']:
+diff --git a/python/forward_chaining.py b/python/forward_chaining.py
+index 8628c4f..99a7656 100644
+--- a/python/forward_chaining.py
++++ b/python/forward_chaining.py
+@@ -334,6 +334,7 @@ class Saturation:
+         self.delta_ordre = []             # les memes, dans l'ordre ou ils ont ete trouves
+         self.tetes = {}                   # fait -> tete de C (signature), ou None
+         self.ecartes = 0
++        self.ecartees_prof = self.ecartees_exclus = 0   # par raison (prove.py)
+         self.limite_atteinte = False
+         self.compteur = nb_variables(but)  # variables fraiches : apres celles du but (?0, ?1, ...)
+         self.but = None                   # recherche d'un but sans variable : arret des qu'il est trouve
+@@ -402,9 +403,9 @@ class Saturation:
+         if fait in self.faits:
+             return False
+         if self.prof_termes is not None and prof_but(fait) > self.prof_termes:
+-            self.ecartes += 1; return False
++            self.ecartes += 1; self.ecartees_prof += 1; return False
+         if self.exclus and contient(fait, self.exclus):
+-            self.ecartes += 1; return False
++            self.ecartes += 1; self.ecartees_exclus += 1; return False
+         if len(self.faits) >= self.max_faits:
+             self.limite_atteinte = True; return False
+         return True
+@@ -412,9 +413,9 @@ class Saturation:
+     def ecarte(self, g, s):
+         """resout(g, s) serait-il ecarte (--term-depth, --exclude) ? Teste sans le construire."""
+         if self.prof_termes is not None and but_trop_profond(g, s, self.prof_termes):
+-            self.ecartes += 1; return True
++            self.ecartes += 1; self.ecartees_prof += 1; return True
+         if self.exclus and contient_s(g, s, self.exclus):
+-            self.ecartes += 1; return True
++            self.ecartes += 1; self.ecartees_exclus += 1; return True
+         return False
+ 
+     def ajoute(self, fait, arbre, nv, m):
+@@ -825,9 +826,9 @@ class Magique(Saturation):
+         instanciee) est trop profonde ou contient un symbole exclu, elle serait ecartee : on coupe."""
+         if pos:
+             if self.prof_termes is not None and but_trop_profond(dd, s, self.prof_termes):
+-                self.ecartes += 1; return
++                self.ecartes += 1; self.ecartees_prof += 1; return
+             if self.exclus and contient_s(dd, s, self.exclus):
+-                self.ecartes += 1; return
++                self.ecartes += 1; self.ecartees_exclus += 1; return
+         if not restants:
+             yield s
+             return
+@@ -1056,6 +1057,7 @@ def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
+         res.preuves, res.lemmes = opts['ecrits'], opts['lemmes']
+         return res.fin(bc.ecrit_si_demande(code, fichier, l_txt, opts, PROGRAMME), res.complet)
+     arbre, info = sat.cherche(but)
++    res.releve(sat)
+     if arbre is None:
+         print(info)
+         if opts['why']:
+diff --git a/python/prove.py b/python/prove.py
+index 3e5d77e..4bda44c 100644
+--- a/python/prove.py
++++ b/python/prove.py
+@@ -353,13 +353,46 @@ def lance_essai(module, fichier, l_txt, r_txt, opts, limite):
+     res.__dict__.update(champs)
+     return 'ok', sortie, res
+ 
++def meme_resultat(m, opts, echecs):
++    """Un essai deja fait donne-t-il le resultat de celui-ci (m, opts) ? Renvoie (k, raison) ou None.
++    echecs : (k, module, options, ecartes) des essais de chainage finis sans preuve et sans limite atteinte.
++    Une recherche bornee qui n'a ecarte aucune reponse pour une raison donne le meme resultat sans cette
++    raison : sans symbole ecarte pour --exclude, le meme essai sans --exclude (memes calculs) ; sans
++    reponse ecartee pour la profondeur, le meme essai plus profond (son resultat est celui de la recherche
++    sans borne, a l'exclusion pres). Le chainage arriere et le chainage avant --magic calculent le meme
++    point fixe borne (conclusions plus profondes que N ou avec un symbole exclu ecartees, appels ou
++    demandes plus profonds generalises) : l'un vaut pour l'autre, a la meme profondeur. Pas le chainage
++    avant sans --magic (un fait general peut y donner une reponse plus profonde que N)."""
++    def famille(m, o):
++        return 'fixpoint' if m is bc or (m is fc and o.get('magic')) else None
++    if famille(m, opts) is None or opts.get('prof_termes') is None:
++        return None
++    n, ex = opts['prof_termes'], opts.get('exclus', frozenset())
++    for k, m1, o1, e in echecs:
++        if famille(m1, o1) is None or o1.get('prof_termes') is None:
++            continue
++        if n == o1['prof_termes'] and ex == o1.get('exclus', frozenset()):
++            return k, 'the same bounded fixpoint'
++        n1, ex1 = o1['prof_termes'], o1.get('exclus', frozenset())
++        if n1 == n and ex1 and not ex and e['exclude'] == 0:
++            return k, 'nothing was discarded for an excluded symbol'
++        if n1 <= n and ex1 == ex and e['depth'] == 0:
++            return k, 'nothing was discarded for its depth'
++        if n1 <= n and ex1 and not ex and e['depth'] == 0 and e['exclude'] == 0:
++            return k, 'nothing was discarded'
++    return None
++
+ def execute(a, essais, fichier, communes, limite, bavard, temps):
+     """Execute les essais dans l'ordre jusqu'a une preuve ou un "non" definitif ; renvoie le code de sortie.
+     communes : options transmises a tous les essais (--pl, --share, --write)."""
+-    n, limites = len(essais), 0
++    n, limites, sautes, echecs = len(essais), 0, 0, []
+     for k, (m, opts, raison) in enumerate(essais, 1):
+         o = dict(opts, **communes)
+         print('attempt %d/%d: %s' % (k, n, ligne_commande(m, o, fichier, a)))
++        deja = meme_resultat(m, opts, echecs)
++        if deja:
++            sautes += 1
++            print('  -> skipped: same result as attempt %d (%s)' % deja); continue
+         debut = time.time()
+         statut, sortie, res = lance_essai(m, fichier, a.l_txt, a.r_txt, o, limite)
+         duree = ' (%.2f s)' % (time.time() - debut) if temps else ''
+@@ -380,6 +413,9 @@ def execute(a, essais, fichier, communes, limite, bavard, temps):
+             return res.code
+         if res.etat == 'not_handled':
+             print('  -> goal not handled by this program%s' % duree); continue
++        e = getattr(res, 'ecartes', None)
++        if e is not None and not e['limit'] and 'nested' not in res.info:
++            echecs.append((k, m, opts, e))
+         definitif = res.etat == 'no' and decisif(a, m)
+         info = res.info
+         if not info.startswith('no proof'):
+@@ -392,7 +428,8 @@ def execute(a, essais, fichier, communes, limite, bavard, temps):
+                 print(sortie, end='')
+             print('definitive "no" by attempt %d: %s' % (k, ligne_commande(m, o, fichier, a)))
+             return 1
+-    print('no proof found: %d attempt(s)%s' % (n, ', %d stopped by the time limit' % limites if limites else ''))
++    print('no proof found: %d attempt(s)%s%s' % (n, ', %d stopped by the time limit' % limites if limites else '',
++                                                 ', %d skipped' % sautes if sautes else ''))
+     return 1
+ 
+ def main(argv):
+diff --git a/tests/expected/prove/run_limite.txt b/tests/expected/prove/run_limite.txt
+index 9c81784..2f92e87 100644
+--- a/tests/expected/prove/run_limite.txt
++++ b/tests/expected/prove/run_limite.txt
+@@ -1,11 +1,13 @@
+ attempt 1/6: python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 4 --magic --pl PL
+   -> no proof found (facts with terms deeper than 4 discarded; 32 facts, 17 demands, 10 passes)
+ attempt 2/6: python3 backward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 4 --max 20000 --pl PL
+-  -> time limit of 1 s reached
++  -> skipped: same result as attempt 1 (the same bounded fixpoint)
+ attempt 3/6: python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --magic --pl PL
++  -> time limit of 0.3 s reached
++attempt 4/6: python3 backward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --max 20000 --pl PL
+   -> proof found
+-proof (depth 5, 9 passes): $($($(P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) (P1 (thm (imp (imp p1 (imp (imp p1 p1) p1)) (imp (imp p1 (imp p1 p1)) (imp p1 p1)))))) ; AS p1 (imp p1 p1) p1 ; P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) (P1 [*]))) ($(P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) (thm (imp p1 (imp (imp p1 p1) p1)))) ; AK p1 (imp p1 p1) ; P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) [*])) (thm (imp (imp p1 (imp p1 p1)) (imp p1 p1)))) ; MP (imp p1 (imp (imp p1 p1) p1)) (imp (imp p1 (imp p1 p1)) (imp p1 p1)) ; $(P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) (P1 (thm (imp (imp p1 (imp (imp p1 p1) p1)) (imp (imp p1 (imp p1 p1)) (imp p1 p1)))))) ; AS p1 (imp p1 p1) p1 ; P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) (P1 [*]))) ($(P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) (thm (imp p1 (imp (imp p1 p1) p1)))) ; AK p1 (imp p1 p1) ; P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) [*])) [*])) ($(P1 (P1 (thm (imp p1 (imp p1 p1)))) ; AK p1 p1 ; P1 (P1 [*])) (thm (imp p1 p1))) ; MP (imp p1 (imp p1 p1)) (imp p1 p1) ; $($(P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) (P1 (thm (imp (imp p1 (imp (imp p1 p1) p1)) (imp (imp p1 (imp p1 p1)) (imp p1 p1)))))) ; AS p1 (imp p1 p1) p1 ; P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) (P1 [*]))) ($(P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) (thm (imp p1 (imp (imp p1 p1) p1)))) ; AK p1 (imp p1 p1) ; P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) [*])) (thm (imp (imp p1 (imp p1 p1)) (imp p1 p1)))) ; MP (imp p1 (imp (imp p1 p1) p1)) (imp (imp p1 (imp p1 p1)) (imp p1 p1)) ; $(P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) (P1 (thm (imp (imp p1 (imp (imp p1 p1) p1)) (imp (imp p1 (imp p1 p1)) (imp p1 p1)))))) ; AS p1 (imp p1 p1) p1 ; P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) (P1 [*]))) ($(P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) (thm (imp p1 (imp (imp p1 p1) p1)))) ; AK p1 (imp p1 p1) ; P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) [*])) [*])) ($(P1 (P1 (thm (imp p1 (imp p1 p1)))) ; AK p1 p1 ; P1 (P1 [*])) [*]))
++proof (depth 5, 2 passes): $($($(P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) (P1 (thm (imp (imp p1 (imp (imp p1 p1) p1)) (imp (imp p1 (imp p1 p1)) (imp p1 p1)))))) ; AS p1 (imp p1 p1) p1 ; P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) (P1 [*]))) ($(P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) (thm (imp p1 (imp (imp p1 p1) p1)))) ; AK p1 (imp p1 p1) ; P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) [*])) (thm (imp (imp p1 (imp p1 p1)) (imp p1 p1)))) ; MP (imp p1 (imp (imp p1 p1) p1)) (imp (imp p1 (imp p1 p1)) (imp p1 p1)) ; $(P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) (P1 (thm (imp (imp p1 (imp (imp p1 p1) p1)) (imp (imp p1 (imp p1 p1)) (imp p1 p1)))))) ; AS p1 (imp p1 p1) p1 ; P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) (P1 [*]))) ($(P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) (thm (imp p1 (imp (imp p1 p1) p1)))) ; AK p1 (imp p1 p1) ; P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) [*])) [*])) ($(P1 (P1 (thm (imp p1 (imp p1 p1)))) ; AK p1 p1 ; P1 (P1 [*])) (thm (imp p1 p1))) ; MP (imp p1 (imp p1 p1)) (imp p1 p1) ; $($(P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) (P1 (thm (imp (imp p1 (imp (imp p1 p1) p1)) (imp (imp p1 (imp p1 p1)) (imp p1 p1)))))) ; AS p1 (imp p1 p1) p1 ; P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) (P1 [*]))) ($(P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) (thm (imp p1 (imp (imp p1 p1) p1)))) ; AK p1 (imp p1 p1) ; P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) [*])) (thm (imp (imp p1 (imp p1 p1)) (imp p1 p1)))) ; MP (imp p1 (imp (imp p1 p1) p1)) (imp (imp p1 (imp p1 p1)) (imp p1 p1)) ; $(P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) (P1 (thm (imp (imp p1 (imp (imp p1 p1) p1)) (imp (imp p1 (imp p1 p1)) (imp p1 p1)))))) ; AS p1 (imp p1 p1) p1 ; P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) (P1 [*]))) ($(P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) (thm (imp p1 (imp (imp p1 p1) p1)))) ; AK p1 (imp p1 p1) ; P1 ($(P1 (P1 (prop (imp p1 p1))) ; PIMP p1 p1 ; P1 (P1 [*])) [*])) [*])) ($(P1 (P1 (thm (imp p1 (imp p1 p1)))) ; AK p1 p1 ; P1 (P1 [*])) [*]))
+ faith check: ok
+ pl check: ok
+-proof found by attempt 3: python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --magic --pl PL
++proof found by attempt 4: python3 backward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --max 20000 --pl PL
+ exit code: 0
+diff --git a/tests/expected/prove/run_saut.txt b/tests/expected/prove/run_saut.txt
+new file mode 100644
+index 0000000..56d2cb1
+--- /dev/null
++++ b/tests/expected/prove/run_saut.txt
+@@ -0,0 +1,15 @@
++attempt 1/9: python3 backward_chaining.py ../tests/scripts/variables.prf "p ?a ?b" --term-depth 2 --max 20000 --exclude d --pl PL
++  -> no proof found (answers with terms deeper than 2 or with an excluded symbol (d) discarded; 2 calls, 0 answers, 2 passes)
++attempt 2/9: python3 backward_chaining.py ../tests/scripts/variables.prf "p ?a ?b" --term-depth 3 --max 20000 --exclude d --pl PL
++  -> skipped: same result as attempt 1 (nothing was discarded for its depth)
++attempt 3/9: python3 backward_chaining.py ../tests/scripts/variables.prf "p ?a ?b" --term-depth 4 --max 20000 --exclude d --pl PL
++  -> skipped: same result as attempt 1 (nothing was discarded for its depth)
++attempt 4/9: python3 forward_chaining.py ../tests/scripts/variables.prf "p ?a ?b" --term-depth 2 --magic --pl PL
++  -> 1 answer(s)
++answer 1: p (g c) d   (a = g c, b = d)
++proof (depth 2): $(q1 (p (g c) d) ; k c d)
++faith check: ok
++pl check: ok
++1 answer(s), full list (saturation complete: 2 facts, 2 demands, 4 passes)
++answers found by attempt 4: python3 forward_chaining.py ../tests/scripts/variables.prf "p ?a ?b" --term-depth 2 --magic --pl PL
++exit code: 0
+diff --git a/tests/run_tests.sh b/tests/run_tests.sh
+index 23aaf51..c5ca16b 100644
+--- a/tests/run_tests.sh
++++ b/tests/run_tests.sh
+@@ -339,13 +339,14 @@ pvr run_non         famille.prf "parent charles allan"
+ pvr run_reponses    famille.prf "ancestor allan ?x"
+ pvr run_safe_logic  ../scripts/safe_logic.prf "imp p1 p1"
+ pvr run_valeur      ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" top
+-pvr run_limite      ../scripts/clauses.prf "thm (imp p1 p1)" --time-limit 1
++pvr run_limite      ../scripts/clauses.prf "thm (imp p1 p1)" --time-limit 0.3
+ pvr run_peano       "../tests/scripts/peano.prf" "plus ?a ?b (s (s zero))"
+ pvr run_kb_non      "../tests/scripts/groupe.prf" "mul a b" "mul b a"
+ pvr run_ordonne     "../tests/scripts/monoide_commutatif.prf" "plus (plus a (plus b c)) (plus (plus d e) (plus (plus f g) h))" "plus h (plus (plus g f) (plus (plus e d) (plus c (plus b a))))"
+ pvr run_surreduction "../tests/scripts/groupe.prf" "mul ?x a" "e"
+ pvr run_melange     "../tests/scripts/combinateurs.prf" "f a"
+ pvr run_constante  ../scripts/safe_logic.prf "imp ?x ?x"
++pvr run_saut       "../tests/scripts/variables.prf" "p ?a ?b"
+ pvr run_verbose     famille.prf "grandparent allan charles" --verbose
+ rm -f "$TMP/prove_ecrit.prf"
+ pvr run_ecrit       famille.prf "ancestor ?x charles" --share --write "$TMP/prove_ecrit.prf"

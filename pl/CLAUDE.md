@@ -283,6 +283,10 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `prove.py lob_search.prf C` : essai 6 (`--term-depth 4 --magic`), 27 s (cas `pv lob` : plan). `prove_eval.py` :
   83 buts, mêmes résultats plus la preuve de Löb ; 295 s au lieu de 212 (échecs jusqu'à 68 s au lieu de 47) ;
   `clauses.prf` `thm (imp p1 p1)` trouvé par `--magic` profondeur 5 (essai 3), peano par `--magic` (essai 1).
+  Patch non appliqué (amélioration 1, gain jugé trop faible par l'auteur) : `python/prove_1_skip.patch`
+  (`cd pl && git apply python/prove_1_skip.patch`) : essais sautés quand un essai fini sans preuve ni limite
+  en donne déjà le résultat (`Resultat.ecartes`, rien d'écarté pour l'exclusion ou pour la profondeur ;
+  chaînage arrière et avant `--magic` = même point fixe borné) ; `prove_eval.py` 240 s au lieu de 295.
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
   (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` / `pl-v15` (ajoute un test de `-p`). Sorties
   attendues dans `tests/expected/`, remplacées par `tests/expected/<version>/` quand il existe (`pl-v15`
