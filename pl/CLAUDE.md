@@ -264,7 +264,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   « non » des chaînages pas définitif, réécriture à l'essai 3. Le résultat peut dépendre de la vitesse de la
   machine (limite de temps). 25 cas (`pv` : plans ; `pvr` : exécutions avec `--pl`, dont `--time-limit 1`,
   `--verbose`, `--write` ; attendus dans `tests/expected/prove/`). Guide : `docs/prove.md`, `docs/prove_fr.md`.
-  Étape 4 : `tests/prove_eval.py [--time-limit S] [--only]` (pas dans `run_tests.sh`, ≈ 4 min) : chaque but des
+  Étape 4 : `tests/prove_eval.py [--time-limit S] [--only]` (pas dans `run_tests.sh`, ≈ 5 min) : chaque but des
   cas de test des trois programmes (`run_tests.sh`, `rpa_tests.sh`, `forward_chaining_tests.sh`) lancé par
   `prove.py` sans option, code comparé au meilleur cas de test. 82 buts (avant `axioms_lob_search.prf`) : 62 preuves et 17 « non » comme les
   tests, 3 cas d'erreur des tests traités autrement ; toutes les preuves trouvées. Défaut trouvé et corrigé :
@@ -303,7 +303,9 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   patchs). `mp.prf` : point final ajouté à la définition de `MP` (avant, `& A1 …` en faisait partie et `A1`
   était écarté) ; même sortie de pl. Tests de `prove.py` (`pv`, `pvr`) sur `axioms_safe_logic.prf` au lieu de
   `safe_logic.prf` (sorties : seul le nom change) ; `prove_eval.py` donne `axioms_FOO.prf` quand il existe
-  (15 buts), mêmes codes. Cas `prove axioms` : `axioms.py` relancé sur une copie de `scripts/`, sortie
+  (15 buts), mêmes codes. Relancé après le renommage : 83 buts, 82 sur un `axioms_*.prf` (le dernier sur
+  `kb_ecrit.prf`, écrit par un test), mêmes codes (0 → 0 : 63, 1 → 1 : 17, 2 → 0 : 1, 2 → 1 : 2), Löb
+  toujours à l'essai 6 (27,6 s) ; 305 s en tout (295 avant), échecs jusqu'à 70 s. Cas `prove axioms` : `axioms.py` relancé sur une copie de `scripts/`, sortie
   (`tests/expected/prove/axioms.txt`, les deux `axioms_` de `scripts/` : rien à retirer) et 22 fichiers identiques. `prove.py axioms_lob.prf C` : pas de preuve
   (MP `imp [*] = [*]`, nécessitation `nec [*] = [*]`, LS équation). Guide : « Give it the axioms only ».
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
