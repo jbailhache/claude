@@ -322,6 +322,7 @@ pv seulement_eqs    "../tests/scripts/groupe.prf" "mul a b" --plan
 pv commutatif       "../tests/scripts/monoide_commutatif.prf" "plus a b" "plus b a" --plan
 pv melange          "../tests/scripts/combinateurs.prf" "f a" --plan
 pv constante_gardee ../scripts/safe_logic.prf "imp ?x ?x" --plan
+pv lob              ../scripts/lob_search.prf "C" --plan
 pv option_inconnue  famille.prf "grandparent allan charles" --planx
 pv ecrit_entree     famille.prf "grandparent allan charles" --write famille.prf
 pv pl_absent        famille.prf "grandparent allan charles" --pl ../src/pl-absent

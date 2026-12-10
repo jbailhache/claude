@@ -14,9 +14,7 @@
 #   cd python
 #   python3 forward_chaining.py ../scripts/lob_search.prf "C" --term-depth 4 --magic   (about 5 s)
 #   python3 backward_chaining.py ../scripts/lob_search.prf "C" --term-depth 4          (about 25 s, long proof)
-# prove.py without options does not find it: its first attempts (L excluded, then backward
-# chaining at depths 3 to 5) use up their 10 s, and forward chaining is only tried at depth 5
-# (about 100 s).
+#   python3 prove.py ../scripts/lob_search.prf "C"   (attempt 6, --term-depth 4 --magic, about 27 s)
 #
 # ------------------------------------------------------------------------------------------------
 #
@@ -33,9 +31,7 @@
 #   réécrivent pas avec des équations) ;
 # - pas d'inconnue « _ » (non traitée par faith).
 # Recherche : voir les commandes ci-dessus (chaînage avant --magic : environ 5 s ; arrière :
-# environ 25 s, preuve longue). prove.py sans option ne la trouve pas : ses premiers essais (L
-# exclu, puis chaînage arrière aux profondeurs 3 à 5) épuisent leurs 10 s, et le chaînage avant
-# n'est essayé qu'à la profondeur 5 (environ 100 s).
+# environ 25 s, preuve longue ; prove.py : essai 6, environ 27 s).
 
 # Modus ponens: imp p q, p |- q
 & MP ^p ^q (imp p q (p q) = [*]).

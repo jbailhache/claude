@@ -1,4 +1,4 @@
-attempt 1/7: python3 backward_chaining.py ../scripts/safe_logic.prf "imp ?x ?x" --term-depth 3 --max 20000 --exclude bot,p2,p3 --pl PL
+attempt 1/9: python3 backward_chaining.py ../scripts/safe_logic.prf "imp ?x ?x" --term-depth 3 --max 20000 --exclude bot,p2,p3 --pl PL
   -> 1 answer(s)
 answer 1: imp (imp p1 p1) (imp p1 p1)   (x = imp p1 p1)
 proof (depth 4): $($(prop1 ($(prop1 (prop1 (prop (imp p1 p1))) ; propimp p1 p1) (prop (imp p1 (imp p1 p1)))) ; propimp p1 (imp p1 p1)) ($($(prop1 (prop1 (prop (imp p1 p1))) ; propimp p1 p1) ($(prop1 (prop1 (prop (imp p1 p1))) ; propimp p1 p1) (prop (imp (imp p1 p1) (imp p1 p1)))) ; propimp (imp p1 p1) (imp p1 p1)) ($(prop1 (prop1 (prop1 (imp (imp p1 (imp p1 p1)) (imp (imp p1 p1) (imp p1 p1))))) ; AS p1 p1 p1 ; prop1 (prop1 (prop1 [*]))) ($(prop1 (prop1 (imp p1 (imp p1 p1))) ; AK p1 p1 ; prop1 (prop1 [*])) (imp (imp p1 p1) (imp p1 p1))))) ; MP (imp p1 (imp p1 p1)) (imp (imp p1 p1) (imp p1 p1)))

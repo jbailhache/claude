@@ -182,7 +182,10 @@ atteindrait sa limite.
 
 **But relationnel avec symboles de fonction ou prémisses variables** : `backward_chaining.py` avec
 `--term-depth N` pour `N`, `N + 1`, `N + 2`, d'abord avec les constantes exclues s'il y en a, puis sans,
-chacun avec `--max 20000` ; puis `forward_chaining.py --magic` avec le plus grand `N`.
+sans exclusion, à chaque profondeur `forward_chaining.py --term-depth N --magic` (saturation guidée par le
+but), puis `backward_chaining.py`, chacun avec `--max 20000`. Essayer `--magic` à chaque profondeur, et non
+seulement à `N + 2` après tous les essais en arrière, est ce qui démontre `scripts/lob_search.prf`
+(section 7).
 
 **But relationnel et équations parmi les axiomes** : ensuite `equational_search.py`. Les chaînages
 n'utilisent pas les équations, leur « non » ne termine donc pas le plan.
@@ -221,7 +224,7 @@ Si tous les essais échouent, `prove.py` le dit et renvoie 1.
 $ python3 prove.py ../scripts/safe_logic.prf "imp p1 p1" --times
 attempt 1/7: python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 3 --max 20000 --exclude bot,p2,p3
   -> no proof found (answers with terms deeper than 3 or with an excluded symbol (bot, p2, p3) discarded; 33 calls, 33 answers, 3 passes) (0.03 s)
-attempt 2/7: python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 4 --max 20000 --exclude bot,p2,p3
+attempt 2/9: python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 4 --max 20000 --exclude bot,p2,p3
   -> proof found (0.13 s)
 proof (depth 6, 2 passes): $($(prop1 ...
 faith check: ok
@@ -235,7 +238,7 @@ Autres résultats, avec `tests/scripts/` :
 | But | Résultat |
 |---|---|
 | `famille.prf` `parent charles allan` | « non » définitif du chaînage arrière (essai 1) |
-| `clauses.prf` `thm (imp p1 p1)` | l'essai 1 (`--term-depth 4`) échoue en 3,6 s, l'essai 2 (`--term-depth 5`) trouve la preuve |
+| `clauses.prf` `thm (imp p1 p1)` | les essais 1 et 2 (`--term-depth 4`, `--magic` puis arrière) échouent (3,6 s), l'essai 3 (`--term-depth 5 --magic`) trouve la preuve (0,9 s) |
 | `groupe.prf` `mul a b = mul b a` | l'essai 1 atteint sa limite, l'essai 2 (`--complete`) : « non » définitif |
 | `monoide_commutatif.prf`, somme de 8 termes dans un autre ordre | l'essai 1 atteint sa limite, l'essai 2 (`--ordered`) trouve la preuve (1,1 s) |
 | `combinateurs.prf` `f a` | les chaînages disent « non », pas définitif (l'axiome `f a = g b` est une équation) ; la réécriture le démontre (essai 3) |
@@ -260,8 +263,8 @@ plan:
   2. python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 4 --max 20000 --exclude bot,p2,p3
      (terms bounded, constants absent from the goal excluded)
   ...
-  7. python3 forward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 5 --magic
-     (goal-directed saturation, larger limit)
+  9. python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 5 --max 20000
+     (terms bounded)
 the plan stops at the first proof or at a definitive "no"
 ```
 
@@ -294,11 +297,11 @@ the plan stops at the first proof or at a definitive "no"
 python3 tests/prove_eval.py [--time-limit S] [--only]
 ```
 
-Sur les 82 buts distincts (décembre 2026, 10 s par essai) :
+Sur les 83 buts distincts (décembre 2026, 10 s par essai) :
 
 | Tests (meilleur cas) | `prove.py` | Buts |
 |---|---|---|
-| preuve | preuve | 62 |
+| preuve | preuve | 63 |
 | pas de preuve | pas de preuve | 17 |
 | but ou options non traités | preuve ou pas de preuve | 3 |
 
@@ -308,8 +311,10 @@ cas d'erreur des tests (`--id` avec `--term-depth`, un côté droit `bot` qui n'
 d'autres options. L'évaluation a trouvé un défaut, corrigé depuis : pour `imp ?x ?x` (`safe_logic.prf`),
 toutes les constantes étaient exclues, `p1` compris, et il ne restait aucune réponse.
 
-L'ensemble des buts prend 212 s, surtout dans les échecs : un but sans preuve passe par tous les essais,
-jusqu'à 47 s (`imp p1 p2` dans `safe_logic.prf` : 7 essais, dont 3 arrêtés par la limite de temps).
+L'ensemble des buts prend 295 s, surtout dans les échecs : un but sans preuve passe par tous les essais,
+jusqu'à 68 s (`imp p1 p2` dans `safe_logic.prf` : 9 essais, dont 5 arrêtés par la limite de temps). Avec
+le plan précédent (`--magic` une seule fois, à la plus grande profondeur, après tous les essais en
+arrière) : 212 s, jusqu'à 47 s, et pas de preuve pour `lob_search.prf` ; les autres résultats sont les mêmes.
 
 ## 7. Limites
 
@@ -320,7 +325,7 @@ jusqu'à 47 s (`imp p1 p2` dans `safe_logic.prf` : 7 essais, dont 3 arrêtés pa
   limite peut réussir sur une machine et être arrêté sur une autre, et les essais suivants sont alors
   essayés.
 - Dans `scripts/clauses.prf`, `thm (imp p1 p1)` échoue avec `--term-depth 4` en 3,6 s, puis est démontré
-  tout de suite avec `--term-depth 5` : une borne plus profonde peut coûter moins, parce que la recherche
+  tout de suite avec `--term-depth 5` (`--magic`) : une borne plus profonde peut coûter moins, parce que la recherche
   s'arrête à la première preuve.
 - Les constantes à exclure ne sont qu'une supposition : une preuve peut avoir besoin d'une constante absente
   du but. C'est pourquoi les mêmes profondeurs sont essayées ensuite sans exclusion.
@@ -329,6 +334,6 @@ jusqu'à 47 s (`imp p1 p2` dans `safe_logic.prf` : 7 essais, dont 3 arrêtés pa
   ne trouve pas de preuve. `scripts/lob_search.prf` est le même théorème écrit pour la recherche (modus
   ponens et nécessitation comme clauses, B1 et B2 comme règles, phrase de Löb en deux implications).
   `forward_chaining.py` démontre `C` avec `--term-depth 4 --magic` en 5 s environ, `backward_chaining.py`
-  avec `--term-depth 4` en 25 s environ ; mais pas `prove.py` sans option : ses premiers essais excluent `L`
-  (absent du but, nécessaire à la preuve) ou épuisent leurs 10 s, et le chaînage avant n'est essayé qu'à la
-  profondeur 5 (100 s environ).
+  avec `--term-depth 4` en 25 s environ. `prove.py` sans option la trouve à l'essai 6 (`--term-depth 4
+  --magic`) au bout de 27 s : les premiers essais excluent `L` (absent du but, nécessaire à la preuve) ou
+  épuisent leurs 10 s.

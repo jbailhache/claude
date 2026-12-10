@@ -228,10 +228,12 @@ def plan(a):
                 for n in profs:
                     essais.append((bc, {'prof_termes': n, 'exclus': ex, 'max': MAX_PREMIERS},
                                    'terms bounded, constants absent from the goal excluded'))
+            # sans exclusion : a chaque profondeur, la saturation guidee par le but puis le chainage
+            # arriere (lob_search.prf : --magic demontre a la profondeur 4 en 5 s, le chainage arriere
+            # y met 23 s et --magic a la profondeur 5 100 s)
             for n in profs:
+                essais.append((fc, {'prof_termes': n, 'magic': True}, 'goal-directed saturation, terms bounded'))
                 essais.append((bc, {'prof_termes': n, 'max': MAX_PREMIERS}, 'terms bounded'))
-            essais.append((fc, {'prof_termes': profs[-1], 'magic': True},
-                           'goal-directed saturation, larger limit'))
         if a.equations and not a.noms:
             essais.append((es, {}, 'equations among the axioms: rewriting'))
     else:

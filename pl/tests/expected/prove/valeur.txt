@@ -14,13 +14,17 @@ plan:
      (terms bounded, constants absent from the goal excluded)
   3. python3 backward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" "top" --term-depth 5 --max 20000 --exclude p2,p3
      (terms bounded, constants absent from the goal excluded)
-  4. python3 backward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" "top" --term-depth 3 --max 20000
+  4. python3 forward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" "top" --term-depth 3 --magic
+     (goal-directed saturation, terms bounded)
+  5. python3 backward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" "top" --term-depth 3 --max 20000
      (terms bounded)
-  5. python3 backward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" "top" --term-depth 4 --max 20000
+  6. python3 forward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" "top" --term-depth 4 --magic
+     (goal-directed saturation, terms bounded)
+  7. python3 backward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" "top" --term-depth 4 --max 20000
      (terms bounded)
-  6. python3 backward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" "top" --term-depth 5 --max 20000
+  8. python3 forward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" "top" --term-depth 5 --magic
+     (goal-directed saturation, terms bounded)
+  9. python3 backward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" "top" --term-depth 5 --max 20000
      (terms bounded)
-  7. python3 forward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" "top" --term-depth 5 --magic
-     (goal-directed saturation, larger limit)
 the plan stops at the first proof or at a definitive "no"
 exit code: 0

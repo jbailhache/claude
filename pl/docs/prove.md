@@ -176,7 +176,9 @@ its limit.
 
 **Relational goal with function symbols or variable premises**: `backward_chaining.py` with
 `--term-depth N` for `N`, `N + 1`, `N + 2`, first with the excluded constants if there are any, then
-without them, each with `--max 20000`; then `forward_chaining.py --magic` with the largest `N`.
+without them; without exclusion, at each depth `forward_chaining.py --term-depth N --magic` (goal-directed
+saturation), then `backward_chaining.py`, each with `--max 20000`. Trying `--magic` at each depth, and
+not only at `N + 2` after all the backward attempts, is what proves `scripts/lob_search.prf` (section 7).
 
 **Relational goal and equations among the axioms**: then `equational_search.py`. The chainings do not use
 the equations, so their "no" does not end the plan.
@@ -214,7 +216,7 @@ If every attempt fails, `prove.py` says so and returns 1.
 $ python3 prove.py ../scripts/safe_logic.prf "imp p1 p1" --times
 attempt 1/7: python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 3 --max 20000 --exclude bot,p2,p3
   -> no proof found (answers with terms deeper than 3 or with an excluded symbol (bot, p2, p3) discarded; 33 calls, 33 answers, 3 passes) (0.03 s)
-attempt 2/7: python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 4 --max 20000 --exclude bot,p2,p3
+attempt 2/9: python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 4 --max 20000 --exclude bot,p2,p3
   -> proof found (0.13 s)
 proof (depth 6, 2 passes): $($(prop1 ...
 faith check: ok
@@ -228,7 +230,7 @@ Other results, with `tests/scripts/`:
 | Goal | Result |
 |---|---|
 | `famille.prf` `parent charles allan` | definitive "no" by the backward chaining (attempt 1) |
-| `clauses.prf` `thm (imp p1 p1)` | attempt 1 (`--term-depth 4`) fails in 3.6 s, attempt 2 (`--term-depth 5`) finds the proof |
+| `clauses.prf` `thm (imp p1 p1)` | attempts 1 and 2 (`--term-depth 4`, `--magic` then backward) fail (3.6 s), attempt 3 (`--term-depth 5 --magic`) finds the proof (0.9 s) |
 | `groupe.prf` `mul a b = mul b a` | attempt 1 reaches its limit, attempt 2 (`--complete`): definitive "no" |
 | `monoide_commutatif.prf`, sum of 8 terms in another order | attempt 1 reaches its limit, attempt 2 (`--ordered`) finds the proof (1.1 s) |
 | `combinateurs.prf` `f a` | the chainings say "no", not definitive (the axiom `f a = g b` is an equation); the rewriting proves it (attempt 3) |
@@ -253,8 +255,8 @@ plan:
   2. python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 4 --max 20000 --exclude bot,p2,p3
      (terms bounded, constants absent from the goal excluded)
   ...
-  7. python3 forward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 5 --magic
-     (goal-directed saturation, larger limit)
+  9. python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 5 --max 20000
+     (terms bounded)
 the plan stops at the first proof or at a definitive "no"
 ```
 
@@ -287,11 +289,11 @@ the plan stops at the first proof or at a definitive "no"
 python3 tests/prove_eval.py [--time-limit S] [--only]
 ```
 
-On the 82 distinct goals (December 2026, 10 s per attempt):
+On the 83 distinct goals (December 2026, 10 s per attempt):
 
 | Tests (best case) | `prove.py` | Goals |
 |---|---|---|
-| proof | proof | 62 |
+| proof | proof | 63 |
 | no proof | no proof | 17 |
 | goal or options not handled | proof or no proof | 3 |
 
@@ -301,8 +303,10 @@ to `equational_search.py`), which `prove.py` handles with another program or oth
 evaluation found one fault, corrected since: for `imp ?x ?x` (`safe_logic.prf`), every constant was
 excluded, `p1` included, and no answer was left.
 
-All the goals take 212 s, mostly in the failures: a goal without proof runs every attempt, up to 47 s
-(`imp p1 p2` in `safe_logic.prf`: 7 attempts, 3 stopped by the time limit).
+All the goals take 295 s, mostly in the failures: a goal without proof runs every attempt, up to 68 s
+(`imp p1 p2` in `safe_logic.prf`: 9 attempts, 5 stopped by the time limit). With the previous plan
+(`--magic` only once, at the largest depth, after all the backward attempts): 212 s, up to 47 s, and no
+proof for `lob_search.prf`; the other results are the same.
 
 ## 7. Limits
 
@@ -312,13 +316,14 @@ All the goals take 212 s, mostly in the failures: a goal without proof runs ever
 - With the time limit, the result can depend on the speed of the machine: an attempt close to the limit
   can succeed on one machine and be stopped on another, and the next attempts are then tried.
 - In `scripts/clauses.prf`, `thm (imp p1 p1)` fails with `--term-depth 4` in 3.6 s, then is proved at
-  once with `--term-depth 5`: a deeper bound can be cheaper, because the search stops at the first proof.
+  once with `--term-depth 5` (`--magic`): a deeper bound can be cheaper, because the search stops at the
+  first proof.
 - The constants to exclude are only a guess: a proof may need a constant that is not in the goal. That is
   why the same depths are tried again without exclusion.
 - Scripts written for the kernel are not always usable by the search. `scripts/lob.prf` (Löb's theorem)
   writes modus ponens as `imp [*] = [*]` and uses unknowns `_`: `prove.py lob.prf C` finds no proof.
   `scripts/lob_search.prf` is the same theorem written for the search (modus ponens and necessitation as
   clauses, B1 and B2 as rules, Löb's sentence as two implications). `forward_chaining.py` proves `C` with
-  `--term-depth 4 --magic` in about 5 s, `backward_chaining.py` with `--term-depth 4` in about 25 s; but
-  `prove.py` without options does not: its first attempts exclude `L` (absent from the goal, needed by the
-  proof) or use up their 10 s, and forward chaining is only tried at depth 5 (about 100 s).
+  `--term-depth 4 --magic` in about 5 s, `backward_chaining.py` with `--term-depth 4` in about 25 s.
+  `prove.py` without options finds it at attempt 6 (`--term-depth 4 --magic`) after 27 s: the first
+  attempts exclude `L` (absent from the goal, needed by the proof) or use up their 10 s.

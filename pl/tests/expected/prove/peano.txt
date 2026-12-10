@@ -3,13 +3,17 @@ axioms:
 goal: plus ?a ?b (s (s zero)) = [*]: relational (r = [*]), variables ?a, ?b
 relevant clauses: function symbols s; deepest argument 3
 plan:
-  1. python3 backward_chaining.py ../tests/scripts/peano.prf "plus ?a ?b (s (s zero))" --term-depth 3 --max 20000
+  1. python3 forward_chaining.py ../tests/scripts/peano.prf "plus ?a ?b (s (s zero))" --term-depth 3 --magic
+     (goal-directed saturation, terms bounded)
+  2. python3 backward_chaining.py ../tests/scripts/peano.prf "plus ?a ?b (s (s zero))" --term-depth 3 --max 20000
      (terms bounded)
-  2. python3 backward_chaining.py ../tests/scripts/peano.prf "plus ?a ?b (s (s zero))" --term-depth 4 --max 20000
+  3. python3 forward_chaining.py ../tests/scripts/peano.prf "plus ?a ?b (s (s zero))" --term-depth 4 --magic
+     (goal-directed saturation, terms bounded)
+  4. python3 backward_chaining.py ../tests/scripts/peano.prf "plus ?a ?b (s (s zero))" --term-depth 4 --max 20000
      (terms bounded)
-  3. python3 backward_chaining.py ../tests/scripts/peano.prf "plus ?a ?b (s (s zero))" --term-depth 5 --max 20000
+  5. python3 forward_chaining.py ../tests/scripts/peano.prf "plus ?a ?b (s (s zero))" --term-depth 5 --magic
+     (goal-directed saturation, terms bounded)
+  6. python3 backward_chaining.py ../tests/scripts/peano.prf "plus ?a ?b (s (s zero))" --term-depth 5 --max 20000
      (terms bounded)
-  4. python3 forward_chaining.py ../tests/scripts/peano.prf "plus ?a ?b (s (s zero))" --term-depth 5 --magic
-     (goal-directed saturation, larger limit)
 the plan stops at the first proof or at a definitive "no"
 exit code: 0

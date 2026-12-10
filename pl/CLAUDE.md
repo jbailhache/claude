@@ -249,7 +249,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   (`fc.regles`, sur les vraies clauses) : symboles de fonction, prémisses variables, argument le plus
   profond N, constantes absentes du but (`safe_logic` `imp p1 p1` : `bot, p2, p3`, comme l'option donnée à la
   main). Plan (`plan`) : Datalog → chaînage arrière puis avant ; sinon `--term-depth N, N+1, N+2` avec
-  `--exclude` puis sans (`--max 20000`), puis avant `--magic` ; équations → `equational_search.py` (un « non »
+  `--exclude`, puis sans exclusion, à chaque profondeur, avant `--magic` puis arrière (`--max 20000`) ; équations → `equational_search.py` (un « non »
   des chaînages ne termine pas le plan, `decisif`) ; but équationnel : `--max 2000`, `--complete` (ou
   `--ordered` si permutative), `--ordered` ; variables : surréduction. Mesures pour l'étape 3 : `--max` ne
   borne pas le temps (`safe_logic` `imp p1 p1` profondeur 3 sans `--exclude` : 33 s, échec) ; `clauses.prf`
@@ -259,17 +259,17 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   lignes `  | `), au plus `--time-limit` s (10 par défaut) ; arrêt à la première preuve (réponses pour un but à
   variables ; sortie de l'essai affichée, puis sa ligne de commande) ou à un « non » définitif (`decisif`) ;
   `--pl`, `--share`, `--write` transmises à chaque essai. Code : celui de l'essai qui réussit, 1 sinon.
-  `safe_logic` `imp p1 p1` : essai 2 ; `clauses.prf` : essai 1 échoue (3,6 s), essai 2 ; somme de 8 termes
+  `safe_logic` `imp p1 p1` : essai 2 ; `clauses.prf` : essais 1-2 échouent (3,6 s), essai 3 (`--magic`) ; somme de 8 termes
   du monoïde commutatif : essai 1 (`--max 2000`) échoue, essai 2 `--ordered` 1,1 s ; `combinateurs.prf` `f a` :
   « non » des chaînages pas définitif, réécriture à l'essai 3. Le résultat peut dépendre de la vitesse de la
-  machine (limite de temps). 24 cas (`pv` : plans ; `pvr` : exécutions avec `--pl`, dont `--time-limit 1`,
+  machine (limite de temps). 25 cas (`pv` : plans ; `pvr` : exécutions avec `--pl`, dont `--time-limit 1`,
   `--verbose`, `--write` ; attendus dans `tests/expected/prove/`). Guide : `docs/prove.md`, `docs/prove_fr.md`.
   Étape 4 : `tests/prove_eval.py [--time-limit S] [--only]` (pas dans `run_tests.sh`, ≈ 4 min) : chaque but des
   cas de test des trois programmes (`run_tests.sh`, `rpa_tests.sh`, `forward_chaining_tests.sh`) lancé par
-  `prove.py` sans option, code comparé au meilleur cas de test. 82 buts : 62 preuves et 17 « non » comme les
+  `prove.py` sans option, code comparé au meilleur cas de test. 82 buts (avant `lob_search.prf`) : 62 preuves et 17 « non » comme les
   tests, 3 cas d'erreur des tests traités autrement ; toutes les preuves trouvées. Défaut trouvé et corrigé :
   but sans constante (`imp ?x ?x`) → toutes exclues ; maintenant la première constante (`a.gardee`, `p1`) est
-  gardée (cas `constante_gardee`, `run_constante`). 212 s en tout, surtout les échecs (jusqu'à 47 s : tous
+  gardée (cas `constante_gardee`, `run_constante`). 212 s en tout (plan d'alors), surtout les échecs (jusqu'à 47 s : tous
   les essais). Ligne « Not sure… / Pas sûr… » vers `prove.py` dans la section 6 des trois guides.
   `--write` identique au script d'entrée ou `--pl` qui n'est pas un exécutable : refusés d'emblée (code 2,
   cas `ecrit_entree`, `pl_absent`) ; avant, chaque essai refusait et le plan finissait sans preuve (code 1).
@@ -277,8 +277,12 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `scripts/lob_search.prf` : théorème de Löb écrit pour la recherche (`lob.prf` : MP `imp [*] = [*]` et inconnues
   `_`, inutilisables par la recherche) ; MP et nécessitation `A1 ^x (x (nec x) = [*])` en clauses, B1/B2 en
   règles (AI, AK, AS omis), phrase de Löb en deux implications LS1/LS2. `forward_chaining.py … "C" --term-depth 4
-  --magic` : 4,7 s (exemple `magic_lob`) ; chaînage arrière profondeur 4 : 23 s, preuve longue ; `prove.py`
-  sans option : pas de preuve (`L` exclu, essais à 10 s, chaînage avant `--magic` seulement à la profondeur 5 : 100 s).
+  --magic` : 4,7 s (exemple `magic_lob`) ; chaînage arrière profondeur 4 : 23 s, preuve longue. Plan de
+  `prove.py` modifié pour lui : sans exclusion, à chaque profondeur N, N+1, N+2, `forward_chaining.py --magic`
+  puis chaînage arrière (avant : `--magic` seulement à N+2 après tous les essais en arrière, 100 s ici) ;
+  `prove.py lob_search.prf C` : essai 6 (`--term-depth 4 --magic`), 27 s (cas `pv lob` : plan). `prove_eval.py` :
+  83 buts, mêmes résultats plus la preuve de Löb ; 295 s au lieu de 212 (échecs jusqu'à 68 s au lieu de 47) ;
+  `clauses.prf` `thm (imp p1 p1)` trouvé par `--magic` profondeur 5 (essai 3), peano par `--magic` (essai 1).
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
   (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` / `pl-v15` (ajoute un test de `-p`). Sorties
   attendues dans `tests/expected/`, remplacées par `tests/expected/<version>/` quand il existe (`pl-v15`

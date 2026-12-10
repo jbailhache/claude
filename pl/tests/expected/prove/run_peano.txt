@@ -1,4 +1,4 @@
-attempt 1/4: python3 backward_chaining.py ../tests/scripts/peano.prf "plus ?a ?b (s (s zero))" --term-depth 3 --max 20000 --pl PL
+attempt 1/6: python3 forward_chaining.py ../tests/scripts/peano.prf "plus ?a ?b (s (s zero))" --term-depth 3 --magic --pl PL
   -> 3 answer(s)
 answer 1: plus zero (s (s zero)) (s (s zero))   (a = zero, b = s (s zero))
 proof (depth 1): $(pz (s (s zero)))
@@ -12,6 +12,6 @@ answer 3: plus (s (s zero)) zero (s (s zero))   (a = s (s zero), b = zero)
 proof (depth 3): $($($(pz zero) (plus (s zero) zero (s zero)) ; ps zero zero zero) (plus (s (s zero)) zero (s (s zero))) ; ps (s zero) zero (s zero))
 faith check: ok
 pl check: ok
-3 answer(s), full list (tabling complete: 3 calls, 6 answers, 2 passes)
-answers found by attempt 1: python3 backward_chaining.py ../tests/scripts/peano.prf "plus ?a ?b (s (s zero))" --term-depth 3 --max 20000 --pl PL
+3 answer(s), full list (saturation complete: 6 facts, 3 demands, 6 passes)
+answers found by attempt 1: python3 forward_chaining.py ../tests/scripts/peano.prf "plus ?a ?b (s (s zero))" --term-depth 3 --magic --pl PL
 exit code: 0
