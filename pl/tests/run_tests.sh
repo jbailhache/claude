@@ -124,6 +124,8 @@ bc td_but           "$T/axioms_nat.prf" "nat (s (s (s zero)))" --term-depth 1
 bc td_peano         "$T/axioms_peano.prf" "plus ?a ?b (s (s zero))" --term-depth 2
 bc td_peano_inf     "$T/axioms_peano.prf" "plus ?a (s zero) ?c" --term-depth 3
 bc td_id            "$T/axioms_nat.prf" "nat zero" --term-depth 3 --id
+# Axiome écrit pour le noyau (MP (imp [*] = [*])) : ignoré, pas lu comme le fait imp [*]
+bc style_noyau      ../scripts/axioms_prop-v10.prf "imp p p" --term-depth 3
 # Clauses gardées ^x… (P1 (… (C = [*]))) de D+T (scripts/axioms_clauses.prf) : preuve $(D G ; A t… ; D [*])
 C=../scripts/axioms_clauses.prf
 bc gardee_prop      $C "prop (imp p1 (imp p1 p1))"
@@ -363,6 +365,7 @@ pvr run_ordonne     "../tests/scripts/axioms_monoide_commutatif.prf" "plus (plus
 pvr run_surreduction "../tests/scripts/axioms_groupe.prf" "mul ?x a" "e"
 pvr run_melange     "../tests/scripts/axioms_combinateurs.prf" "f a"
 pvr run_constante  ../scripts/axioms_safe_logic.prf "imp ?x ?x"
+pvr run_style_noyau ../scripts/axioms_prop-v10.prf "imp p p"
 pvr run_verbose     axioms_famille.prf "grandparent allan charles" --verbose
 rm -f "$TMP/prove_ecrit.prf"
 pvr run_ecrit       axioms_famille.prf "ancestor ?x charles" --share --write "$TMP/prove_ecrit.prf"

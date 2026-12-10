@@ -28,7 +28,9 @@ premises and `C` is the conclusion.
 | Value clause `^x… (P1 (… C)) = V`, with `V` closed (for example `top`) | `& RPA ^p (prop p (imp (imp (imp p bot) bot) p) = top).` |
 | Clause with a variable premise (higher order) | `& MP ^p ^q (prop p (prop q (imp p q (p q))) = I).` |
 
-Any other axiom is reported as `axiom ignored (...)` and is not used. Examples of scripts:
+Any other axiom is reported as `axiom ignored (...)` and is not used. So is an axiom
+written for the kernel with a lambda term such as `[*]` inside the clause (`MP (imp [*] = [*])` of
+`lob.prf`: it would be the useless fact `imp [*]`; see the guide of `prove.py`). Examples of scripts:
 `python/axioms_famille.prf`, `tests/scripts/*.prf`, `scripts/axioms_clauses.prf`, `scripts/safe_logic.prf`.
 
 The proof of a goal `G` by a Horn clause `A` is `$(Q1 (… G) ; A t…)`, where `Q1, …` are the proofs of

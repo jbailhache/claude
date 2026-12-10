@@ -43,6 +43,16 @@ A definition whose sides have no normal form within 500 reduction steps (a fixed
 ignored by all the programs (before, reading it never ended, even with `--plan`). The axioms of the
 scripts need at most 3 steps.
 
+**Axioms written for the kernel.** An axiom such as `MP (imp [*] = [*])` (`axioms_prop-v10.prf`,
+`axioms_lob.prf`) is used by the kernel through substitution in context: from `imp p q = [*]` and
+`p = [*]`, it gets `imp [*] q = [*]`, that is `q = [*]`. The chainings would read it as the useless fact
+`imp [*]`: they ignore it (`axiom ignored (a lambda term such as [*] in the clause, ...)`), and since it is
+an equation for `prove.py`, their "no" no longer ends the plan. The rewriting may then use it:
+`prove.py ../scripts/axioms_prop-v10.prf "imp p p"` finds a proof at attempt 7 (`imp p p = imp [*] (imp p p)`
+by `MP` backwards, then `AK`, `AS`). Before, the answer was a wrong definitive "no". Such axioms are best
+rewritten as clauses for the search, as in `scripts/axioms_lob_search.prf`
+(`MP ^p ^q (imp p q (p q) = [*])`).
+
 **Give it the axioms only.** Most scripts of `scripts/` contain both the axioms of a theory and the
 proofs of theorems (and expressions to compute). The search needs the axioms only: the proofs are not
 axioms, and some of them use operators or unknowns `_` that the search does not handle. `axioms.py`

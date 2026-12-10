@@ -43,6 +43,16 @@ Une définition dont les côtés n'ont pas de forme normale en 500 étapes de r�
 ignorée par tous les programmes (avant, sa lecture ne finissait jamais, même avec `--plan`). Les axiomes
 des scripts demandent au plus 3 étapes.
 
+**Axiomes écrits pour le noyau.** Un axiome comme `MP (imp [*] = [*])` (`axioms_prop-v10.prf`,
+`axioms_lob.prf`) sert au noyau par substitution en contexte : de `imp p q = [*]` et `p = [*]`, il tire
+`imp [*] q = [*]`, c'est-à-dire `q = [*]`. Les chaînages le liraient comme le fait inutile `imp [*]` : ils
+l'ignorent (`axiom ignored (a lambda term such as [*] in the clause, ...)`) et, comme c'est une équation pour
+`prove.py`, leur « non » ne termine plus le plan. La réécriture peut alors s'en servir :
+`prove.py ../scripts/axioms_prop-v10.prf "imp p p"` trouve une preuve à l'essai 7 (`imp p p = imp [*] (imp p p)`
+par `MP` à l'envers, puis `AK`, `AS`). Avant, la réponse était un « non » définitif faux. Mieux vaut récrire
+ces axiomes en clauses pour la recherche, comme dans `scripts/axioms_lob_search.prf`
+(`MP ^p ^q (imp p q (p q) = [*])`).
+
 **Ne lui donner que les axiomes.** La plupart des scripts de `scripts/` contiennent à la fois les axiomes
 d'une théorie et des démonstrations de théorèmes (et des expressions à calculer). La recherche n'a besoin
 que des axiomes : les démonstrations n'en sont pas, et certaines utilisent des opérateurs ou des inconnues

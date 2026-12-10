@@ -1,0 +1,3 @@
+axiom ignored (a lambda term such as [*] in the clause, as in imp [*] = [*]): MP
+no proof (tabling complete: 3 calls, 0 answers, 2 passes)
+exit code: 1

@@ -164,7 +164,35 @@ def emballe(c, v):
 
 GARDEES = set()   # noms des clauses gardees ^x… (P1 (… (Pk (C = [*])))) (egalite a l'interieur)
 
+STYLE_NOYAU = []   # axiomes ignores parce qu'un terme lambda (comme [*]) est dans la clause
+
+def contient_lambda(t):
+    if t[0] == 'l':
+        return True
+    return t[0] not in ('v', 's', '?') and any(contient_lambda(u) for u in t[1:])
+
 def en_clause(nom, t):
+    """Comme en_clause_brute, mais None si un terme lambda (comme [*]) est dans la clause : axiome ecrit
+    pour le noyau, comme MP (imp [*] = [*]) de lob.prf, lu sinon comme le fait inutile imp [*] ; le
+    noyau s'en sert par substitution en contexte (imp p q = [*], p = [*] donnent imp [*] q = [*], soit
+    q = [*]), ce que les chainages ne font pas. Ignore, il empeche un "non" definitif de prove.py (il y
+    est une equation)."""
+    c = en_clause_brute(nom, t)
+    # une conclusion qui est elle-meme une lambda (& I [*]., ^x (mul x e = x)) ne gene pas : elle ne
+    # s'unifie avec aucun but ; seule une lambda sous une application (imp [*]) donne un fait trompeur
+    if c is not None and c[2][0] != 'l' and contient_lambda(c[2]):
+        if nom not in STYLE_NOYAU:
+            STYLE_NOYAU.append(nom)
+        return None
+    return c
+
+def raison_ignore(nom):
+    """Message d'un axiome qui n'est pas une clause."""
+    if nom in STYLE_NOYAU:
+        return 'axiom ignored (a lambda term such as [*] in the clause, as in imp [*] = [*]): ' + nom
+    return 'axiom ignored (not of the form ... = [*], ... = V with V closed, or ... (C = [*])): ' + nom
+
+def en_clause_brute(nom, t):
     """Transforme un axiome en clause (nom, n, corps) ou renvoie None s'il n'a pas la forme voulue.
     Les variables liees par les n lambdas de tete deviennent ('?', i) (x1 -> 0, ..., xn -> n-1).
     Clause gardee ^x… (P1 (… (Pk (C = [*])))) : sa conclusion est P1 (… (Pk C)) = P1 (… (Pk [*])) ;
@@ -1228,7 +1256,7 @@ def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
     for nom, t in axiomes:
         c = en_clause(nom, t)
         if c is None:
-            print('axiom ignored (not of the form ... = [*], ... = V with V closed, or ... (C = [*])): ' + nom)
+            print(raison_ignore(nom))
             res.ignores.append(nom)
         else:
             clauses.append(c)

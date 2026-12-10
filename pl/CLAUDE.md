@@ -74,7 +74,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `imp p1 p1 --term-depth 4 --exclude p2,p3,bot --shortest` 0,64 s → 0,22 s, `imp ?p ?p` 0,61 s → 0,21 s,
   RPA `?p` profondeur 3 4,4 s → 2,1 s ; recherche de la première preuve un peu plus lente (saturation en plus,
   jusqu'à 1,6 s si elle atteint la limite). `--why` : appel consulté sans fait `no fact (forward saturation)`.
-  Testé par `tests/run_tests.sh` (73 cas, attendus dans `tests/expected/backward_chaining/`, scripts `axioms_famille.prf` et `tests/scripts/`).
+  Testé par `tests/run_tests.sh` (75 cas, attendus dans `tests/expected/backward_chaining/`, scripts `axioms_famille.prf` et `tests/scripts/`).
   Guide d'utilisation : `docs/backward_chaining.md` (anglais) et `docs/backward_chaining_fr.md` (français).
   `forward_chaining.py` : chaînage avant (approche 2) ; mêmes clauses, buts, preuves et options que
   `backward_chaining.py` sauf `--id` (`--pl`, `--trace`, `--max N` faits, `--share`, `--shortest`, `--why`,
@@ -262,7 +262,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `safe_logic` `imp p1 p1` : essai 2 ; `axioms_clauses.prf` : essais 1-2 échouent (3,6 s), essai 3 (`--magic`) ; somme de 8 termes
   du monoïde commutatif : essai 1 (`--max 2000`) échoue, essai 2 `--ordered` 1,1 s ; `axioms_combinateurs.prf` `f a` :
   « non » des chaînages pas définitif, réécriture à l'essai 3. Le résultat peut dépendre de la vitesse de la
-  machine (limite de temps). 34 cas (`pv` : plans ; `pvr` : exécutions avec `--pl`, dont `--time-limit 1`,
+  machine (limite de temps). 35 cas (`pv` : plans ; `pvr` : exécutions avec `--pl`, dont `--time-limit 1`,
   `--verbose`, `--write` ; attendus dans `tests/expected/prove/`). Guide : `docs/prove.md`, `docs/prove_fr.md`.
   Étape 4 : `tests/prove_eval.py [--time-limit S] [--only]` (pas dans `run_tests.sh`, ≈ 5 min) : chaque but des
   cas de test des trois programmes (`run_tests.sh`, `rpa_tests.sh`, `forward_chaining_tests.sh`) lancé par
@@ -316,9 +316,16 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   « without a normal form » (`Y`, `defc`). (B) `prop-v10.prf` : parenthèse fermante manquante dans `AK`
   (ajoutée, même sortie de pl ; `axioms_prop-v10.prf` régénéré) ; `prove.py` plantait (`IndexError`) :
   `bc.ErreurLecture` levée par `lire_axiomes` (nom de la définition) et `lire_but`, message et code 2.
-  Cas `sans_forme_normale`, `def_illisible` (`tests/scripts/illisible.prf`), `but_illisible`. Reste :
-  `axioms_prop-v10.prf` `imp p p` : « non » définitif à tort pour l'auteur (MP `imp [*] = [*]` lu comme le
-  fait `imp [*]`, style noyau : piste 4).
+  Cas `sans_forme_normale`, `def_illisible` (`tests/scripts/illisible.prf`), `but_illisible`. Axiomes écrits pour le noyau
+  (premier remède, demande de l'auteur) : `MP (imp [*] = [*])` était lu par les chaînages comme le fait inutile
+  `imp [*]`, pas compté parmi les ignorés : `axioms_prop-v10.prf` `imp p p` donnait un « non » définitif faux.
+  Maintenant `bc.en_clause` (sur `en_clause_brute`) ignore une clause dont le corps n'est pas une lambda mais
+  en contient une (`bc.STYLE_NOYAU`, message `bc.raison_ignore` : « a lambda term such as [*] in the clause ») ;
+  conclusion elle-même lambda (`& I [*].`, `^x (mul x e = x)`) inchangée (sinon 46 tests changeaient). Concerne
+  `MP` de `axioms_lob`, `ltn`, `mpn`, `prop-v10`, `A1` de `axioms_lob`, `teu` de `axioms_paradoxes`. Pour
+  `prove.py` c'est une équation : « non » des chaînages pas définitif ; `imp p p` maintenant démontré à l'essai 7
+  par réécriture (`MP` à l'envers : `imp p p = imp [*] (imp p p)`, puis `AK`, `AS`), vérifié par faith et pl.
+  `axioms_lob.prf C` : toujours rien. Cas `style_noyau` (bc), `run_style_noyau` (pvr).
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
   (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` / `pl-v15` (ajoute un test de `-p`). Sorties
   attendues dans `tests/expected/`, remplacées par `tests/expected/<version>/` quand il existe (`pl-v15`

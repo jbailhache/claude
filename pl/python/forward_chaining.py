@@ -1033,7 +1033,7 @@ def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
     for nom, t in axiomes:
         c = bc.en_clause(nom, t)
         if c is None:
-            print('axiom ignored (not of the form ... = [*], ... = V with V closed, or ... (C = [*])): ' + nom)
+            print(bc.raison_ignore(nom))
             res.ignores.append(nom)
         else:
             clauses.append(c)
