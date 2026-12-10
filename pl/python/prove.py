@@ -74,7 +74,7 @@
 # Guide d'utilisation : docs/prove.md (anglais), docs/prove_fr.md (francais). Evaluation sur tous les buts des
 # tests des trois programmes : python3 tests/prove_eval.py.
 
-import sys, io, time, contextlib, multiprocessing
+import sys, os, io, time, contextlib, multiprocessing
 from faith import parse, nf, show
 import backward_chaining as bc
 import forward_chaining as fc
@@ -417,6 +417,11 @@ def main(argv):
               ' [--pl PATH_TO_PL] [--share] [--write OUT.prf]'); return 2
     fichier, l_txt = args[0], args[1]
     r_txt = args[2] if len(args) > 2 else '[*]'
+    # verifie ici plutot que dans chaque essai (sinon chacun serait refuse, et le plan finirait sans preuve)
+    if 'write' in communes and os.path.exists(communes['write']) and os.path.samefile(communes['write'], fichier):
+        print('--write: the output file must differ from the input script'); return 2
+    if 'pl' in communes and not (os.path.isfile(communes['pl']) and os.access(communes['pl'], os.X_OK)):
+        print('--pl: %s is not an executable file (compile it first: cd ../src && make)' % communes['pl']); return 2
     with open(fichier) as f:
         a = Analyse(f.read(), l_txt, r_txt)
     essais = plan(a)

@@ -271,6 +271,9 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   but sans constante (`imp ?x ?x`) → toutes exclues ; maintenant la première constante (`a.gardee`, `p1`) est
   gardée (cas `constante_gardee`, `run_constante`). 212 s en tout, surtout les échecs (jusqu'à 47 s : tous
   les essais). Ligne « Not sure… / Pas sûr… » vers `prove.py` dans la section 6 des trois guides.
+  `--write` identique au script d'entrée ou `--pl` qui n'est pas un exécutable : refusés d'emblée (code 2,
+  cas `ecrit_entree`, `pl_absent`) ; avant, chaque essai refusait et le plan finissait sans preuve (code 1).
+  Guide : `--pl`, `--share`, `--write` détaillées (ce qu'elles font, quand les utiliser, exemples).
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
   (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` / `pl-v15` (ajoute un test de `-p`). Sorties
   attendues dans `tests/expected/`, remplacées par `tests/expected/<version>/` quand il existe (`pl-v15`

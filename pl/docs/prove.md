@@ -30,10 +30,96 @@ python3 prove.py FILE.prf "l" ["r"] [--plan] [--verbose] [--times] [--time-limit
 | `--verbose` | shows the analysis and the plan, then runs it, with the whole output of every attempt (lines marked by a vertical bar) |
 | `--times` | shows the time of each attempt |
 | `--time-limit S` | at most `S` seconds per attempt (default 10) |
-| `--pl PATH`, `--share`, `--write OUT.prf` | given to every attempt, as for the three programs |
+| `--pl PATH` | each proof found is also checked by the C implementation `PATH` |
+| `--share` | sub-proofs written several times are defined once as lemmas |
+| `--write OUT.prf` | the proof found is written, with the input script, to `OUT.prf` |
 
 Exit code: 0 proof (or answers) found and checked, 1 no proof (definitive or not), 2 goal not handled or
 wrong options, 3 a check failed.
+
+The last three options are those of the three search programs, with the same meaning (see their guides).
+`prove.py` gives them to every attempt, but only the attempt that finds the proof uses them: the others
+find nothing to check, share or write. The command line shown for that attempt contains them, so that it
+can be run alone with the same result.
+
+### `--pl PATH`
+
+**What it does.** Every proof found is always checked by `faith.py`, the Python implementation of the
+kernel (`faith check: ok`). With `--pl`, it is also checked by a compiled C implementation, the reference
+one: the input script is run by `PATH`, followed by the goal and the proof, and the conclusion of the proof
+must be that of the goal (`pl-v15 check: ok`). With `--write`, the written script is run again by `PATH`.
+
+**When to use it.** When the proof must be accepted by the reference implementation and not only by
+`faith.py`: before publishing a proof or keeping it in a script. `PATH` must be an executable (compile it
+first: `cd ../src && make`); otherwise `prove.py` stops at once (exit code 2), before any attempt.
+
+If a check fails, the attempt ends with exit code 3, and the plan stops there: a proof that a kernel
+refuses is a fault of the search program, not a reason to try another one.
+
+```
+$ python3 prove.py famille.prf "grandparent allan charles" --pl ../src/pl-v15
+attempt 1/2: python3 backward_chaining.py famille.prf "grandparent allan charles" --pl ../src/pl-v15
+  -> proof found
+proof (depth 2, 1 passes): $(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles)
+faith check: ok
+pl-v15 check: ok
+proof found by attempt 1: python3 backward_chaining.py famille.prf "grandparent allan charles" --pl ../src/pl-v15
+```
+
+### `--share`
+
+**What it does.** The sub-proofs that would be written several times in the proof are defined once, as
+lemmas `& lemma1 (...).` printed before the proof, and replaced by their name. Only what makes the text
+shorter is named, and the message `sharing: N lemma(s), X characters instead of Y` gives the gain. The
+proof with the lemmas is checked as the proof without them (by `faith.py`, and by `pl` with `--pl`).
+
+**When to use it.** For long proofs that repeat sub-proofs, which is frequent with the chainings (the same
+`prop` or `thm` lemma used several times); the gain is smaller for rewriting proofs, whose repeated parts
+are mostly contexts that differ from one step to the next. If nothing is worth naming, the proof is
+unchanged.
+
+```
+$ python3 prove.py ../tests/scripts/partage.prf "common brenda charles eve" --share
+attempt 1/2: python3 backward_chaining.py ../tests/scripts/partage.prf "common brenda charles eve" --share
+  -> proof found
+& lemma1 ($(p3 ($(p4 (ancestor dave eve) ; anc1 dave eve) (ancestor charles eve)) ; anc2 charles dave eve)).
+sharing: 1 lemma(s), 223 characters instead of 307
+proof (depth 5, 1 passes): $($(p2 (lemma1 (ancestor brenda eve)) ; anc2 brenda charles eve) (lemma1 (common brenda charles eve)) ; com brenda charles eve)
+faith check: ok
+proof found by attempt 1: python3 backward_chaining.py ../tests/scripts/partage.prf "common brenda charles eve" --share
+```
+
+### `--write OUT.prf`
+
+**What it does.** When a proof is found, the attempt writes to `OUT.prf` the input script, followed by a
+comment naming the program that found the proof and the goal, the lemmas if any (`--share`, rules of the
+completion), then the goal `$((l) = (r)).` and its proof — or, for a goal with variables, each answer with
+its proof. The written script can be read again by the C implementation (checked at once with `--pl`) or
+by the search programs, whose lemmas then become axioms (a library). Nothing is written if no proof is
+found or if a proof fails its check. `OUT.prf` must differ from the input script; otherwise `prove.py`
+stops at once (exit code 2).
+
+**When to use it.** To keep a proof found, as a Proof Logic script.
+
+```
+$ python3 prove.py famille.prf "grandparent allan charles" --write gp.prf --pl ../src/pl-v15
+attempt 1/2: python3 backward_chaining.py famille.prf "grandparent allan charles" --pl ../src/pl-v15 --write gp.prf
+  -> proof found
+proof (depth 2, 1 passes): $(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles)
+faith check: ok
+pl-v15 check: ok
+script written: gp.prf (1 proof(s))
+pl-v15 check of gp.prf: ok
+proof found by attempt 1: python3 backward_chaining.py famille.prf "grandparent allan charles" --pl ../src/pl-v15 --write gp.prf
+```
+
+End of `gp.prf`:
+
+```
+# ---- Proofs found by backward_chaining.py, goal: grandparent allan charles ----
+$((grandparent allan charles) = ([*])).
+$(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles).
+```
 
 ## 1. Analysis of the axioms
 

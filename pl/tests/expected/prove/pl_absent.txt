@@ -1,0 +1,2 @@
+--pl: ../src/pl-absent is not an executable file (compile it first: cd ../src && make)
+exit code: 2

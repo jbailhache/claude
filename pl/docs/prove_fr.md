@@ -30,10 +30,100 @@ python3 prove.py FICHIER.prf "l" ["r"] [--plan] [--verbose] [--times] [--time-li
 | `--verbose` | affiche l'analyse et le plan, puis l'exécute, avec toute la sortie de chaque essai (lignes marquées par une barre verticale) |
 | `--times` | affiche la durée de chaque essai |
 | `--time-limit S` | au plus `S` secondes par essai (10 par défaut) |
-| `--pl CHEMIN`, `--share`, `--write SORTIE.prf` | transmises à chaque essai, comme pour les trois programmes |
+| `--pl CHEMIN` | chaque preuve trouvée est aussi vérifiée par l'implémentation en C `CHEMIN` |
+| `--share` | les sous-preuves écrites plusieurs fois sont définies une fois comme lemmes |
+| `--write SORTIE.prf` | la preuve trouvée est écrite, avec le script d'entrée, dans `SORTIE.prf` |
 
 Code de sortie : 0 preuve (ou réponses) trouvée et vérifiée, 1 pas de preuve (définitif ou non), 2 but non
 traité ou options erronées, 3 une vérification a échoué.
+
+Les trois dernières options sont celles des trois programmes de recherche, avec le même sens (voir leurs
+guides). `prove.py` les transmet à chaque essai, mais seul l'essai qui trouve la preuve s'en sert : les
+autres n'ont rien à vérifier, partager ou écrire. La ligne de commande affichée pour cet essai les contient,
+pour qu'on puisse le relancer seul avec le même résultat.
+
+### `--pl CHEMIN`
+
+**Ce qu'elle fait.** Chaque preuve trouvée est toujours vérifiée par `faith.py`, l'implémentation en
+Python du noyau (`faith check: ok`). Avec `--pl`, elle l'est aussi par une implémentation en C compilée,
+celle de référence : le script d'entrée est exécuté par `CHEMIN`, suivi du but et de la preuve, et la
+conclusion de la preuve doit être celle du but (`pl-v15 check: ok`). Avec `--write`, le script écrit est
+de nouveau exécuté par `CHEMIN`.
+
+**Quand l'utiliser.** Quand la preuve doit être acceptée par l'implémentation de référence et pas seulement
+par `faith.py` : avant de publier une preuve ou de la garder dans un script. `CHEMIN` doit être un
+exécutable (le compiler d'abord : `cd ../src && make`) ; sinon `prove.py` s'arrête tout de suite (code de
+sortie 2), avant tout essai.
+
+Si une vérification échoue, l'essai se termine avec le code de sortie 3, et le plan s'arrête là : une
+preuve refusée par un noyau est un défaut du programme de recherche, pas une raison d'en essayer un autre.
+
+```
+$ python3 prove.py famille.prf "grandparent allan charles" --pl ../src/pl-v15
+attempt 1/2: python3 backward_chaining.py famille.prf "grandparent allan charles" --pl ../src/pl-v15
+  -> proof found
+proof (depth 2, 1 passes): $(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles)
+faith check: ok
+pl-v15 check: ok
+proof found by attempt 1: python3 backward_chaining.py famille.prf "grandparent allan charles" --pl ../src/pl-v15
+```
+
+### `--share`
+
+**Ce qu'elle fait.** Les sous-preuves qui seraient écrites plusieurs fois dans la preuve sont définies une
+fois, comme lemmes `& lemma1 (...).` affichés avant la preuve, et remplacées par leur nom. Seul ce qui
+raccourcit le texte est nommé, et le message `sharing: N lemma(s), X characters instead of Y` donne le
+gain. La preuve avec les lemmes est vérifiée comme la preuve sans eux (par `faith.py`, et par `pl` avec
+`--pl`).
+
+**Quand l'utiliser.** Pour les preuves longues qui répètent des sous-preuves, ce qui est fréquent avec les
+chaînages (le même lemme `prop` ou `thm` utilisé plusieurs fois) ; le gain est plus faible pour les preuves
+par réécriture, dont les parties répétées sont surtout des contextes qui changent d'une étape à l'autre. Si
+rien ne vaut la peine d'être nommé, la preuve est inchangée.
+
+```
+$ python3 prove.py ../tests/scripts/partage.prf "common brenda charles eve" --share
+attempt 1/2: python3 backward_chaining.py ../tests/scripts/partage.prf "common brenda charles eve" --share
+  -> proof found
+& lemma1 ($(p3 ($(p4 (ancestor dave eve) ; anc1 dave eve) (ancestor charles eve)) ; anc2 charles dave eve)).
+sharing: 1 lemma(s), 223 characters instead of 307
+proof (depth 5, 1 passes): $($(p2 (lemma1 (ancestor brenda eve)) ; anc2 brenda charles eve) (lemma1 (common brenda charles eve)) ; com brenda charles eve)
+faith check: ok
+proof found by attempt 1: python3 backward_chaining.py ../tests/scripts/partage.prf "common brenda charles eve" --share
+```
+
+### `--write SORTIE.prf`
+
+**Ce qu'elle fait.** Quand une preuve est trouvée, l'essai écrit dans `SORTIE.prf` le script d'entrée,
+suivi d'un commentaire nommant le programme qui a trouvé la preuve et le but, des lemmes s'il y en a
+(`--share`, règles de la complétion), puis du but `$((l) = (r)).` et de sa preuve — ou, pour un but à
+variables, de chaque réponse avec sa preuve. Le script écrit peut être relu par l'implémentation en C
+(vérifié tout de suite avec `--pl`) ou par les programmes de recherche, pour qui ses lemmes deviennent des
+axiomes (une bibliothèque). Rien n'est écrit si aucune preuve n'est trouvée ou si une preuve échoue à sa
+vérification. `SORTIE.prf` doit être différent du script d'entrée ; sinon `prove.py` s'arrête tout de suite
+(code de sortie 2).
+
+**Quand l'utiliser.** Pour garder une preuve trouvée, sous forme de script Proof Logic.
+
+```
+$ python3 prove.py famille.prf "grandparent allan charles" --write gp.prf --pl ../src/pl-v15
+attempt 1/2: python3 backward_chaining.py famille.prf "grandparent allan charles" --pl ../src/pl-v15 --write gp.prf
+  -> proof found
+proof (depth 2, 1 passes): $(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles)
+faith check: ok
+pl-v15 check: ok
+script written: gp.prf (1 proof(s))
+pl-v15 check of gp.prf: ok
+proof found by attempt 1: python3 backward_chaining.py famille.prf "grandparent allan charles" --pl ../src/pl-v15 --write gp.prf
+```
+
+Fin de `gp.prf` :
+
+```
+# ---- Proofs found by backward_chaining.py, goal: grandparent allan charles ----
+$((grandparent allan charles) = ([*])).
+$(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles).
+```
 
 ## 1. Analyse des axiomes
 

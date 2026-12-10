@@ -323,6 +323,8 @@ pv commutatif       "../tests/scripts/monoide_commutatif.prf" "plus a b" "plus b
 pv melange          "../tests/scripts/combinateurs.prf" "f a" --plan
 pv constante_gardee ../scripts/safe_logic.prf "imp ?x ?x" --plan
 pv option_inconnue  famille.prf "grandparent allan charles" --planx
+pv ecrit_entree     famille.prf "grandparent allan charles" --write famille.prf
+pv pl_absent        famille.prf "grandparent allan charles" --pl ../src/pl-absent
 # Exécution du plan (étape 3) : essais dans l'ordre, preuves revérifiées par faith et la version testée
 pvr () { # nom script l [r] [options...] : comme pv, avec --pl (chemin et nom de la version effacés)
   nom=$1; shift
