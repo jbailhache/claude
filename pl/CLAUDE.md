@@ -143,7 +143,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   l'utiliser, exemples) : `docs/forward_chaining.md` (anglais) et `docs/forward_chaining_fr.md` (français).
   `equational_search.py` : buts `l = r` quelconques par réécriture (point 9) ; `python3 equational_search.py
   FICHIER.prf "l" "r" [--pl ../src/pl-v15] [--max N] [--max-size N] [--trace] [--write SORTIE.prf]
-  [--no-expand] [--breadth] [--complete] [--answers N]`. Axiomes `^x… (L = R)` utilisés dans les deux sens, réécriture d'un sous-terme
+  [--no-expand] [--breadth] [--complete] [--ordered] [--answers N]`. Axiomes `^x… (L = R)` utilisés dans les deux sens, réécriture d'un sous-terme
   (aussi sous lambda), termes en forme normale β (identifiés à βη près), recherche bidirectionnelle ; preuve
   `$(l ; C1[A t…] ; … )` revérifiée par `faith` et `pl`. Sens expansifs (amélioration 1 ; `--no-expand` : sens
   ordinaires seulement, comme avant) : source variable seule (`x -> mul x e`) appliquée aux positions
@@ -188,7 +188,19 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   donnée pour complète. `mul ?x a = e --complete` : `x = inv a` ; `mul ?x ?y = e` : `x = inv _1, y = _1` ;
   Peano `add ?x ?y = suc (suc zero)` : 3 réponses. Limite : réponses égales seulement modulo les équations
   non écartées ; `inv ?x = a` sans fin (8 s pour 2000 états).
-  Exemples `tests/scripts/groupe.prf`, `combinateurs.prf` ; 32 cas dans
+  `--ordered` (amélioration 5, implique `--complete`) : complétion ordonnée (unfailing) ; équation non
+  orientable (commutativité) gardée (`comp.equations`, lemme démontré), utilisée dans les deux sens sur les
+  instances décroissantes pour la LPO (`pas`, réécriture ordonnée) et dans les paires critiques (paires
+  ordonnées : pas d'étape croissante au pic) ; inter-réduction aussi des équations ; équation subsumée
+  (instance en une même position, `subsume_eq`) ou nouvelle règle/équation joignable sur les termes clos
+  (`joignable_clos`, Martin-Nipkow : chaque partition ordonnée des variables, 4 au plus, variables comparées
+  par ce rang dans la LPO, `rang_vars`) écartée. Système complet sur les termes clos : but clos décidé par
+  formes normales (« non » définitif), sauf équation aux deux côtés de variables différentes (`douteux`).
+  Surréduction : équations = étapes dans les deux sens, normalisation et élagage par les règles seules.
+  Cache de la LPO (`cache_lpo`), `vars_fs`/`decompose_c` mis en cache. Monoïde commutatif
+  (`tests/scripts/monoide_commutatif.prf`) : 3 règles + 3 équations, 1,5 s ; groupe abélien
+  (`groupe_abelien.prf`) : ne termine pas (`x (y (inv x)) -> y`, … ; 40 règles 3,4 s, 80 règles 56 s).
+  Exemples `tests/scripts/groupe.prf`, `combinateurs.prf` ; 37 cas dans
   `tests/expected/equational_search/` (+ 3 scripts écrits) (`lambda` :
   pas avec `pl-v12`, qui ne calcule pas la conclusion d'une instance d'axiome sous deux lambdas). Guide
   d'utilisation : `docs/equational_search.md` (anglais) et `docs/equational_search_fr.md` (français).

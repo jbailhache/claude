@@ -1,0 +1,6 @@
+# Completion ordonnee (equational_search.py --ordered) : groupe abelien. La completion ordonnee avec la LPO
+# ne termine pas (regles x (y (inv x)) -> y, x (y (z (inv x))) -> y z, ...) : --max-rules l'arrete.
+& assoc ^x ^y ^z (mul (mul x y) z = mul x (mul y z)).
+& com ^x ^y (mul x y = mul y x).
+& neutre_g ^x (mul e x = x).
+& inv_g ^x (mul (inv x) x = e).

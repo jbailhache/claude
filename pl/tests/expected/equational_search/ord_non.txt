@@ -1,0 +1,11 @@
+completion: ground complete system of 3 rules and 3 equations (ordered completion), 104 critical pairs processed, 6 rules and equations made
+precedence: plus > zero > a > b > c
+  zero_g: plus zero ?0 -> ?0
+  kb1: plus ?0 zero -> ?0
+  assoc: plus (plus ?0 ?1) ?2 -> plus ?0 (plus ?1 ?2)
+  com: plus ?0 ?1 = plus ?1 ?0   (ordered)
+  kb2: plus ?0 (plus ?1 ?2) = plus ?2 (plus ?0 ?1)   (ordered)
+  kb3: plus ?0 (plus ?1 ?2) = plus ?1 (plus ?0 ?2)   (ordered)
+normal forms: plus b a and plus c a
+no proof: different normal forms in a ground complete system, l = r does not follow from the equations
+exit code: 1

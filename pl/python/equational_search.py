@@ -33,6 +33,11 @@
 # of l and r: equal, proof $(l ; ... ; r); different, a definitive "no" (if every equation was used).
 # Even when it fails (equation that cannot be oriented, --max-rules, --max critical pairs), equal normal
 # forms give a proof; otherwise the rewriting search goes on, with the proved rules as extra equations.
+# --ordered (improvement 5, implies --complete): ordered (unfailing) completion. An equation that cannot be
+# oriented (commutativity) is kept as a proved equation, used in both directions on the instances that
+# decrease for the LPO (ordered rewriting), also in the critical pairs; a ground joinable equation (joinable
+# for every order between the values of its variables) is not kept. With no critical pair left, the
+# system is ground complete: closed goals are decided by their normal forms.
 # Goal variables ?x (improvement 4, first-order goal, r not [*]): values found by narrowing (unification of
 # a non-variable subterm with the left side of a rule, answer when both sides unify), with the rules of the
 # completion (--complete; normalising narrowing if the system is complete) or the ordinary directions.
@@ -42,7 +47,7 @@
 # Usage (from python/):
 #   python3 equational_search.py FILE.prf "l" "r" [--pl PATH_TO_PL] [--max N] [--max-size N] [--trace]
 #                                [--write OUT.prf] [--no-expand] [--breadth] [--complete]
-#                                [--precedence S1,S2,...] [--max-rules N] [--answers N]
+#                                [--precedence S1,S2,...] [--max-rules N] [--ordered] [--answers N]
 #   example: python3 equational_search.py ../tests/scripts/groupe.prf "mul (inv a) (mul a b)" "b"
 #
 # ------------------------------------------------------------------------------------------------
@@ -86,6 +91,12 @@
 # servi). Meme en cas d'echec (equation non orientable, --max-rules, --max paires critiques), des formes
 # normales egales donnent une preuve ; sinon la recherche par reecriture continue, avec les regles
 # demontrees comme equations en plus.
+# --ordered (amelioration 5, implique --complete) : completion ordonnee (unfailing). Une equation non
+# orientable (commutativite) est gardee comme equation demontree, utilisee dans les deux sens sur les
+# instances qui decroissent pour la LPO (reecriture ordonnee), aussi dans les paires critiques ; une
+# equation joignable sur les termes clos (pour chaque ordre entre les valeurs de ses variables) n'est pas
+# gardee. Sans paire critique restante, le systeme est complet sur les termes clos : les buts clos sont
+# decides par leurs formes normales.
 # Variables ?x dans le but (amelioration 4, but du premier ordre, r different de [*]) : valeurs trouvees par
 # surreduction (unification d'un sous-terme non variable avec le cote gauche d'une regle, reponse quand les
 # deux cotes s'unifient), avec les regles de la completion (--complete ; surreduction normalisante si le
@@ -96,9 +107,9 @@
 # Utilisation (depuis python/) :
 #   python3 equational_search.py FICHIER.prf "l" "r" [--pl CHEMIN_DE_PL] [--max N] [--max-size N] [--trace]
 #                                [--write SORTIE.prf] [--no-expand] [--breadth] [--complete]
-#                                [--precedence S1,S2,...] [--max-rules N] [--answers N]
+#                                [--precedence S1,S2,...] [--max-rules N] [--ordered] [--answers N]
 #   exemple : python3 equational_search.py ../tests/scripts/groupe.prf "mul (inv a) (mul a b)" "b"
-import sys, heapq, re
+import sys, heapq, re, functools
 from collections import deque
 from itertools import product
 import faith
@@ -434,6 +445,16 @@ def unifie_po(a, b, sigma):
             return None
     return sigma
 
+@functools.lru_cache(maxsize=100000)
+def vars_fs(t):
+    """Les variables de t (ensemble fige, avec cache)."""
+    return frozenset(vars_ordre(t, []))
+
+@functools.lru_cache(maxsize=100000)
+def decompose_c(t):
+    h, args = decompose(t)
+    return h, tuple(args)
+
 class Completion:
     """Completion de Knuth-Bendix d'equations du premier ordre, ordre lexicographique sur les chemins (LPO).
     Chaque regle est un lemme demontre : & kbN (^v0 ... (preuve)), dont la preuve est une chaine
@@ -441,9 +462,14 @@ class Completion:
     un lemme verifie une fois est ensuite enregistre comme l'axiome ^v0 ... (L = R) qu'il demontre (sa
     conclusion), pour ne pas recalculer sa preuve a chaque usage ; pl relit les vraies definitions."""
 
-    def __init__(self, equations, termes_but, precedence_txt, mots, trace=False):
+    def __init__(self, equations, termes_but, precedence_txt, mots, trace=False, ordonne=False):
         self.trace = trace
+        self.ordonne = ordonne            # completion ordonnee (amelioration 5) : equations non orientables gardees
         self.regles = []                  # (nom, n, gauche, droite) : gauche > droite (LPO)
+        self.equations = []               # (nom, n, L, R) non orientables, utilisees dans le sens decroissant
+        self.douteux = False              # une equation dont les deux cotes n'ont pas les memes variables
+        self.rang_vars = None             # test de joignabilite close : ordre suppose entre les variables
+        self.cache_lpo = {}               # (s, t) -> s > t, vide a chaque changement de rang_vars
         self.lemmes = []                  # (nom, texte) dans l'ordre de creation
         self.paires = []                  # tas des equations a traiter : (taille, rang, chaine)
         self.rang = 0
@@ -492,12 +518,26 @@ class Completion:
 
     def lpo(self, s, t):
         """s > t pour l'ordre lexicographique sur les chemins."""
+        cle = (s, t)
+        if cle not in self.cache_lpo:
+            if len(self.cache_lpo) > 200000:
+                self.cache_lpo.clear()
+            self.cache_lpo[cle] = self.lpo_calcul(s, t)
+        return self.cache_lpo[cle]
+
+    def lpo_calcul(self, s, t):
         if t[0] == '?':
-            return s != t and t[1] in vars_ordre(s, [])
+            if s == t:
+                return False
+            vs = vars_fs(s)
+            if t[1] in vs:
+                return True
+            # ordre suppose entre les variables (joignabilite close) : s contient une variable plus grande
+            return self.rang_vars is not None and any(self.rang_vars[y] > self.rang_vars[t[1]] for y in vs)
         if s[0] == '?':
             return False
-        f, ss = decompose(s)
-        g, ts = decompose(t)
+        f, ss = decompose_c(s)
+        g, ts = decompose_c(t)
         if any(si == t or self.lpo(si, t) for si in ss):
             return True
         pf, pg = (self.rang_symbole(f), len(ss)), (self.rang_symbole(g), len(ts))
@@ -528,25 +568,93 @@ class Completion:
             inst = ('a', inst, v)
         return inst
 
-    def normalise(self, t, regles=None):
-        """Chaine [(t, None), (t1, p1), ...] de t a sa forme normale par les regles."""
+    def pas(self, u, regles, equations):
+        """Une reecriture de u a la racine : par une regle, ou par une equation dans le sens ou l'instance
+        decroit (reecriture ordonnee : u > v pour la LPO) ; renvoie (v, preuve de l'etape) ou None."""
+        for regle in regles:
+            s = filtre(regle[2], u, {})
+            if s is not None:
+                return instancie(regle[3], s), self.instance(regle, s, filtrage=True)
+        for eq in equations:
+            for src, dst in ((eq[2], eq[3]), (eq[3], eq[2])):
+                s = filtre(src, u, {})
+                if s is None or not vars_fs(dst) <= vars_fs(src):
+                    continue
+                v = instancie(dst, s)
+                if self.lpo(u, v):
+                    return v, self.instance(eq, s, filtrage=True)
+        return None
+
+    def normalise(self, t, regles=None, equations=None):
+        """Chaine [(t, None), (t1, p1), ...] de t a sa forme normale par les regles (et, en completion
+        ordonnee, par les equations dans le sens decroissant)."""
         regles = self.regles if regles is None else regles
+        equations = self.equations if equations is None else equations
         ch = [(t, None)]
         while True:
             for chemin, u, k, tete in positions(t):
                 if tete or u[0] == '?':
                     continue
-                for regle in regles:
-                    s = filtre(regle[2], u, {})
-                    if s is not None:
-                        break
-                else:
+                res = self.pas(u, regles, equations)
+                if res is None:
                     continue
-                t = remplace(t, chemin, instancie(regle[3], s))
-                ch.append((t, remplace(ch[-1][0], chemin, self.instance(regle, s, filtrage=True))))
+                t = remplace(t, chemin, res[0])
+                ch.append((t, remplace(ch[-1][0], chemin, res[1])))
                 break
             else:
                 return ch
+
+    def reductible_par(self, t, regles, equations):
+        return any(not tete and u[0] != '?' and self.pas(u, regles, equations) is not None
+                   for _, u, _, tete in positions(t))
+
+    def joignable_clos(self, s, t, max_vars=4):
+        """Joignabilite close (Martin et Nipkow) : pour chaque ordre possible entre les valeurs des variables
+        (egalites comprises : partitions ordonnees), les variables egales sont identifiees, la LPO compare
+        les variables selon cet ordre (valable pour toute instance close qui le respecte) et s, t sont
+        normalises par reecriture ordonnee ; vrai si les formes normales sont egales dans tous les cas :
+        chaque instance close de s = t se demontre alors par des etapes decroissantes."""
+        vs = vars_ordre(t, vars_ordre(s, []))
+        if not vs or len(vs) > max_vars:
+            return False
+        def partitions_ordonnees(xs):
+            if not xs:
+                yield []
+                return
+            x, reste = xs[0], xs[1:]
+            for p in partitions_ordonnees(reste):
+                for i in range(len(p)):                  # x egal aux variables d'un bloc
+                    yield p[:i] + [[x] + p[i]] + p[i + 1:]
+                for i in range(len(p) + 1):              # x dans un nouveau bloc, a la place i
+                    yield p[:i] + [[x]] + p[i:]
+        try:
+            for p in partitions_ordonnees(vs):
+                sigma = {x: ('?', bloc[0]) for bloc in p for x in bloc[1:]}
+                self.rang_vars = {bloc[0]: i for i, bloc in enumerate(p)}
+                self.cache_lpo = {}
+                s1, t1 = applique(s, sigma), applique(t, sigma)
+                if self.normalise(s1)[-1][0] != self.normalise(t1)[-1][0]:
+                    return False
+            return True
+        finally:
+            self.rang_vars = None
+            self.cache_lpo = {}
+
+    def subsume_eq(self, s, t):
+        """s = t est une instance d'une equation gardee, en une meme position de s et de t (le reste
+        identique) : inutile de la garder."""
+        for e in self.equations:
+            for src, dst in ((e[2], e[3]), (e[3], e[2])):
+                sg = filtre(src, s, {})
+                if sg is not None and filtre(dst, t, sg) is not None:
+                    return True
+        hs, args_s = decompose(s)
+        ht, args_t = decompose(t)
+        if hs == ht and hs[0] == 's' and len(args_s) == len(args_t):
+            diff = [(x, y) for x, y in zip(args_s, args_t) if x != y]
+            if len(diff) == 1:
+                return self.subsume_eq(*diff[0])
+        return False
 
     def lemme(self, chaine):
         """Nouvelle regle a partir d'une chaine s = ... = t (s et t comparables) ; renvoie la regle."""
@@ -557,7 +665,7 @@ class Completion:
         m = {v: i for i, v in enumerate(ordre)}
         ren = lambda x: map_vars(x, lambda i: ('?', m[i]))
         s, t, corps = ren(s), ren(t), ren(corps)
-        if not self.lpo(s, t):
+        if self.lpo(t, s):
             s, t = t, s
         n = len(ordre)
         # chaine d'une seule etape, instance identique d'un axiome ou d'un lemme : on le reprend tel quel
@@ -595,8 +703,10 @@ class Completion:
             return ch, 'ok'
         return ch, 'unorientable'
 
-    def paires_critiques(self, a, b):
-        """Paires critiques de la regle a (gauche l1) avec la regle b (renommee) en une position de l1."""
+    def paires_critiques(self, a, b, ea=False, eb=False):
+        """Paires critiques de la regle a (gauche l1) avec la regle b (renommee) en une position de l1.
+        ea, eb : a, b sont une equation (dans un de ses deux sens) ; la paire n'est gardee que si chaque
+        etape au pic peut decroitre (paire critique ordonnee : pas de droite > gauche pour l'instance)."""
         nom_a, na, l1, r1 = a
         nom_b, nb, l2, r2 = b
         l2r, r2r = map_vars(l2, lambda i: ('?', na + i)), map_vars(r2, lambda i: ('?', na + i))
@@ -608,6 +718,10 @@ class Completion:
                 continue
             pic = applique(l1, sigma)
             gauche = applique(r1, sigma)
+            if ea and self.lpo(gauche, pic):
+                continue
+            if eb and self.lpo(applique(r2r, sigma), applique(l2r, sigma)):
+                continue
             droite = remplace(pic, chemin, applique(r2r, sigma))
             self.ajoute_paire([(gauche, None), (pic, self.instance(a, sigma)),
                                (droite, remplace(pic, chemin, self.instance(b, sigma, na)))])
@@ -625,30 +739,61 @@ class Completion:
             ch, res = self.oriente(chaine)
             if res == 'trivial':
                 continue
-            if res == 'unorientable':
+            est_eq = res == 'unorientable'
+            if est_eq and not self.ordonne:
                 return False, 'equation that cannot be oriented: %s = %s' % (montre(ch[0][0]), montre(ch[-1][0]))
+            if (est_eq and self.subsume_eq(ch[0][0], ch[-1][0])) or (
+                    self.equations and self.joignable_clos(ch[0][0], ch[-1][0])):
+                if self.trace:
+                    print('ground joinable: %s = %s' % (montre(ch[0][0]), montre(ch[-1][0])))
+                continue
             regle = self.lemme(ch)
             crees += 1
             if crees > max_regles:
                 return False, 'limit of %d rules reached' % max_regles
             if self.trace:
-                print('rule %s: %s -> %s' % (regle[0], montre(regle[2]), montre(regle[3])))
-            # inter-reduction : une regle dont la gauche se reecrit par la nouvelle redevient une equation ;
-            # sinon sa droite est normalisee
+                print('%s %s: %s %s %s' % ('equation' if est_eq else 'rule', regle[0], montre(regle[2]),
+                                           '=' if est_eq else '->', montre(regle[3])))
+            nouv_r, nouv_e = ([], [regle]) if est_eq else ([regle], [])
+            # inter-reduction : une regle dont la gauche se reecrit par la nouvelle regle (ou equation)
+            # redevient une equation a traiter ; sinon sa droite est normalisee ; une equation dont un cote
+            # se reecrit redevient aussi une equation a traiter
             gardees = []
             for r in self.regles:
-                if any(not tete and filtre(regle[2], u, {}) is not None for _, u, _, tete in positions(r[2])):
+                if self.reductible_par(r[2], nouv_r, nouv_e):
                     self.ajoute_paire([(r[2], None), (r[3], self.instance(r, {}))])
                     continue
-                cd = self.normalise(r[3], self.regles + [regle])
+                cd = self.normalise(r[3], self.regles + nouv_r, self.equations + nouv_e)
                 if len(cd) > 1:
                     r = self.lemme([(r[2], None), (r[3], self.instance(r, {}))] + cd[1:])
                 gardees.append(r)
-            self.regles = gardees + [regle]
-            for r in self.regles:
-                self.paires_critiques(regle, r)
-                if r is not regle:
-                    self.paires_critiques(r, regle)
+            eqs = []
+            for e in self.equations:
+                if self.reductible_par(e[2], nouv_r, nouv_e) or self.reductible_par(e[3], nouv_r, nouv_e):
+                    self.ajoute_paire([(e[2], None), (e[3], self.instance(e, {}))])
+                    continue
+                eqs.append(e)
+            self.regles = gardees + nouv_r
+            self.equations = eqs + nouv_e
+            if est_eq and variables(regle[2], set()) != variables(regle[3], set()):
+                self.douteux = True
+            # paires critiques de la nouvelle regle (ou des deux sens de la nouvelle equation) avec toutes
+            orientees = [(r, False) for r in self.regles]
+            for e in self.equations:
+                orientees += [(e, True), ((e[0], e[1], e[3], e[2]), True)]
+            nouvelles = [x for x in orientees if x[0] is regle or (est_eq and x[0][0] == regle[0]
+                                                                  and x[0][2] == regle[3])]
+            faites = set()
+            for x in nouvelles:
+                for y in orientees:
+                    for a, b in ((x, y), (y, x)):
+                        if (id(a[0]), id(b[0])) not in faites:
+                            faites.add((id(a[0]), id(b[0])))
+                            self.paires_critiques(a[0], b[0], a[1], b[1])
+        if self.equations:
+            return True, 'ground complete system of %d rules and %d equations (ordered completion), %d critical' \
+                ' pairs processed, %d rules and equations made' % (len(self.regles), len(self.equations),
+                                                                    traitees, crees)
         return True, 'complete system of %d rules, %d critical pairs processed, %d rules made' % (
             len(self.regles), traitees, crees)
 
@@ -733,7 +878,7 @@ def surreduit(l, r, k, regles_, max_etats=20000, max_taille=60, max_reponses=10,
     def normalise(t, hist):
         if comp is None:
             return t, hist
-        ch = comp.normalise(t, regles_)
+        ch = comp.normalise(t, None, [])        # regles seulement (les equations : etapes de surreduction)
         for u, p in ch[1:]:
             hist = (hist, u, p)
         return ch[-1][0], hist
@@ -744,6 +889,7 @@ def surreduit(l, r, k, regles_, max_etats=20000, max_taille=60, max_reponses=10,
             ch.append((applique(u, sigma), None if p is None else applique(p, sigma)))
         return ch[::-1]
     idx = index_regles(regles_)
+    idx_comp = index_regles(comp.regles) if comp is not None else None
     def subsume(w, v):
         """Avec comp : v est une instance de la reponse w, a normalisation pres (w t, mis en forme
         normale, donne v) : v n'apprend rien de plus."""
@@ -756,10 +902,10 @@ def surreduit(l, r, k, regles_, max_etats=20000, max_taille=60, max_reponses=10,
                 theta = t2
         if not set(vars_ordre(('t',) + tuple(w), [])) <= set(theta):
             return False
-        return all(comp.normalise(instancie(wi, theta), regles_)[-1][0] == vi for wi, vi in zip(w, v))
+        return all(comp.normalise(instancie(wi, theta))[-1][0] == vi for wi, vi in zip(w, v))
     def irreductibles(vals, avant=None):
         """Valeurs en forme normale (seulement celles qui ont change depuis avant)."""
-        return comp is None or not any(reductible(x, idx) for j, x in enumerate(vals)
+        return comp is None or not any(reductible(x, idx_comp) for j, x in enumerate(vals)
                                        if avant is None or x != avant[j])
     but = [('?', i) for i in range(k)]
     s0, hs = normalise(l, (None, l, None))
@@ -833,7 +979,7 @@ def reponses_but(l, r, noms, l_txt, r_txt, regles_, comp, fichier, opts):
     try:
         reps, info = surreduit(l, r, len(noms), regles_, opts['max'] if opts['max_donne'] else 2000,
                                opts['taille'], opts['reponses'],
-                               opts['trace'], comp if comp is not None and comp.complet else None)
+                               opts['trace'], comp if comp is not None and comp.complet_clos else None)
     except RecursionError:
         reps, info = [], 'terms nested too deeply'
     ok, ecrits, lemmes_txt = True, [], ''
@@ -901,12 +1047,19 @@ def completion(equations, l, r, opts, texte_script, decide=True):
     exclues = [e[0] for e in equations if e not in po]
     but_po = premier_ordre(l) and premier_ordre(r)
     mots = set(re.findall(r'[A-Za-z0-9_]+', texte_script))
-    comp = Completion(po, [l, r] if but_po else [], opts['precedence'], mots, opts['trace'])
+    comp = Completion(po, [l, r] if but_po else [], opts['precedence'], mots, opts['trace'], opts['ordered'])
     try:
         complet, info = comp.complete(opts['max_regles'], opts['max'])
     except RecursionError:
         complet, info = False, 'terms nested too deeply'
-    comp.complet = complet
+    # comp.complet : systeme convergent (sans equation), pour la surreduction normalisante ; complet : le
+    # systeme decide les buts clos (avec des equations : seulement si chacune a les memes variables des
+    # deux cotes, sinon des instances closes ne seraient pas reecrites)
+    comp.complet = complet and not comp.equations
+    if complet and comp.douteux:
+        info += '; not decisive: an equation has different variables on its two sides'
+        complet = False
+    comp.complet_clos = complet
     print('completion: ' + (info if complet else 'failed (%s)' % info))
     print('precedence: ' + ' > '.join(comp.precedence))
     if exclues:
@@ -915,6 +1068,10 @@ def completion(equations, l, r, opts, texte_script, decide=True):
         if k == 40:
             print('  ... (%d rules)' % len(comp.regles)); break
         print('  %s: %s -> %s' % (nom, montre(g), montre(d)))
+    for k, (nom, _, g, d) in enumerate(comp.equations):
+        if k == 40:
+            print('  ... (%d equations)' % len(comp.equations)); break
+        print('  %s: %s = %s   (ordered)' % (nom, montre(g), montre(d)))
     if not decide:                    # but a variables : seulement les regles (pour la surreduction)
         return comp, None, None
     if not but_po:
@@ -929,8 +1086,8 @@ def completion(equations, l, r, opts, texte_script, decide=True):
             print('incomplete system: rewriting search with the rules')
             return comp, None, None
         if not exclues:
-            print('no proof: different normal forms in a complete system, l = r does not follow from the'
-                  ' equations')
+            print('no proof: different normal forms in a %scomplete system, l = r does not follow from the'
+                  ' equations' % ('ground ' if comp.equations else ''))
             return comp, None, 1
         print('different normal forms (not definitive: some equations are not used by completion)')
         return comp, None, None
@@ -948,7 +1105,7 @@ def completion(equations, l, r, opts, texte_script, decide=True):
 def main(argv):
     args, opts, i = [], {'pl': None, 'trace': False, 'max': 20000, 'taille': 60, 'write': None,
                          'expand': True, 'largeur': False, 'complete': False, 'precedence': [],
-                         'max_regles': 200, 'reponses': 10, 'max_donne': False}, 0
+                         'max_regles': 200, 'reponses': 10, 'max_donne': False, 'ordered': False}, 0
     while i < len(argv):
         if argv[i] == '--pl': opts['pl'] = argv[i + 1]; i += 2
         elif argv[i] == '--max': opts['max'] = int(argv[i + 1]); opts['max_donne'] = True; i += 2
@@ -958,6 +1115,7 @@ def main(argv):
         elif argv[i] == '--no-expand': opts['expand'] = False; i += 1
         elif argv[i] == '--breadth': opts['largeur'] = True; i += 1
         elif argv[i] == '--complete': opts['complete'] = True; i += 1
+        elif argv[i] == '--ordered': opts['ordered'] = True; opts['complete'] = True; i += 1
         elif argv[i] == '--answers': opts['reponses'] = int(argv[i + 1]); i += 2
         elif argv[i] == '--precedence': opts['precedence'] = argv[i + 1].split(','); opts['complete'] = True; i += 2
         elif argv[i] == '--max-rules': opts['max_regles'] = int(argv[i + 1]); opts['complete'] = True; i += 2
@@ -967,7 +1125,7 @@ def main(argv):
     if len(args) != 3:
         print('usage: python3 equational_search.py FILE.prf "l" "r" [--pl PATH_TO_PL] [--max N] [--max-size N] '
               '[--trace] [--write OUT.prf] [--no-expand] [--breadth] [--complete] [--precedence S1,S2,...] '
-              '[--max-rules N] [--answers N]'); return 2
+              '[--max-rules N] [--ordered] [--answers N]'); return 2
     fichier, l_txt, r_txt = args
     if opts['write'] and bc.os.path.exists(opts['write']) and bc.os.path.samefile(opts['write'], fichier):
         print('--write: the output file must differ from the input script'); return 2
@@ -984,7 +1142,9 @@ def main(argv):
         comp = None
         if opts['complete']:
             comp, _, _ = completion(equations, l, r, opts, texte_script, decide=False)
-            regles_ = comp.regles
+            # equations gardees par la completion ordonnee : utilisees dans les deux sens
+            regles_ = comp.regles + [x for nom, n, g, d in comp.equations
+                                     for x in ((nom, n, g, d), (nom, n, d, g))]
         else:
             regles_ = [(nom, n, src, dst) for nom, n, src, dst, _, extra in regles(equations, False)]
         if not all(premier_ordre(t) for t in (l, r)):
@@ -1009,7 +1169,7 @@ def main(argv):
             lemmes_txt = opts.get('lemmes_completion', '')
             if preuve is None:            # pas de decision : recherche avec, en plus, les regles demontrees
                 deja = {e[0] for e in equations}
-                equations += [rg for rg in comp.regles if rg[0] not in deja]
+                equations += [rg for rg in comp.regles + comp.equations if rg[0] not in deja]
     if preuve is None:
         try:
             ch, info = cherche(l, r, regles(equations, opts['expand']), opts['max'], opts['taille'], opts['trace'],

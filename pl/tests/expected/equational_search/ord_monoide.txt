@@ -1,0 +1,19 @@
+completion: ground complete system of 3 rules and 3 equations (ordered completion), 104 critical pairs processed, 6 rules and equations made
+precedence: plus > zero > a > b
+  zero_g: plus zero ?0 -> ?0
+  kb1: plus ?0 zero -> ?0
+  assoc: plus (plus ?0 ?1) ?2 -> plus ?0 (plus ?1 ?2)
+  com: plus ?0 ?1 = plus ?1 ?0   (ordered)
+  kb2: plus ?0 (plus ?1 ?2) = plus ?2 (plus ?0 ?1)   (ordered)
+  kb3: plus ?0 (plus ?1 ?2) = plus ?1 (plus ?0 ?2)   (ordered)
+lemmas used (1):
+& kb2 (^v0 ^v1 ^v2 ($(((plus v0 (plus v1 v2) ; assoc v0 v1 v2) ; com (plus v0 v1) v2)))).
+proof (completion, normal form plus b (plus a a), 4 rewriting steps): $(((((plus (plus a zero) (plus b a) ; assoc a zero (plus b a)) ; plus a (zero_g (plus b a))) ; kb2 b a a) ; kb2 a a b))
+  plus (plus a zero) (plus b a)
+  = plus a (plus zero (plus b a))   [assoc ->]
+  = plus a (plus b a)   [zero_g ->]
+  = plus b (plus a a)   [kb2 ->]
+  = plus a (plus a b)   [kb2 <-]
+faith check: ok
+pl check: ok
+exit code: 0

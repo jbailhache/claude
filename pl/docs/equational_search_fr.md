@@ -110,6 +110,7 @@ code de sortie 2).
 | `--complete` | Complétion de Knuth-Bendix d'abord : but décidé par les formes normales. |
 | `--precedence S1,S2,…` | Précédence des symboles pour `--complete` (le plus grand d'abord). |
 | `--max-rules N` | Arrête la complétion après N règles créées ; 200 par défaut. |
+| `--ordered` | Complétion ordonnée : les équations non orientables (commutativité) sont gardées. |
 | `--answers N` | But avec variables : s'arrête après N réponses ; 10 par défaut. |
 
 ## 3. Sortie et codes de sortie
@@ -510,7 +511,7 @@ Quand le but n'est pas du premier ordre, la recherche continue avec les règles 
 monoïdes, addition de Peano avec `add` définie par récurrence sur son premier argument, …) : les buts
 sont alors décidés aussitôt, avec un « non » définitif, et les lemmes trouvés sont réutilisables. Elle
 est moins utile pour les théories avec commutativité (`plus x y = plus y x` ne peut être orientée par
-aucune LPO), ou dont la complétion ne termine pas.
+aucune LPO : utiliser `--ordered`), ou dont la complétion ne termine pas.
 
 **Exemples.**
 
@@ -598,6 +599,79 @@ precedence: f > g > a
   kb1: f (g (g (f ?0))) -> g (g (f ?0))
 ...
 proof (completion, normal form g (f a), 1 rewriting steps): $((f (g (f a)) ; d a))
+```
+
+### `--ordered`
+
+**Syntaxe.** `--ordered` (sans valeur). Implique `--complete`.
+
+**Ce qu'elle fait.** **Complétion ordonnée** (dite aussi *unfailing*) : une équation qui ne peut pas être
+orientée, comme la commutativité `plus x y = plus y x`, ne fait plus échouer la complétion. Elle est
+gardée comme **équation** (affichée `L = R   (ordered)`), démontrée comme les règles (`& kbN (...)` ou le
+nom de l'axiome), et utilisée dans les deux sens, mais seulement sur les instances qui décroissent pour la
+LPO (*réécriture ordonnée* : `plus a b -> plus b a` quand `plus a b > plus b a`). Les paires critiques sont
+calculées aussi avec les équations (dans les deux sens, seulement pour les chevauchements où les deux
+étapes peuvent décroître). Une nouvelle règle ou équation **joignable sur les termes clos** n'est pas
+gardée : pour chaque ordre entre les valeurs de ses variables (égalités comprises, 4 variables au plus),
+les variables sont comparées selon cet ordre dans la LPO et les deux côtés se réécrivent en un même terme.
+
+Quand il ne reste aucune paire critique, le système est **complet sur les termes clos** : deux termes clos
+sont égaux par les équations si et seulement s'ils ont la même forme normale (la LPO compare tous les
+couples de termes clos). Un but `l = r` sans variable est alors décidé comme avec `--complete` : même
+forme normale, preuve ; formes normales différentes, « non » définitif (code de sortie 1). Une équation
+dont les deux côtés n'ont pas les mêmes variables ne peut pas servir sur toutes les instances closes : le
+système n'est alors pas décisif (`not decisive: …`). Pour les buts avec variables (section 5b), les
+équations sont des étapes de surréduction dans les deux sens, et seules les règles normalisent les termes.
+
+**Quand l'utiliser.** Pour les théories avec commutativité (monoïdes commutatifs, par exemple) :
+`--complete` y échoue (`equation that cannot be oriented`). La complétion ordonnée de
+l'associativité et de la commutativité garde `assoc` comme règle et deux équations, la commutativité et
+la commutativité à gauche `x (y z) = y (x z)` : les formes normales sont alors des sommes triées selon la
+précédence.
+
+**Limites.** La complétion ordonnée ne termine pas toujours, même quand `--complete` échouerait vite :
+pour les groupes abéliens, elle crée sans fin les règles `x (y (inv x)) -> y`, `x (y (z (inv x))) -> y z`,
+… (l'arrêter par `--max-rules` ; des formes normales égales donnent quand même une preuve, sinon la
+recherche continue avec les règles et équations démontrées). Le test de joignabilité close est coûteux
+(environ 1,5 s pour un monoïde commutatif).
+
+**Exemples.**
+
+```
+python3 equational_search.py ../tests/scripts/monoide_commutatif.prf "plus (plus a zero) (plus b a)" "plus a (plus a b)" --ordered --pl ../src/pl-v15
+```
+```
+completion: ground complete system of 3 rules and 3 equations (ordered completion), 104 critical pairs processed, 6 rules and equations made
+precedence: plus > zero > a > b
+  zero_g: plus zero ?0 -> ?0
+  kb1: plus ?0 zero -> ?0
+  assoc: plus (plus ?0 ?1) ?2 -> plus ?0 (plus ?1 ?2)
+  com: plus ?0 ?1 = plus ?1 ?0   (ordered)
+  kb2: plus ?0 (plus ?1 ?2) = plus ?2 (plus ?0 ?1)   (ordered)
+  kb3: plus ?0 (plus ?1 ?2) = plus ?1 (plus ?0 ?2)   (ordered)
+lemmas used (1):
+& kb2 (^v0 ^v1 ^v2 ($(((plus v0 (plus v1 v2) ; assoc v0 v1 v2) ; com (plus v0 v1) v2)))).
+proof (completion, normal form plus b (plus a a), 4 rewriting steps): ...
+faith check: ok
+pl-v15 check: ok
+```
+
+```
+python3 equational_search.py ../tests/scripts/monoide_commutatif.prf "plus a b" "plus a c" --ordered
+```
+```
+...
+normal forms: plus b a and plus c a
+no proof: different normal forms in a ground complete system, l = r does not follow from the equations
+```
+
+```
+python3 equational_search.py ../tests/scripts/groupe_abelien.prf "inv (mul a b)" "mul (inv a) (inv b)" --ordered --max-rules 20
+```
+```
+completion: failed (limit of 20 rules reached)
+...
+proof (3 rewriting steps, 9 terms explored): $((((inv (mul a b) ; inv (kb16 b a)) ; kb6 (mul (inv b) (inv a))) ; com (inv a) (inv b)))
 ```
 
 ## 5b. Buts avec variables

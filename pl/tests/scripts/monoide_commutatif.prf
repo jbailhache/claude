@@ -1,0 +1,6 @@
+# Completion ordonnee (equational_search.py --ordered) : monoide commutatif. La commutativite (et la
+# commutativite a gauche qu'elle engendre avec l'associativite) ne peut pas etre orientee : elle est gardee
+# comme equation, utilisee seulement dans le sens ou l'instance decroit.
+& assoc ^x ^y ^z (plus (plus x y) z = plus x (plus y z)).
+& com ^x ^y (plus x y = plus y x).
+& zero_g ^x (plus zero x = x).

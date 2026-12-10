@@ -280,6 +280,12 @@ rm -f "$TMP/var_ecrit.prf"
 eqs var_ecrit       "$T/groupe.prf" "mul (mul a ?x) ?y" "b" --complete --answers 2 --write "$TMP/var_ecrit.prf"
 if cmp -s "$TMP/var_ecrit.prf" "$ROOT/tests/expected/equational_search/var_ecrit.prf"; then echo "ok   equational_search var_ecrit (script écrit)"
 else echo "FAIL equational_search var_ecrit (script écrit)"; fail=1; fi
+# Completion ordonnee (amelioration 5) : --ordered, equations non orientables (commutativite) gardees
+eqs ord_commutatif  "$T/commutatif.prf" "plus a (plus b zero)" "plus b a" --ordered
+eqs ord_monoide     "$T/monoide_commutatif.prf" "plus (plus a zero) (plus b a)" "plus a (plus a b)" --ordered
+eqs ord_non         "$T/monoide_commutatif.prf" "plus a b" "plus a c" --ordered
+eqs ord_var         "$T/monoide_commutatif.prf" "plus ?x a" "plus a b" --ordered --max 300
+eqs ord_abelien     "$T/groupe_abelien.prf" "inv (mul a b)" "mul (inv a) (inv b)" --ordered --max-rules 20
 rm -f "$TMP/ecrit.prf"
 eqs ecrit           "$T/groupe.prf" "mul (inv a) (mul a b)" "b" --write "$TMP/ecrit.prf"
 if cmp -s "$TMP/ecrit.prf" "$ROOT/tests/expected/equational_search/ecrit.prf"; then echo "ok   equational_search ecrit (script écrit)"

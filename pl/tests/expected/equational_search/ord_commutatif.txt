@@ -1,0 +1,14 @@
+completion: ground complete system of 2 rules and 1 equations (ordered completion), 10 critical pairs processed, 3 rules and equations made
+precedence: plus > zero > a > b
+  zg: plus zero ?0 -> ?0
+  kb1: plus ?0 zero -> ?0
+  com: plus ?0 ?1 = plus ?1 ?0   (ordered)
+lemmas used (1):
+& kb1 (^v0 ($(((plus v0 zero ; com zero v0) ; zg v0)))).
+proof (completion, normal form plus b a, 2 rewriting steps): $(((plus a (plus b zero) ; plus a (kb1 b)) ; com a b))
+  plus a (plus b zero)
+  = plus a b   [kb1 ->]
+  = plus b a   [com ->]
+faith check: ok
+pl check: ok
+exit code: 0

@@ -1,0 +1,14 @@
+completion: ground complete system of 3 rules and 3 equations (ordered completion), 104 critical pairs processed, 6 rules and equations made
+precedence: plus > zero > a > b
+  zero_g: plus zero ?0 -> ?0
+  kb1: plus ?0 zero -> ?0
+  assoc: plus (plus ?0 ?1) ?2 -> plus ?0 (plus ?1 ?2)
+  com: plus ?0 ?1 = plus ?1 ?0   (ordered)
+  kb2: plus ?0 (plus ?1 ?2) = plus ?2 (plus ?0 ?1)   (ordered)
+  kb3: plus ?0 (plus ?1 ?2) = plus ?1 (plus ?0 ?2)   (ordered)
+answer 1: plus b a = plus a b   (x = b)
+proof (narrowing, 1 rewriting steps): $((plus b a ; com b a))
+faith check: ok
+pl check: ok
+1 answer(s), list possibly incomplete (limit of 300 states reached)
+exit code: 0
