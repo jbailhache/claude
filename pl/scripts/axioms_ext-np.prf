@@ -1,0 +1,8 @@
+# Axioms of ext-np.prf (written by python/axioms.py: the axioms and the term definitions they may
+# use; the proofs and the expressions to compute are left out).
+# Axiomes de ext-np.prf (ecrit par python/axioms.py : les axiomes et les definitions de termes qu'ils
+# peuvent utiliser ; les demonstrations et les expressions a calculer sont ecartees).
+
+& DI (I = ^a a).
+& DK (K = ^a ^b a).
+& DS (S = ^a ^b ^c (a c (b c))).

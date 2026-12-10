@@ -39,7 +39,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   de preuve (`recherche.py`). Python 3 sans dépendance ; lancer depuis `python/`.
   `backward_chaining.py` : prototype de recherche automatique par chaînage arrière avec tabulation (clauses de Horn
   `^x… (P1 (… C)) = [*]`, et clauses gardées de D⁺ᵀ `^x… (P1 (… (C = [*])))`, but `l = [*]`) ; `python3 backward_chaining.py FICHIER.prf "l" [--pl ../src/pl-v15]` ;
-  preuve `$(Q1 (… G) ; A t…)` (clause gardée : `$(Q1 (… G) ; A t… ; Q1 (… [*]))`) revérifiée par `faith` et `pl-v15` ; exemple `famille.prf`. Sans symbole
+  preuve `$(Q1 (… G) ; A t…)` (clause gardée : `$(Q1 (… G) ; A t… ; Q1 (… [*]))`) revérifiée par `faith` et `pl-v15` ; exemple `axioms_famille.prf`. Sans symbole
   de fonction (Datalog), termine toujours et « no proof (tabling complete …) » est un non définitif,
   même avec récursion ; sinon arrêt à `--max N` appels + réponses (défaut 100000). `--id` : ancienne
   méthode (approfondissement itératif, `--depth N`). Variables dans le but : `?x`
@@ -49,7 +49,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   une fois (`& lemma1 (...).`). `--why` : en cas d'échec, sous-buts sans réponse et feuilles qu'aucun
   axiome ne conclut (200 lignes au plus). `--term-depth N` : symboles de fonction ; appels plus profonds que N
   généralisés, réponses plus profondes écartées (termine toujours ; « non » définitif si rien n'est écarté).
-  `scripts/clauses.prf` : `"thm (imp p1 p1)" --term-depth 5 --share` retrouve la preuve de `deriv32.prf`
+  `scripts/axioms_clauses.prf` : `"thm (imp p1 p1)" --term-depth 5 --share` retrouve la preuve de `deriv32.prf`
   (AS, AK, MP) en moins d'une seconde ; `--shortest` ou un but `thm ?x` à la profondeur 5 (point fixe complet)
   dépassent plusieurs minutes. Ordre supérieur (`scripts/safe_logic.prf`) : dans
   `MP ^p ^q (prop p (prop q (imp p q (p q))) = I)`, la variable `p` en position de fonction est une prémisse
@@ -69,12 +69,12 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   de N faits, 5000 par défaut, le prédicat reste en chaînage arrière), puis leurs appels consultés dans les faits
   (`reponses_avant`, mis dans la table) : appels clos toujours, appels avec variables seulement en point fixe
   complet (`toutes` : but avec variables, `--shortest`) ; en recherche de la première preuve, donner tous les
-  faits d'un coup à `prop ?x` multiplie les combinaisons (`clauses.prf` `thm (imp p1 p1)` profondeur 5 : plus
+  faits d'un coup à `prop ?x` multiplie les combinaisons (`axioms_clauses.prf` `thm (imp p1 p1)` profondeur 5 : plus
   d'une minute au lieu de 0,07 s). Mêmes réponses et preuves. `safe_logic.prf` avec `--forward prop` :
   `imp p1 p1 --term-depth 4 --exclude p2,p3,bot --shortest` 0,64 s → 0,22 s, `imp ?p ?p` 0,61 s → 0,21 s,
   RPA `?p` profondeur 3 4,4 s → 2,1 s ; recherche de la première preuve un peu plus lente (saturation en plus,
   jusqu'à 1,6 s si elle atteint la limite). `--why` : appel consulté sans fait `no fact (forward saturation)`.
-  Testé par `tests/run_tests.sh` (73 cas, attendus dans `tests/expected/backward_chaining/`, scripts `famille.prf` et `tests/scripts/`).
+  Testé par `tests/run_tests.sh` (73 cas, attendus dans `tests/expected/backward_chaining/`, scripts `axioms_famille.prf` et `tests/scripts/`).
   Guide d'utilisation : `docs/backward_chaining.md` (anglais) et `docs/backward_chaining_fr.md` (français).
   `forward_chaining.py` : chaînage avant (approche 2) ; mêmes clauses, buts, preuves et options que
   `backward_chaining.py` sauf `--id` (`--pl`, `--trace`, `--max N` faits, `--share`, `--shortest`, `--why`,
@@ -83,7 +83,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   moins de passes. Décompositions utilisées : celles dont la conclusion a une signature (tête, arité)
   pertinente (celle du but, puis celles des prémisses, point fixe ; conclusion variable toujours), sinon
   `plus x y z (plus (s x) y (s z))` se lirait avec la conclusion `s z`. Datalog : « no proof (saturation
-  complete …) » définitif (aussi `fonction_infinie.prf`, sans fait). Jointures (point 2) : index des faits par
+  complete …) » définitif (aussi `axioms_fonction_infinie.prf`, sans fait). Jointures (point 2) : index des faits par
   signature de tête et, par position d'argument, par forme de l'argument (position la plus sélective, faits dans
   l'ordre de découverte : mêmes preuves) ; prémisse de la passe précédente d'abord, puis celle qui a le moins de
   candidats ; jointure coupée dès que la conclusion serait écartée, testé sans construire le terme résolu
@@ -96,7 +96,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   du nombre de candidats depuis le point 2 : une combinaison ancien/nouveau pouvait n'être acceptée par aucun
   motif) ; une demande ancienne ne reprend une clause que si une prémisse a la tête d'un fait de la passe
   précédente. Non guidé par le but :
-  `clauses.prf` `"thm (imp p1 p1)" --term-depth 5` 0,05 s (0,6 s avant le point 2), `"thm ?x" --term-depth 5`
+  `axioms_clauses.prf` `"thm (imp p1 p1)" --term-depth 5` 0,05 s (0,6 s avant le point 2), `"thm ?x" --term-depth 5`
   (46 réponses) 0,3 s, `safe_logic.prf` `"imp p1 p1" --term-depth 4 --exclude p2,p3,bot` 0,06 s (1,9 s),
   mais `top (imp p1 F)` à la profondeur 5 atteint la limite de 100 000 faits (chaînage arrière : 0,06 s) ;
   `--term-depth` (point 7) : N porté à la profondeur du but comme en chaînage arrière (avant : peano
@@ -104,7 +104,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   profond que ses instances, l'écarter ne perd rien d'autre ; sans `--magic`, une réponse plus profonde que N
   peut venir d'un fait général (`plus ?a (s zero) ?c` profondeur 3 : 3 réponses, 2 avec `--magic` et en
   chaînage arrière, qui écartent les réponses trop profondes). Mêmes réponses que le chaînage arrière (et
-  `--magic`) sur 9 autres buts avec `--term-depth` (peano, nat, `clauses.prf`, `safe_logic.prf`). `--magic` : saturation guidée par le but (magic sets / magic templates) : demandes (buts avec
+  `--magic`) sur 9 autres buts avec `--term-depth` (peano, nat, `axioms_clauses.prf`, `safe_logic.prf`). `--magic` : saturation guidée par le but (magic sets / magic templates) : demandes (buts avec
   variables, graine = le but) saturées avec les faits, clause appliquée seulement à une demande (toutes ses
   décompositions, via `bc.Index`/`bc.essais`), chaque prémisse atteinte dans la jointure devient une demande
   (généralisée au-delà de `--term-depth`), jointure coupée dès que la conclusion serait écartée ; `--max` compte
@@ -112,22 +112,22 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   réponses que sans `--magic` et que le chaînage arrière (14 buts comparés) ; `top (imp p1 F)` profondeur 5 :
   0,09 s avec ou sans `--exclude p2,p3` (7,6 s avant le point 2) ; `imp (imp (imp ?p bot) bot) ?p top
   --term-depth 3` sans `--exclude` : 0,08 s (sans `--magic` : 1,3 s) ; `safe_logic` `imp p1 p1` : 0,06 s ;
-  `clauses.prf` `thm (imp p1 p1)` : 0,85 s (0,05 s sans) ; `thm ?x` profondeur 5 : 75 s, 5878 demandes
+  `axioms_clauses.prf` `thm (imp p1 p1)` : 0,85 s (0,05 s sans) ; `thm ?x` profondeur 5 : 75 s, 5878 demandes
   (but sans argument clos : `--magic` inutile) ; sans `--term-depth`, demandes infinies possibles
-  (`fonction_infinie.prf`, comme le chaînage arrière). `--shortest` (point 5, aussi avec `--magic`) : mesure (taille, profondeur) gardée
+  (`axioms_fonction_infinie.prf`, comme le chaînage arrière). `--shortest` (point 5, aussi avec `--magic`) : mesure (taille, profondeur) gardée
   pour chaque fait ; fait connu redéduit avec une preuve plus courte → preuve remplacée et fait remis dans le
   delta (passe suivante : les faits qui en dépendent sont reconstruits) ; pas d'arrêt au but (point fixe
   complet) ; pour une réponse, le fait de plus petite mesure parmi ceux qui s'unifient. Mêmes tailles et
   profondeurs que `backward_chaining.py --shortest` (test aléatoire : 90 programmes, 7 buts chacun, avec et sans
-  `--magic`) ; script `tests/scripts/court_avant.prf` (preuve la moins de passes : 5 axiomes ; la plus courte :
-  4, avec propagation). `clauses.prf` `thm (imp p1 p1)` profondeur 5 : 0,17 s (chaînage arrière : plusieurs
+  `--magic`) ; script `tests/scripts/axioms_court_avant.prf` (preuve la moins de passes : 5 axiomes ; la plus courte :
+  4, avec propagation). `axioms_clauses.prf` `thm (imp p1 p1)` profondeur 5 : 0,17 s (chaînage arrière : plusieurs
   minutes) ; chaîne de 60 faits avec `ancestor` transitif : 0,3 s (chaînage arrière 1,5 s). Patch non appliqué
   du point 4 (évaluation par strates, `--strata`, pas de gain général) : `python/forward_chaining_4_strata.patch`.
   `--why` (point 6, aussi avec `--magic`) : explication à partir des faits calculés, même forme que
   `backward_chaining.py --why` (prémisses sans fait, expliquées à leur tour ; toutes les prémisses ont des faits :
   conclusion écartée, raison donnée ; sous-but plus profond que `--term-depth` ou avec un symbole exclu : pas
   expliqué plus loin), puis feuilles et « relevant signatures without any fact » ; 200 lignes au plus,
-  20000 unifications par axiome (`clauses.prf` `thm (imp p1 p2)` profondeur 5 : 0,3 s).
+  20000 unifications par axiome (`axioms_clauses.prf` `thm (imp p1 p2)` profondeur 5 : 0,3 s).
   `--dump SORTIE.prf` (point 9, `ecrit_faits`) : saturation complète (drapeau `complet` : pas d'arrêt au but ;
   preuve affichée inchangée), puis script d'entrée suivi de tous les faits (`sat.ordre`) comme lemmes
   `& factN (...)`, même sans preuve du but ; fait clos : preuve de `C = [*]` (ou `= V`), sous-preuves égales à un
@@ -135,7 +135,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `& factN (^v0 … (...))`, réutilisé dans un autre fait général sous la forme `(factN v0 …)` ; noms `v…`, `fact…`
   sans collision avec le script. Vérifié par faith ; avec `--pl`, fichier relu par pl suivi (copie seulement)
   d'un contrôle par fait (fait avec variables : instance sur les symboles `v0`… et `$(factN v0 …)`, car pl-v12
-  eta-réduit à tort `^v0 (plus zero v0 v0)`). `clauses.prf` `thm (imp p1 p1)` profondeur 5 : 723 faits, 3 s avec `--pl`.
+  eta-réduit à tort `^v0 (plus zero v0 v0)`). `axioms_clauses.prf` `thm (imp p1 p1)` profondeur 5 : 723 faits, 3 s avec `--pl`.
   45 cas dans `tests/expected/forward_chaining/` (+ script écrit, 4 fichiers de faits `dump_*.prf`). Exemples :
   `sh tests/forward_chaining_tests.sh [pl-v1x]` (`pl-v15` par défaut ; 23 exemples et le script écrit, attendus
   dans `tests/expected/forward_chaining_examples/` ; aussi lancé par `tests/run_tests.sh` avec la version testée,
@@ -176,7 +176,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `titre_lemmes`). Groupes : système classique de 10 règles (93 paires, 12 règles créées, 0,04 s),
   `inv (mul a b) = mul (inv b) (inv a)` en une étape `kb7 a b` ; `mul a b = mul b a` : non définitif ;
   `--precedence mul,inv,e` : échec (non orientable), preuve par la recherche avec les lemmes. Scripts
-  `tests/scripts/commutatif.prf` (non orientable) et `divergent.prf` (`f (g^n (f x)) -> g^n (f x)`).
+  `tests/scripts/axioms_commutatif.prf` (non orientable) et `axioms_divergent.prf` (`f (g^n (f x)) -> g^n (f x)`).
   Variables dans le but (amélioration 4, `surreduit`) : `l = r` avec `?x` (premier ordre ; `r` = `[*]` → code 2,
   renvoi vers les chaînages) résolu par surréduction : états (s, t) meilleur d'abord, unification d'un
   sous-terme non variable avec le côté gauche d'une règle, réponse quand s et t s'unifient ; règles de la
@@ -198,8 +198,8 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   formes normales (« non » définitif), sauf équation aux deux côtés de variables différentes (`douteux`).
   Surréduction : équations = étapes dans les deux sens, normalisation et élagage par les règles seules.
   Cache de la LPO (`cache_lpo`), `vars_fs`/`decompose_c` mis en cache. Monoïde commutatif
-  (`tests/scripts/monoide_commutatif.prf`) : 3 règles + 3 équations, 1,2 s ; groupe abélien
-  (`groupe_abelien.prf`) : ne termine pas (`x (y (inv x)) -> y`, … ; 40 règles 3,4 s, 80 règles 56 s),
+  (`tests/scripts/axioms_monoide_commutatif.prf`) : 3 règles + 3 équations, 1,2 s ; groupe abélien
+  (`axioms_groupe_abelien.prf`) : ne termine pas (`x (y (inv x)) -> y`, … ; 40 règles 3,4 s, 80 règles 56 s),
   d'où `--max-rules` à 25 par défaut avec `--ordered` (`MAX_REGLES_ORDONNEE`, 0,1 s ; 200 sinon). Petits
   buts : recherche seule 0,05 s, `--ordered` 1,4 s (coût fixe) ; sommes de 7 termes et plus : seul `--ordered`
   trouve (la recherche atteint 20000 termes).
@@ -224,7 +224,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   b a` 20000 termes 3,2 → 1,1 s ; somme de 7 termes 1,7 → 0,5 s ; `plus a b = plus a c` 8,5 → 2,5 s ;
   `inv ?x = a --complete` 2000 états 8,7 → 3,8 s ; complétion ordonnée 1,4 → 1,2 s (reste : LPO du test de
   joignabilité close, cache vidé à chaque ordre des variables).
-  Exemples `tests/scripts/groupe.prf`, `combinateurs.prf` ; 43 cas dans
+  Exemples `tests/scripts/axioms_groupe.prf`, `axioms_combinateurs.prf` ; 43 cas dans
   `tests/expected/equational_search/` (+ 4 scripts écrits) (`lambda` :
   pas avec `pl-v12`, qui ne calcule pas la conclusion d'une instance d'axiome sous deux lambdas). Guide
   d'utilisation : `docs/equational_search.md` (anglais) et `docs/equational_search_fr.md` (français).
@@ -252,21 +252,21 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `--exclude`, puis sans exclusion, à chaque profondeur, avant `--magic` puis arrière (`--max 20000`) ; équations → `equational_search.py` (un « non »
   des chaînages ne termine pas le plan, `decisif`) ; but équationnel : `--max 2000`, `--complete` (ou
   `--ordered` si permutative), `--ordered` ; variables : surréduction. Mesures pour l'étape 3 : `--max` ne
-  borne pas le temps (`safe_logic` `imp p1 p1` profondeur 3 sans `--exclude` : 33 s, échec) ; `clauses.prf`
+  borne pas le temps (`safe_logic` `imp p1 p1` profondeur 3 sans `--exclude` : 33 s, échec) ; `axioms_clauses.prf`
   profondeur 4 : échec en 3,6 s, profondeur 5 : preuve en 0,06 s.
   Exécution (étape 3, `execute`, `lance_essai`) : chaque essai dans un processus fils (`multiprocessing`
   fork : état global comme `faith.macros`, essai arrêté proprement), sortie capturée (`--verbose` : affichée,
   lignes `  | `), au plus `--time-limit` s (10 par défaut) ; arrêt à la première preuve (réponses pour un but à
   variables ; sortie de l'essai affichée, puis sa ligne de commande) ou à un « non » définitif (`decisif`) ;
   `--pl`, `--share`, `--write` transmises à chaque essai. Code : celui de l'essai qui réussit, 1 sinon.
-  `safe_logic` `imp p1 p1` : essai 2 ; `clauses.prf` : essais 1-2 échouent (3,6 s), essai 3 (`--magic`) ; somme de 8 termes
-  du monoïde commutatif : essai 1 (`--max 2000`) échoue, essai 2 `--ordered` 1,1 s ; `combinateurs.prf` `f a` :
+  `safe_logic` `imp p1 p1` : essai 2 ; `axioms_clauses.prf` : essais 1-2 échouent (3,6 s), essai 3 (`--magic`) ; somme de 8 termes
+  du monoïde commutatif : essai 1 (`--max 2000`) échoue, essai 2 `--ordered` 1,1 s ; `axioms_combinateurs.prf` `f a` :
   « non » des chaînages pas définitif, réécriture à l'essai 3. Le résultat peut dépendre de la vitesse de la
   machine (limite de temps). 25 cas (`pv` : plans ; `pvr` : exécutions avec `--pl`, dont `--time-limit 1`,
   `--verbose`, `--write` ; attendus dans `tests/expected/prove/`). Guide : `docs/prove.md`, `docs/prove_fr.md`.
   Étape 4 : `tests/prove_eval.py [--time-limit S] [--only]` (pas dans `run_tests.sh`, ≈ 4 min) : chaque but des
   cas de test des trois programmes (`run_tests.sh`, `rpa_tests.sh`, `forward_chaining_tests.sh`) lancé par
-  `prove.py` sans option, code comparé au meilleur cas de test. 82 buts (avant `lob_search.prf`) : 62 preuves et 17 « non » comme les
+  `prove.py` sans option, code comparé au meilleur cas de test. 82 buts (avant `axioms_lob_search.prf`) : 62 preuves et 17 « non » comme les
   tests, 3 cas d'erreur des tests traités autrement ; toutes les preuves trouvées. Défaut trouvé et corrigé :
   but sans constante (`imp ?x ?x`) → toutes exclues ; maintenant la première constante (`a.gardee`, `p1`) est
   gardée (cas `constante_gardee`, `run_constante`). 212 s en tout (plan d'alors), surtout les échecs (jusqu'à 47 s : tous
@@ -274,19 +274,38 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `--write` identique au script d'entrée ou `--pl` qui n'est pas un exécutable : refusés d'emblée (code 2,
   cas `ecrit_entree`, `pl_absent`) ; avant, chaque essai refusait et le plan finissait sans preuve (code 1).
   Guide : `--pl`, `--share`, `--write` détaillées (ce qu'elles font, quand les utiliser, exemples).
-  `scripts/lob_search.prf` : théorème de Löb écrit pour la recherche (`lob.prf` : MP `imp [*] = [*]` et inconnues
+  `scripts/axioms_lob_search.prf` : théorème de Löb écrit pour la recherche (`lob.prf` : MP `imp [*] = [*]` et inconnues
   `_`, inutilisables par la recherche) ; MP et nécessitation `A1 ^x (x (nec x) = [*])` en clauses, B1/B2 en
   règles (AI, AK, AS omis), phrase de Löb en deux implications LS1/LS2. `forward_chaining.py … "C" --term-depth 4
   --magic` : 4,7 s (exemple `magic_lob`) ; chaînage arrière profondeur 4 : 23 s, preuve longue. Plan de
   `prove.py` modifié pour lui : sans exclusion, à chaque profondeur N, N+1, N+2, `forward_chaining.py --magic`
   puis chaînage arrière (avant : `--magic` seulement à N+2 après tous les essais en arrière, 100 s ici) ;
-  `prove.py lob_search.prf C` : essai 6 (`--term-depth 4 --magic`), 27 s (cas `pv lob` : plan). `prove_eval.py` :
+  `prove.py axioms_lob_search.prf C` : essai 6 (`--term-depth 4 --magic`), 27 s (cas `pv lob` : plan). `prove_eval.py` :
   83 buts, mêmes résultats plus la preuve de Löb ; 295 s au lieu de 212 (échecs jusqu'à 68 s au lieu de 47) ;
-  `clauses.prf` `thm (imp p1 p1)` trouvé par `--magic` profondeur 5 (essai 3), peano par `--magic` (essai 1).
+  `axioms_clauses.prf` `thm (imp p1 p1)` trouvé par `--magic` profondeur 5 (essai 3), peano par `--magic` (essai 1).
   Patch non appliqué (amélioration 1, gain jugé trop faible par l'auteur) : `python/prove_1_skip.patch`
   (`cd pl && git apply python/prove_1_skip.patch`) : essais sautés quand un essai fini sans preuve ni limite
   en donne déjà le résultat (`Resultat.ecartes`, rien d'écarté pour l'exclusion ou pour la profondeur ;
   chaînage arrière et avant `--magic` = même point fixe borné) ; `prove_eval.py` 240 s au lieu de 295.
+  Axiomes seuls (demande de l'auteur : les scripts de `scripts/` mêlent axiomes et démonstrations, ils ne sont
+  pas faits pour être donnés à `prove.py`) : `python/axioms.py FOO.prf …` écrit `axioms_FOO.prf` à côté
+  (`--check` : dit seulement ce qui est gardé) ; énoncé = de `&` (ou début d'expression) au `.`, sur plusieurs
+  lignes s'il le faut ; axiome = définition contenant `=` (au sommet ou sous des prémisses, clauses gardées),
+  sans opérateur de preuve (`` ; $ / \ ` ? @ ~ | ``, inconnue `_`) ni nom d'axiome ou de théorème défini avant ;
+  définition de terme (sans `=` : `I [*]`, combinateurs, `plus (Y rplus)`) gardée ; théorème
+  (`Step3 $(A3 (nec L) C)`, `conclusion _`) et ligne sans `&` (expression) écartés ; lignes copiées telles
+  quelles avec les commentaires juste au-dessus et les lignes vides séparant les groupes. Pas de copie
+  sans axiome (`fac`, `fact`, `int`, `mu`, `rep`, `eval_preuves`, `skk-new`, `skk-np-b`). 22 scripts
+  `scripts/axioms_*.prf` écrits, relus par `pl-v15` sans erreur. Scripts déjà réduits aux axiomes renommés
+  `axioms_*.prf` (demande de l'auteur ; avant : `clauses.prf`, `lob_search.prf`, `famille.prf`, les 15 de
+  `tests/scripts/` sauf `order.prf` et `reduce_unknown.prf`, sans axiome) ; références mises à jour (scripts
+  de test, attendus, guides, commentaires des programmes courants ; pas dans les copies versionnées ni les
+  patchs). `mp.prf` : point final ajouté à la définition de `MP` (avant, `& A1 …` en faisait partie et `A1`
+  était écarté) ; même sortie de pl. Tests de `prove.py` (`pv`, `pvr`) sur `axioms_safe_logic.prf` au lieu de
+  `safe_logic.prf` (sorties : seul le nom change) ; `prove_eval.py` donne `axioms_FOO.prf` quand il existe
+  (15 buts), mêmes codes. Cas `prove axioms` : `axioms.py` relancé sur une copie de `scripts/`, sortie
+  (`tests/expected/prove/axioms.txt`, les deux `axioms_` de `scripts/` : rien à retirer) et 22 fichiers identiques. `prove.py axioms_lob.prf C` : pas de preuve
+  (MP `imp [*] = [*]`, nécessitation `nec [*] = [*]`, LS équation). Guide : « Give it the axioms only ».
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
   (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` / `pl-v15` (ajoute un test de `-p`). Sorties
   attendues dans `tests/expected/`, remplacées par `tests/expected/<version>/` quand il existe (`pl-v15`

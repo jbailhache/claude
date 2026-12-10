@@ -1,0 +1,9 @@
+# Axioms of ltn.prf (written by python/axioms.py: the axioms and the term definitions they may
+# use; the proofs and the expressions to compute are left out).
+# Axiomes de ltn.prf (ecrit par python/axioms.py : les axiomes et les definitions de termes qu'ils
+# peuvent utiliser ; les demonstrations et les expressions a calculer sont ecartees).
+
+& MP (imp [*] = [*]).
+& Lob ^A (imp (nec (imp (nec A) A)) (nec A) =  [*]).
+& T ^A (imp (nec A) A = [*]).
+& Nec ^A (A (nec A) = [*]).

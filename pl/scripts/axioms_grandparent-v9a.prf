@@ -1,0 +1,8 @@
+# Axioms of grandparent-v9a.prf (written by python/axioms.py: the axioms and the term definitions they may
+# use; the proofs and the expressions to compute are left out).
+# Axiomes de grandparent-v9a.prf (ecrit par python/axioms.py : les axiomes et les definitions de termes qu'ils
+# peuvent utiliser ; les demonstrations et les expressions a calculer sont ecartees).
+
+& gpRule1 ^x ^y ^z ((parent x y (parent y z (grandparent x z))) = [*]). 
+& gpAxiom1 ((parent allan brenda) = [*]).
+& gpAxiom2 ((parent brenda charles) = [*]).

@@ -1,4 +1,4 @@
-# famille.prf sans anc2 : ancestor n'est defini que par la regle recursive a gauche anc3
+# axioms_famille.prf sans anc2 : ancestor n'est defini que par la regle recursive a gauche anc3
 # Exemple pour backward_chaining.py : genealogie avec regles recursives.
 # Faits : parent x y = [*] (x est parent de y).
 & f1 (parent allan brenda = [*]).

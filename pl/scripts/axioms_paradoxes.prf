@@ -1,0 +1,15 @@
+# Axioms of paradoxes.prf (written by python/axioms.py: the axioms and the term definitions they may
+# use; the proofs and the expressions to compute are left out).
+# Axiomes de paradoxes.prf (ecrit par python/axioms.py : les axiomes et les definitions de termes qu'ils
+# peuvent utiliser ; les demonstrations et les expressions a calculer sont ecartees).
+
+& top [*].
+& bot [[*]].
+
+& K [[ '* ]].
+
+# p => (q => p)
+& aku ^p ^q (p (q p) = top).
+
+# (~p => ~p)
+& teu ^p ((p bot) (p bot) = top).

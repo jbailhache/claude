@@ -1,6 +1,6 @@
-attempt 1/3: python3 equational_search.py ../tests/scripts/groupe.prf "mul a b" "mul b a" --max 2000 --pl PL
+attempt 1/3: python3 equational_search.py ../tests/scripts/axioms_groupe.prf "mul a b" "mul b a" --max 2000 --pl PL
   -> no proof found (limit of 2000 terms reached)
-attempt 2/3: python3 equational_search.py ../tests/scripts/groupe.prf "mul a b" "mul b a" --complete --pl PL
+attempt 2/3: python3 equational_search.py ../tests/scripts/axioms_groupe.prf "mul a b" "mul b a" --complete --pl PL
   -> no proof (different normal forms in a complete system), definitive
 completion: complete system of 10 rules, 93 critical pairs processed, 12 rules made
 precedence: inv > mul > e > a > b
@@ -16,5 +16,5 @@ precedence: inv > mul > e > a > b
   kb7: inv (mul ?0 ?1) -> mul (inv ?1) (inv ?0)
 normal forms: mul a b and mul b a
 no proof: different normal forms in a complete system, l = r does not follow from the equations
-definitive "no" by attempt 2: python3 equational_search.py ../tests/scripts/groupe.prf "mul a b" "mul b a" --complete --pl PL
+definitive "no" by attempt 2: python3 equational_search.py ../tests/scripts/axioms_groupe.prf "mul a b" "mul b a" --complete --pl PL
 exit code: 1

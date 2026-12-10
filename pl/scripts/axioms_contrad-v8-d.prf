@@ -1,0 +1,13 @@
+# Axioms of contrad-v8-d.prf (written by python/axioms.py: the axioms and the term definitions they may
+# use; the proofs and the expressions to compute are left out).
+# Axiomes de contrad-v8-d.prf (ecrit par python/axioms.py : les axiomes et les definitions de termes qu'ils
+# peuvent utiliser ; les demonstrations et les expressions a calculer sont ecartees).
+
+# Logical axioms
+& MP ^p ^q (imp p q (p q) = [*]).  # Modus ponens
+& AI ^p (imp p p = [*]).
+& AK ^p ^q (imp p (imp q p) = [*]).
+& AS ^p ^q ^r (imp (imp p (imp q r)) (imp (imp p q) (imp p r)) = [*]).
+
+& Y [[* *] ['* (* *)]].  # Fixed point
+& defc (c = Y [imp * false]).

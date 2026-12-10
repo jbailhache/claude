@@ -1,0 +1,14 @@
+# Axioms of monoid.prf (written by python/axioms.py: the axioms and the term definitions they may
+# use; the proofs and the expressions to compute are left out).
+# Axiomes de monoid.prf (ecrit par python/axioms.py : les axiomes et les definitions de termes qu'ils
+# peuvent utiliser ; les demonstrations et les expressions a calculer sont ecartees).
+
+# Identity element
+& lid ^x (m e x = x).
+& rid ^x (m x e = x).
+
+# Associativity
+& assoc ^x ^y ^z (m (m x y) z = m x (m y z)).
+
+# Unicity of identity element
+& rid2 ^x (m x e2 = x).

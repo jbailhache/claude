@@ -1,4 +1,4 @@
-attempt 1/6: python3 forward_chaining.py ../tests/scripts/peano.prf "plus ?a ?b (s (s zero))" --term-depth 3 --magic --pl PL
+attempt 1/6: python3 forward_chaining.py ../tests/scripts/axioms_peano.prf "plus ?a ?b (s (s zero))" --term-depth 3 --magic --pl PL
   -> 3 answer(s)
 answer 1: plus zero (s (s zero)) (s (s zero))   (a = zero, b = s (s zero))
 proof (depth 1): $(pz (s (s zero)))
@@ -13,5 +13,5 @@ proof (depth 3): $($($(pz zero) (plus (s zero) zero (s zero)) ; ps zero zero zer
 faith check: ok
 pl check: ok
 3 answer(s), full list (saturation complete: 6 facts, 3 demands, 6 passes)
-answers found by attempt 1: python3 forward_chaining.py ../tests/scripts/peano.prf "plus ?a ?b (s (s zero))" --term-depth 3 --magic --pl PL
+answers found by attempt 1: python3 forward_chaining.py ../tests/scripts/axioms_peano.prf "plus ?a ?b (s (s zero))" --term-depth 3 --magic --pl PL
 exit code: 0

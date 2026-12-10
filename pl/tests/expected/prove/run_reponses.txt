@@ -1,4 +1,4 @@
-attempt 1/2: python3 backward_chaining.py famille.prf "ancestor allan ?x" --pl PL
+attempt 1/2: python3 backward_chaining.py axioms_famille.prf "ancestor allan ?x" --pl PL
   -> 7 answer(s)
 answer 1: ancestor allan brenda   (x = brenda)
 proof (depth 2): $(f1 (ancestor allan brenda) ; anc1 allan brenda)
@@ -29,5 +29,5 @@ proof (depth 4): $(f5 ($(f6 ($(f7 (ancestor gina hugo) ; anc1 gina hugo) (ancest
 faith check: ok
 pl check: ok
 7 answer(s), full list (tabling complete: 16 calls, 23 answers, 2 passes)
-answers found by attempt 1: python3 backward_chaining.py famille.prf "ancestor allan ?x" --pl PL
+answers found by attempt 1: python3 backward_chaining.py axioms_famille.prf "ancestor allan ?x" --pl PL
 exit code: 0

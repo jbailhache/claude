@@ -70,62 +70,62 @@ bcw () { # nom script but [options...] : avec --write, compare aussi le script �
   else echo "FAIL backward_chaining $nom (script écrit)"; fail=1; fi
 }
 T=$ROOT/tests/scripts
-bc grandparent      famille.prf "grandparent allan charles"
-bc ancestor_droite  famille.prf "ancestor allan eve"
-bc cousin           famille.prf "cousin charles gina"
-bc non_grandparent  famille.prf "grandparent brenda eve"
-bc non_cousin       famille.prf "cousin dave hugo"
-bc non_ancestor     famille.prf "ancestor eve allan"
-bc ancestor_gauche  "$T/famille_gauche.prf" "ancestor allan eve"
-bc non_ancestor_gauche "$T/famille_gauche.prf" "ancestor eve allan"
+bc grandparent      axioms_famille.prf "grandparent allan charles"
+bc ancestor_droite  axioms_famille.prf "ancestor allan eve"
+bc cousin           axioms_famille.prf "cousin charles gina"
+bc non_grandparent  axioms_famille.prf "grandparent brenda eve"
+bc non_cousin       axioms_famille.prf "cousin dave hugo"
+bc non_ancestor     axioms_famille.prf "ancestor eve allan"
+bc ancestor_gauche  "$T/axioms_famille_gauche.prf" "ancestor allan eve"
+bc non_ancestor_gauche "$T/axioms_famille_gauche.prf" "ancestor eve allan"
 bc grandparent_v9a  ../scripts/grandparent-v9a.prf "grandparent allan charles"
-bc nat              "$T/nat.prf" "nat (s (s zero))"
-bc non_nat          "$T/nat.prf" "nat foo"
-bc limite           "$T/fonction_infinie.prf" "p zero" --max 200
-bc id_ancestor      famille.prf "ancestor allan eve" --id
-bc id_non_ancestor  famille.prf "ancestor eve allan" --id
+bc nat              "$T/axioms_nat.prf" "nat (s (s zero))"
+bc non_nat          "$T/axioms_nat.prf" "nat foo"
+bc limite           "$T/axioms_fonction_infinie.prf" "p zero" --max 200
+bc id_ancestor      axioms_famille.prf "ancestor allan eve" --id
+bc id_non_ancestor  axioms_famille.prf "ancestor eve allan" --id
 # Buts avec variables ?x : toutes les réponses, chacune avec sa preuve vérifiée
-bc var_ancestor     famille.prf "ancestor allan ?x"
-bc var_gauche       "$T/famille_gauche.prf" "ancestor ?x hugo"
-bc var_cousin       famille.prf "cousin ?a ?b"
-bc var_aucune       famille.prf "ancestor ?x ?x"
-bc var_limite       "$T/nat.prf" "nat ?n" --max 12
-bc var_libre        "$T/variables.prf" "egal ?a ?b"
-bc var_renommage    "$T/variables.prf" "p ?a ?b"
-bc var_id           famille.prf "ancestor allan ?x" --id
+bc var_ancestor     axioms_famille.prf "ancestor allan ?x"
+bc var_gauche       "$T/axioms_famille_gauche.prf" "ancestor ?x hugo"
+bc var_cousin       axioms_famille.prf "cousin ?a ?b"
+bc var_aucune       axioms_famille.prf "ancestor ?x ?x"
+bc var_limite       "$T/axioms_nat.prf" "nat ?n" --max 12
+bc var_libre        "$T/axioms_variables.prf" "egal ?a ?b"
+bc var_renommage    "$T/axioms_variables.prf" "p ?a ?b"
+bc var_id           axioms_famille.prf "ancestor allan ?x" --id
 # Preuve la plus courte (--shortest) : sans l'option, la première preuve trouvée est plus longue
-bc court_premiere   "$T/court.prf" "ch z d"
-bc court            "$T/court.prf" "ch z d" --shortest
-bc court_var        "$T/court.prf" "ch ?x d" --shortest
-bc court_non        "$T/court.prf" "ch d a" --shortest
-bc court_id         "$T/court.prf" "ch z d" --shortest --id
+bc court_premiere   "$T/axioms_court.prf" "ch z d"
+bc court            "$T/axioms_court.prf" "ch z d" --shortest
+bc court_var        "$T/axioms_court.prf" "ch ?x d" --shortest
+bc court_non        "$T/axioms_court.prf" "ch d a" --shortest
+bc court_id         "$T/axioms_court.prf" "ch z d" --shortest --id
 # Écriture du résultat dans un script (--write), relu par la version testée
-bcw ecrit           famille.prf "grandparent allan charles"
-bcw ecrit_var       "$T/court.prf" "ch ?x d" --shortest
+bcw ecrit           axioms_famille.prf "grandparent allan charles"
+bcw ecrit_var       "$T/axioms_court.prf" "ch ?x d" --shortest
 # Partage des sous-preuves (--share) : lemmes & lemma1 (...).
-bc partage          "$T/partage.prf" "common brenda charles eve" --share
-bc partage_var      famille.prf "ancestor ?x eve" --share
-bc partage_aucun    famille.prf "grandparent allan charles" --share
-bc partage_id       famille.prf "grandparent allan charles" --share --id
-bcw partage_ecrit   "$T/court.prf" "ch ?x d" --shortest --share
+bc partage          "$T/axioms_partage.prf" "common brenda charles eve" --share
+bc partage_var      axioms_famille.prf "ancestor ?x eve" --share
+bc partage_aucun    axioms_famille.prf "grandparent allan charles" --share
+bc partage_id       axioms_famille.prf "grandparent allan charles" --share --id
+bcw partage_ecrit   "$T/axioms_court.prf" "ch ?x d" --shortest --share
 # Explication d'un « non » (--why) : sous-buts en échec et feuilles qu'aucun axiome ne conclut
-bc why_gp           famille.prf "grandparent brenda eve" --why
-bc why_ancestor     famille.prf "ancestor eve allan" --why
-bc why_var          "$T/court.prf" "ch d ?y" --why
-bc why_limite       "$T/fonction_infinie.prf" "p zero" --max 8 --why
-bc why_coupe        "$T/fonction_infinie.prf" "p zero" --max 300 --why
-bc why_oui          famille.prf "grandparent allan charles" --why
-bc why_id           famille.prf "ancestor eve allan" --why --id
+bc why_gp           axioms_famille.prf "grandparent brenda eve" --why
+bc why_ancestor     axioms_famille.prf "ancestor eve allan" --why
+bc why_var          "$T/axioms_court.prf" "ch d ?y" --why
+bc why_limite       "$T/axioms_fonction_infinie.prf" "p zero" --max 8 --why
+bc why_coupe        "$T/axioms_fonction_infinie.prf" "p zero" --max 300 --why
+bc why_oui          axioms_famille.prf "grandparent allan charles" --why
+bc why_id           axioms_famille.prf "ancestor eve allan" --why --id
 # Symboles de fonction (--term-depth N) : appels généralisés, réponses plus profondes écartées
-bc td_non           "$T/fonction_infinie.prf" "p zero" --term-depth 3
-bc td_why           "$T/fonction_infinie.prf" "p zero" --term-depth 3 --why
-bc td_nat           "$T/nat.prf" "nat ?n" --term-depth 4
-bc td_but           "$T/nat.prf" "nat (s (s (s zero)))" --term-depth 1
-bc td_peano         "$T/peano.prf" "plus ?a ?b (s (s zero))" --term-depth 2
-bc td_peano_inf     "$T/peano.prf" "plus ?a (s zero) ?c" --term-depth 3
-bc td_id            "$T/nat.prf" "nat zero" --term-depth 3 --id
-# Clauses gardées ^x… (P1 (… (C = [*]))) de D+T (scripts/clauses.prf) : preuve $(D G ; A t… ; D [*])
-C=../scripts/clauses.prf
+bc td_non           "$T/axioms_fonction_infinie.prf" "p zero" --term-depth 3
+bc td_why           "$T/axioms_fonction_infinie.prf" "p zero" --term-depth 3 --why
+bc td_nat           "$T/axioms_nat.prf" "nat ?n" --term-depth 4
+bc td_but           "$T/axioms_nat.prf" "nat (s (s (s zero)))" --term-depth 1
+bc td_peano         "$T/axioms_peano.prf" "plus ?a ?b (s (s zero))" --term-depth 2
+bc td_peano_inf     "$T/axioms_peano.prf" "plus ?a (s zero) ?c" --term-depth 3
+bc td_id            "$T/axioms_nat.prf" "nat zero" --term-depth 3 --id
+# Clauses gardées ^x… (P1 (… (C = [*]))) de D+T (scripts/axioms_clauses.prf) : preuve $(D G ; A t… ; D [*])
+C=../scripts/axioms_clauses.prf
 bc gardee_prop      $C "prop (imp p1 (imp p1 p1))"
 bc gardee_ak        $C "thm (imp p1 (imp p1 p1))" --term-depth 4
 bc gardee_premiere  $C "thm (imp p1 (imp p1 p1))"   # arrêt à la première réponse (MP sans fin)
@@ -150,13 +150,13 @@ bcw top_mp          $H "top (imp p1 ($F))" --term-depth 5 --exclude p2,p3 --shar
 bc top_non          $H "$F" --term-depth 3 --exclude p2,p3
 bc top_mauvais      $H "$F" bot
 # --forward (point 8) : predicats satures en avant, consultes par le chainage arriere
-bc fw_trace         famille.prf "grandparent allan charles" --forward parent --trace
-bc fw_why           famille.prf "ancestor eve allan" --forward parent --why
+bc fw_trace         axioms_famille.prf "grandparent allan charles" --forward parent --trace
+bc fw_why           axioms_famille.prf "ancestor eve allan" --forward parent --why
 bc fw_safe          $H "imp p1 p1" --term-depth 4 --exclude p2,p3,bot --forward prop --share
 bc fw_court         $H "imp p1 p1" --term-depth 4 --exclude p2,p3,bot --forward prop --shortest --share
 bc fw_var           $H "imp ?p ?p" --term-depth 4 --exclude p2,p3,bot --forward prop
 bc fw_max           $H "top (imp p1 (imp (imp (imp p1 bot) bot) p1))" --term-depth 5 --exclude p2,p3 --forward prop --forward-max 100
-bc fw_id            famille.prf "ancestor eve allan" --forward parent --id
+bc fw_id            axioms_famille.prf "ancestor eve allan" --forward parent --id
 # Chaînage avant (python/forward_chaining.py, approche 2) : saturation semi-naïve à partir des faits,
 # mêmes clauses et mêmes preuves ; attendus dans tests/expected/forward_chaining/
 fc () { # nom script but [options...]
@@ -167,52 +167,52 @@ fc () { # nom script but [options...]
   sed -e "s/^$VER check/pl check/" -e "s#$TMP/##" "$TMP/bc" > "$TMP/out"
   if cmp -s "$TMP/out" "$exp"; then echo "ok   forward_chaining $nom"; else echo "FAIL forward_chaining $nom"; fail=1; fi
 }
-fc grandparent      famille.prf "grandparent allan charles"
-fc cousin           famille.prf "cousin charles gina"
-fc non              famille.prf "grandparent brenda eve"
-fc var              famille.prf "ancestor allan ?x"
-fc gauche           "$T/famille_gauche.prf" "ancestor allan eve"
-fc partage          "$T/partage.prf" "common brenda charles eve" --share
-fc trace            "$T/nat.prf" "nat (s (s zero))" --trace
-fc peano            "$T/peano.prf" "plus ?a ?b (s (s zero))" --term-depth 2
-fc peano_td1        "$T/peano.prf" "plus ?a ?b (s (s zero))" --term-depth 1
-fc sans_fait        "$T/fonction_infinie.prf" "p zero"
-fc limite           "$T/nat.prf" "nat ?n" --max 3
-fc deriv32          ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --share
+fc grandparent      axioms_famille.prf "grandparent allan charles"
+fc cousin           axioms_famille.prf "cousin charles gina"
+fc non              axioms_famille.prf "grandparent brenda eve"
+fc var              axioms_famille.prf "ancestor allan ?x"
+fc gauche           "$T/axioms_famille_gauche.prf" "ancestor allan eve"
+fc partage          "$T/axioms_partage.prf" "common brenda charles eve" --share
+fc trace            "$T/axioms_nat.prf" "nat (s (s zero))" --trace
+fc peano            "$T/axioms_peano.prf" "plus ?a ?b (s (s zero))" --term-depth 2
+fc peano_td1        "$T/axioms_peano.prf" "plus ?a ?b (s (s zero))" --term-depth 1
+fc sans_fait        "$T/axioms_fonction_infinie.prf" "p zero"
+fc limite           "$T/axioms_nat.prf" "nat ?n" --max 3
+fc deriv32          ../scripts/axioms_clauses.prf "thm (imp p1 p1)" --term-depth 5 --share
 fc safe_mp          ../scripts/safe_logic.prf "imp p1 p1" --term-depth 4 --exclude p2,p3,bot --share
 fc rpa              ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" top --term-depth 3 --exclude p2,p3
 fc rpa_var          ../scripts/safe_logic.prf "imp (imp (imp ?p bot) bot) ?p" top --term-depth 3 --exclude p2,p3
-fc option           famille.prf "ancestor eve allan" --id
+fc option           axioms_famille.prf "ancestor eve allan" --id
 # --magic : saturation guidee par le but (magic sets)
-fc magic_trace      famille.prf "grandparent allan charles" --magic --trace
-fc magic_non        famille.prf "grandparent brenda eve" --magic
-fc magic_var        famille.prf "ancestor allan ?x" --magic
-fc magic_peano      "$T/peano.prf" "plus ?a ?b (s (s zero))" --term-depth 2 --magic
-fc magic_limite     "$T/fonction_infinie.prf" "p zero" --magic --max 50
-fc magic_deriv32    ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --share --magic
+fc magic_trace      axioms_famille.prf "grandparent allan charles" --magic --trace
+fc magic_non        axioms_famille.prf "grandparent brenda eve" --magic
+fc magic_var        axioms_famille.prf "ancestor allan ?x" --magic
+fc magic_peano      "$T/axioms_peano.prf" "plus ?a ?b (s (s zero))" --term-depth 2 --magic
+fc magic_limite     "$T/axioms_fonction_infinie.prf" "p zero" --magic --max 50
+fc magic_deriv32    ../scripts/axioms_clauses.prf "thm (imp p1 p1)" --term-depth 5 --share --magic
 fc magic_safe_mp    ../scripts/safe_logic.prf "imp p1 p1" --term-depth 4 --exclude p2,p3,bot --share --magic
 fc magic_rpa_var    ../scripts/safe_logic.prf "imp (imp (imp ?p bot) bot) ?p" top --term-depth 3 --magic
 fc magic_ak_rpa     ../scripts/safe_logic.prf "top (imp p1 (imp (imp (imp p1 bot) bot) p1))" --term-depth 5 --magic
 # faits clos (point 3) : chaine de 40 faits
-fc chaine           "$T/chaine.prf" "ancestor n0 n40" --share
-fc magic_chaine     "$T/chaine.prf" "ancestor n0 n40" --share --magic
+fc chaine           "$T/axioms_chaine.prf" "ancestor n0 n40" --share
+fc magic_chaine     "$T/axioms_chaine.prf" "ancestor n0 n40" --share --magic
 # --shortest (point 5) : la preuve qui a le moins de passes n'est pas la plus courte ; propagation
-fc court_premiere   "$T/court_avant.prf" "s"
-fc court            "$T/court_avant.prf" "s" --shortest --trace
-fc court_magic      "$T/court_avant.prf" "s" --shortest --magic
-fc court_var        "$T/court.prf" "ch ?x d" --shortest
-fc court_non        "$T/court.prf" "ch d a" --shortest
-fc court_deriv32    ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --shortest --share
+fc court_premiere   "$T/axioms_court_avant.prf" "s"
+fc court            "$T/axioms_court_avant.prf" "s" --shortest --trace
+fc court_magic      "$T/axioms_court_avant.prf" "s" --shortest --magic
+fc court_var        "$T/axioms_court.prf" "ch ?x d" --shortest
+fc court_non        "$T/axioms_court.prf" "ch d a" --shortest
+fc court_deriv32    ../scripts/axioms_clauses.prf "thm (imp p1 p1)" --term-depth 5 --shortest --share
 # --why (point 6) : explication d'un echec a partir des faits calcules
-fc why_ancestor     famille.prf "ancestor eve allan" --why
-fc why_var          "$T/court.prf" "ch d ?y" --why
-fc why_oui          famille.prf "grandparent allan charles" --why
-fc why_limite       "$T/nat.prf" "nat (s (s (s zero)))" --max 3 --why
-fc why_td           ../scripts/clauses.prf "thm (imp p1 p2)" --term-depth 5 --why
+fc why_ancestor     axioms_famille.prf "ancestor eve allan" --why
+fc why_var          "$T/axioms_court.prf" "ch d ?y" --why
+fc why_oui          axioms_famille.prf "grandparent allan charles" --why
+fc why_limite       "$T/axioms_nat.prf" "nat (s (s (s zero)))" --max 3 --why
+fc why_td           ../scripts/axioms_clauses.prf "thm (imp p1 p2)" --term-depth 5 --why
 fc why_exclude      ../scripts/safe_logic.prf "imp p1 p2" --term-depth 3 --exclude p2,p3,bot --why
-fc why_magic        famille.prf "ancestor eve allan" --magic --why
+fc why_magic        axioms_famille.prf "ancestor eve allan" --magic --why
 rm -f "$TMP/ecrit.prf"
-fc ecrit            famille.prf "grandparent allan charles" --write "$TMP/ecrit.prf"
+fc ecrit            axioms_famille.prf "grandparent allan charles" --write "$TMP/ecrit.prf"
 if cmp -s "$TMP/ecrit.prf" "$ROOT/tests/expected/forward_chaining/ecrit.prf"; then echo "ok   forward_chaining ecrit (script écrit)"
 else echo "FAIL forward_chaining ecrit (script écrit)"; fail=1; fi
 # --dump (point 9) : tous les faits calcules ecrits comme lemmes & factN (...), relus par pl
@@ -222,9 +222,9 @@ fcd () { # nom script but [options...] : comme fc, puis compare le fichier ecrit
   if cmp -s "$TMP/$nom.prf" "$ROOT/tests/expected/forward_chaining/$nom.prf"; then echo "ok   forward_chaining $nom (faits écrits)"
   else echo "FAIL forward_chaining $nom (faits écrits)"; fail=1; fi
 }
-fcd dump_famille    famille.prf "ancestor ?x ?y"
-fcd dump_non        famille.prf "ancestor eve allan"
-fcd dump_peano      "$T/peano.prf" "plus ?a ?b (s (s zero))" --term-depth 3
+fcd dump_famille    axioms_famille.prf "ancestor ?x ?y"
+fcd dump_non        axioms_famille.prf "ancestor eve allan"
+fcd dump_peano      "$T/axioms_peano.prf" "plus ?a ?b (s (s zero))" --term-depth 3
 fcd dump_top        ../scripts/safe_logic.prf "imp (imp (imp ?p bot) bot) ?p" top --term-depth 3 --exclude p2,p3 --magic
 # Recherche équationnelle (python/equational_search.py) : buts l = r par réécriture
 eqs () { # nom script l r [options...] : comme bc, attendu dans tests/expected/equational_search/
@@ -235,75 +235,89 @@ eqs () { # nom script l r [options...] : comme bc, attendu dans tests/expected/e
   sed -e "s/^$VER check/pl check/" -e "s#$TMP/##" "$TMP/bc" > "$TMP/out"
   if cmp -s "$TMP/out" "$exp"; then echo "ok   equational_search $nom"; else echo "FAIL equational_search $nom"; fail=1; fi
 }
-eqs groupe          "$T/groupe.prf" "mul (inv a) (mul a b)" "b"
-eqs groupe_long     "$T/groupe.prf" "mul (mul a b) (mul (inv b) (inv a))" "e"
-eqs cote_droit      "$T/groupe.prf" "b" "mul (inv a) (mul a b)"
+eqs groupe          "$T/axioms_groupe.prf" "mul (inv a) (mul a b)" "b"
+eqs groupe_long     "$T/axioms_groupe.prf" "mul (mul a b) (mul (inv b) (inv a))" "e"
+eqs cote_droit      "$T/axioms_groupe.prf" "b" "mul (inv a) (mul a b)"
 # Réécriture sous des lambdas : pl-v12 ne calcule pas la conclusion d'une instance d'axiome placée
 # sous deux lambdas ([[assoc (inv '*) '* *]]) et bloque la chaîne ; accepté depuis pl-v13 (et par faith)
 if [ "$VER" != pl-v12 ]; then
-  eqs lambda        "$T/groupe.prf" "^y ^w (mul (inv y) (mul y w))" "^y ^w w"
+  eqs lambda        "$T/axioms_groupe.prf" "^y ^w (mul (inv y) (mul y w))" "^y ^w w"
 fi
-eqs trivial         "$T/groupe.prf" "[*] a" "a"
-eqs non             "$T/groupe.prf" "mul a b" "mul b a" --max-size 9
-eqs limite          "$T/groupe.prf" "mul (inv a) (mul a b)" "b" --max 3
-eqs combinateurs    "$T/combinateurs.prf" "s k k a" "a"
-eqs peano           "$T/combinateurs.prf" "add (suc (suc zero)) (suc zero)" "suc (suc (suc zero))"
-eqs etoile          "$T/combinateurs.prf" "f a" "[*]"
-eqs horn            famille.prf "grandparent allan charles" "[*]"
-eqs variables       "$T/groupe.prf" "mul a ?x" "a"
+eqs trivial         "$T/axioms_groupe.prf" "[*] a" "a"
+eqs non             "$T/axioms_groupe.prf" "mul a b" "mul b a" --max-size 9
+eqs limite          "$T/axioms_groupe.prf" "mul (inv a) (mul a b)" "b" --max 3
+eqs combinateurs    "$T/axioms_combinateurs.prf" "s k k a" "a"
+eqs peano           "$T/axioms_combinateurs.prf" "add (suc (suc zero)) (suc zero)" "suc (suc (suc zero))"
+eqs etoile          "$T/axioms_combinateurs.prf" "f a" "[*]"
+eqs horn            axioms_famille.prf "grandparent allan charles" "[*]"
+eqs variables       "$T/axioms_groupe.prf" "mul a ?x" "a"
 # Sens expansifs (amelioration 1 : x -> mul x e, e -> mul (inv ?x) ?x) et recherche meilleur d'abord
 # (amelioration 3) ; --breadth : en largeur niveau par niveau (chaine la plus courte) ; --no-expand
-eqs inverse         "$T/groupe.prf" "inv (inv a)" "a"
-eqs inverse_e       "$T/groupe.prf" "inv e" "e"
-eqs inverse_mul     "$T/groupe.prf" "inv (mul a b)" "mul (inv b) (inv a)"
-eqs largeur         "$T/groupe.prf" "inv (inv a)" "a" --breadth
-eqs sans_expansion  "$T/groupe.prf" "inv (inv a)" "a" --no-expand
-eqs option          "$T/groupe.prf" "inv (inv a)" "a" --depth 3
+eqs inverse         "$T/axioms_groupe.prf" "inv (inv a)" "a"
+eqs inverse_e       "$T/axioms_groupe.prf" "inv e" "e"
+eqs inverse_mul     "$T/axioms_groupe.prf" "inv (mul a b)" "mul (inv b) (inv a)"
+eqs largeur         "$T/axioms_groupe.prf" "inv (inv a)" "a" --breadth
+eqs sans_expansion  "$T/axioms_groupe.prf" "inv (inv a)" "a" --no-expand
+eqs option          "$T/axioms_groupe.prf" "inv (inv a)" "a" --depth 3
 # Completion de Knuth-Bendix (amelioration 2) : --complete, --precedence, --max-rules
-eqs kb_groupe       "$T/groupe.prf" "inv (mul a b)" "mul (inv b) (inv a)" --complete
-eqs kb_non          "$T/groupe.prf" "mul a b" "mul b a" --complete
-eqs kb_peano        "$T/combinateurs.prf" "add (suc zero) (suc zero)" "add zero (suc (suc zero))" --complete
-eqs kb_precedence   "$T/groupe.prf" "inv (mul a b)" "mul (inv b) (inv a)" --precedence mul,inv,e
-eqs kb_commutatif   "$T/commutatif.prf" "plus a zero" "a" --complete
-eqs kb_divergent    "$T/divergent.prf" "f (g (f a))" "g (f a)" --max-rules 5
+eqs kb_groupe       "$T/axioms_groupe.prf" "inv (mul a b)" "mul (inv b) (inv a)" --complete
+eqs kb_non          "$T/axioms_groupe.prf" "mul a b" "mul b a" --complete
+eqs kb_peano        "$T/axioms_combinateurs.prf" "add (suc zero) (suc zero)" "add zero (suc (suc zero))" --complete
+eqs kb_precedence   "$T/axioms_groupe.prf" "inv (mul a b)" "mul (inv b) (inv a)" --precedence mul,inv,e
+eqs kb_commutatif   "$T/axioms_commutatif.prf" "plus a zero" "a" --complete
+eqs kb_divergent    "$T/axioms_divergent.prf" "f (g (f a))" "g (f a)" --max-rules 5
 rm -f "$TMP/kb_ecrit.prf"
-eqs kb_ecrit        "$T/groupe.prf" "mul (inv (inv a)) b" "mul a b" --complete --write "$TMP/kb_ecrit.prf"
+eqs kb_ecrit        "$T/axioms_groupe.prf" "mul (inv (inv a)) b" "mul a b" --complete --write "$TMP/kb_ecrit.prf"
 if cmp -s "$TMP/kb_ecrit.prf" "$ROOT/tests/expected/equational_search/kb_ecrit.prf"; then echo "ok   equational_search kb_ecrit (script écrit)"
 else echo "FAIL equational_search kb_ecrit (script écrit)"; fail=1; fi
 # Variables dans le but (amelioration 4) : surreduction (normalisante avec --complete)
-eqs var_groupe      "$T/groupe.prf" "mul ?x a" "e" --complete
-eqs var_deux        "$T/groupe.prf" "mul ?x ?y" "e" --complete
-eqs var_peano       "$T/combinateurs.prf" "add ?x ?y" "suc (suc zero)" --complete
-eqs var_reponses    "$T/combinateurs.prf" "add ?x (suc zero)" "suc (suc zero)" --answers 3
-eqs var_etoile      famille.prf "ancestor ?x" "[*]"
+eqs var_groupe      "$T/axioms_groupe.prf" "mul ?x a" "e" --complete
+eqs var_deux        "$T/axioms_groupe.prf" "mul ?x ?y" "e" --complete
+eqs var_peano       "$T/axioms_combinateurs.prf" "add ?x ?y" "suc (suc zero)" --complete
+eqs var_reponses    "$T/axioms_combinateurs.prf" "add ?x (suc zero)" "suc (suc zero)" --answers 3
+eqs var_etoile      axioms_famille.prf "ancestor ?x" "[*]"
 rm -f "$TMP/var_ecrit.prf"
-eqs var_ecrit       "$T/groupe.prf" "mul (mul a ?x) ?y" "b" --complete --answers 2 --write "$TMP/var_ecrit.prf"
+eqs var_ecrit       "$T/axioms_groupe.prf" "mul (mul a ?x) ?y" "b" --complete --answers 2 --write "$TMP/var_ecrit.prf"
 if cmp -s "$TMP/var_ecrit.prf" "$ROOT/tests/expected/equational_search/var_ecrit.prf"; then echo "ok   equational_search var_ecrit (script écrit)"
 else echo "FAIL equational_search var_ecrit (script écrit)"; fail=1; fi
 # Completion ordonnee (amelioration 5) : --ordered, equations non orientables (commutativite) gardees
-eqs ord_commutatif  "$T/commutatif.prf" "plus a (plus b zero)" "plus b a" --ordered
-eqs ord_monoide     "$T/monoide_commutatif.prf" "plus (plus a zero) (plus b a)" "plus a (plus a b)" --ordered
-eqs ord_non         "$T/monoide_commutatif.prf" "plus a b" "plus a c" --ordered
-eqs ord_var         "$T/monoide_commutatif.prf" "plus ?x a" "plus a b" --ordered --max 300
-eqs ord_abelien     "$T/groupe_abelien.prf" "inv (mul a b)" "mul (inv a) (inv b)" --ordered --max-rules 20
-eqs ord_defaut      "$T/groupe_abelien.prf" "mul a (mul b (inv a))" "b" --ordered
+eqs ord_commutatif  "$T/axioms_commutatif.prf" "plus a (plus b zero)" "plus b a" --ordered
+eqs ord_monoide     "$T/axioms_monoide_commutatif.prf" "plus (plus a zero) (plus b a)" "plus a (plus a b)" --ordered
+eqs ord_non         "$T/axioms_monoide_commutatif.prf" "plus a b" "plus a c" --ordered
+eqs ord_var         "$T/axioms_monoide_commutatif.prf" "plus ?x a" "plus a b" --ordered --max 300
+eqs ord_abelien     "$T/axioms_groupe_abelien.prf" "inv (mul a b)" "mul (inv a) (inv b)" --ordered --max-rules 20
+eqs ord_defaut      "$T/axioms_groupe_abelien.prf" "mul a (mul b (inv a))" "b" --ordered
 # Options reprises des autres prototypes (amelioration 6) : --why, --share, script ecrit relu comme bibliotheque
-eqs why_expand      "$T/groupe.prf" "inv (inv a)" "a" --no-expand --why
-eqs why_taille      "$T/groupe.prf" "mul a (mul b (mul a b))" "e" --why --max-size 9 --max 3000
-eqs share_var       "$T/groupe.prf" "mul (mul a ?x) ?y" "b" --complete --answers 3 --share
+eqs why_expand      "$T/axioms_groupe.prf" "inv (inv a)" "a" --no-expand --why
+eqs why_taille      "$T/axioms_groupe.prf" "mul a (mul b (mul a b))" "e" --why --max-size 9 --max 3000
+eqs share_var       "$T/axioms_groupe.prf" "mul (mul a ?x) ?y" "b" --complete --answers 3 --share
 rm -f "$TMP/share_ecrit.prf"
-eqs share_ecrit     "$T/monoide_commutatif.prf" "plus (plus a (plus b c)) (plus (plus d e) (plus a b))" "plus (plus b a) (plus (plus e d) (plus (plus c b) a))" --ordered --share --write "$TMP/share_ecrit.prf"
+eqs share_ecrit     "$T/axioms_monoide_commutatif.prf" "plus (plus a (plus b c)) (plus (plus d e) (plus a b))" "plus (plus b a) (plus (plus e d) (plus (plus c b) a))" --ordered --share --write "$TMP/share_ecrit.prf"
 if cmp -s "$TMP/share_ecrit.prf" "$ROOT/tests/expected/equational_search/share_ecrit.prf"; then echo "ok   equational_search share_ecrit (script écrit)"
 else echo "FAIL equational_search share_ecrit (script écrit)"; fail=1; fi
 eqs bibliotheque    "$ROOT/tests/expected/equational_search/kb_ecrit.prf" "mul (inv (inv a)) (inv (inv b))" "mul a b"
 rm -f "$TMP/ecrit.prf"
-eqs ecrit           "$T/groupe.prf" "mul (inv a) (mul a b)" "b" --write "$TMP/ecrit.prf"
+eqs ecrit           "$T/axioms_groupe.prf" "mul (inv a) (mul a b)" "b" --write "$TMP/ecrit.prf"
 if cmp -s "$TMP/ecrit.prf" "$ROOT/tests/expected/equational_search/ecrit.prf"; then echo "ok   equational_search ecrit (script écrit)"
 else echo "FAIL equational_search ecrit (script écrit)"; fail=1; fi
 # Fonction recherche_preuve des trois programmes (résultat structuré, pour les enchaîner)
 python3 "$ROOT/tests/scripts/recherche_preuve.py" "$BIN" > "$TMP/api" 2>&1
 if cmp -s "$TMP/api" "$ROOT/tests/expected/recherche_preuve/api.txt"; then echo "ok   recherche_preuve api"
 else echo "FAIL recherche_preuve api"; fail=1; fi
+# Axiomes seuls (python/axioms.py) : scripts/axioms_*.prf, données de prove.py, à jour avec les scripts
+# copies écrites retirées (axioms_FOO.prf dont FOO.prf existe), scripts déjà réduits aux axiomes gardés
+mkdir "$TMP/ax"; cp "$ROOT"/scripts/*.prf "$TMP/ax/"
+for f in "$TMP"/ax/axioms_*.prf; do
+  b=$(basename "$f"); [ -f "$TMP/ax/${b#axioms_}" ] && rm -f "$f"
+done
+python3 axioms.py "$TMP"/ax/*.prf > "$TMP/axout" 2>&1
+echo "exit code: $?" >> "$TMP/axout"
+ok=1
+sed "s#$TMP/ax/##g" "$TMP/axout" | cmp -s - "$ROOT/tests/expected/prove/axioms.txt" || ok=0
+for f in "$ROOT"/scripts/axioms_*.prf "$TMP"/ax/axioms_*.prf; do
+  cmp -s "$ROOT/scripts/$(basename "$f")" "$TMP/ax/$(basename "$f")" || ok=0
+done
+if [ $ok = 1 ]; then echo "ok   prove axioms (scripts/axioms_*.prf)"; else echo "FAIL prove axioms (scripts/axioms_*.prf)"; fail=1; fi
 # Choix de la méthode et des options (python/prove.py, étape 2 : analyse et plan, --plan)
 pv () { # nom script l [r] [options...] : sortie et code comparés à tests/expected/prove/<nom>.txt
   nom=$1; shift
@@ -311,21 +325,21 @@ pv () { # nom script l [r] [options...] : sortie et code comparés à tests/expe
   echo "exit code: $?" >> "$TMP/pv"
   if cmp -s "$TMP/pv" "$ROOT/tests/expected/prove/$nom.txt"; then echo "ok   prove $nom"; else echo "FAIL prove $nom"; fail=1; fi
 }
-pv datalog          famille.prf "ancestor allan ?x" --plan
-pv safe_logic       ../scripts/safe_logic.prf "imp p1 p1" --plan
-pv valeur           ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" top --plan
-pv gardees          ../scripts/clauses.prf "thm (imp p1 p1)" --plan
-pv peano            "../tests/scripts/peano.prf" "plus ?a ?b (s (s zero))" --plan
-pv groupe           "../tests/scripts/groupe.prf" "inv (mul a b)" "mul (inv b) (inv a)" --plan
-pv surreduction     "../tests/scripts/groupe.prf" "mul ?x a" "e" --plan
-pv seulement_eqs    "../tests/scripts/groupe.prf" "mul a b" --plan
-pv commutatif       "../tests/scripts/monoide_commutatif.prf" "plus a b" "plus b a" --plan
-pv melange          "../tests/scripts/combinateurs.prf" "f a" --plan
-pv constante_gardee ../scripts/safe_logic.prf "imp ?x ?x" --plan
-pv lob              ../scripts/lob_search.prf "C" --plan
-pv option_inconnue  famille.prf "grandparent allan charles" --planx
-pv ecrit_entree     famille.prf "grandparent allan charles" --write famille.prf
-pv pl_absent        famille.prf "grandparent allan charles" --pl ../src/pl-absent
+pv datalog          axioms_famille.prf "ancestor allan ?x" --plan
+pv safe_logic       ../scripts/axioms_safe_logic.prf "imp p1 p1" --plan
+pv valeur           ../scripts/axioms_safe_logic.prf "imp (imp (imp p1 bot) bot) p1" top --plan
+pv gardees          ../scripts/axioms_clauses.prf "thm (imp p1 p1)" --plan
+pv peano            "../tests/scripts/axioms_peano.prf" "plus ?a ?b (s (s zero))" --plan
+pv groupe           "../tests/scripts/axioms_groupe.prf" "inv (mul a b)" "mul (inv b) (inv a)" --plan
+pv surreduction     "../tests/scripts/axioms_groupe.prf" "mul ?x a" "e" --plan
+pv seulement_eqs    "../tests/scripts/axioms_groupe.prf" "mul a b" --plan
+pv commutatif       "../tests/scripts/axioms_monoide_commutatif.prf" "plus a b" "plus b a" --plan
+pv melange          "../tests/scripts/axioms_combinateurs.prf" "f a" --plan
+pv constante_gardee ../scripts/axioms_safe_logic.prf "imp ?x ?x" --plan
+pv lob              ../scripts/axioms_lob_search.prf "C" --plan
+pv option_inconnue  axioms_famille.prf "grandparent allan charles" --planx
+pv ecrit_entree     axioms_famille.prf "grandparent allan charles" --write axioms_famille.prf
+pv pl_absent        axioms_famille.prf "grandparent allan charles" --pl ../src/pl-absent
 # Exécution du plan (étape 3) : essais dans l'ordre, preuves revérifiées par faith et la version testée
 pvr () { # nom script l [r] [options...] : comme pv, avec --pl (chemin et nom de la version effacés)
   nom=$1; shift
@@ -334,21 +348,21 @@ pvr () { # nom script l [r] [options...] : comme pv, avec --pl (chemin et nom de
   sed -e "s#$BIN#PL#g" -e "s/$VER check/pl check/" -e "s#$TMP/##g" "$TMP/pv" > "$TMP/out"
   if cmp -s "$TMP/out" "$ROOT/tests/expected/prove/$nom.txt"; then echo "ok   prove $nom"; else echo "FAIL prove $nom"; fail=1; fi
 }
-pvr run_datalog     famille.prf "grandparent allan charles"
-pvr run_non         famille.prf "parent charles allan"
-pvr run_reponses    famille.prf "ancestor allan ?x"
-pvr run_safe_logic  ../scripts/safe_logic.prf "imp p1 p1"
-pvr run_valeur      ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" top
-pvr run_limite      ../scripts/clauses.prf "thm (imp p1 p1)" --time-limit 1
-pvr run_peano       "../tests/scripts/peano.prf" "plus ?a ?b (s (s zero))"
-pvr run_kb_non      "../tests/scripts/groupe.prf" "mul a b" "mul b a"
-pvr run_ordonne     "../tests/scripts/monoide_commutatif.prf" "plus (plus a (plus b c)) (plus (plus d e) (plus (plus f g) h))" "plus h (plus (plus g f) (plus (plus e d) (plus c (plus b a))))"
-pvr run_surreduction "../tests/scripts/groupe.prf" "mul ?x a" "e"
-pvr run_melange     "../tests/scripts/combinateurs.prf" "f a"
-pvr run_constante  ../scripts/safe_logic.prf "imp ?x ?x"
-pvr run_verbose     famille.prf "grandparent allan charles" --verbose
+pvr run_datalog     axioms_famille.prf "grandparent allan charles"
+pvr run_non         axioms_famille.prf "parent charles allan"
+pvr run_reponses    axioms_famille.prf "ancestor allan ?x"
+pvr run_safe_logic  ../scripts/axioms_safe_logic.prf "imp p1 p1"
+pvr run_valeur      ../scripts/axioms_safe_logic.prf "imp (imp (imp p1 bot) bot) p1" top
+pvr run_limite      ../scripts/axioms_clauses.prf "thm (imp p1 p1)" --time-limit 1
+pvr run_peano       "../tests/scripts/axioms_peano.prf" "plus ?a ?b (s (s zero))"
+pvr run_kb_non      "../tests/scripts/axioms_groupe.prf" "mul a b" "mul b a"
+pvr run_ordonne     "../tests/scripts/axioms_monoide_commutatif.prf" "plus (plus a (plus b c)) (plus (plus d e) (plus (plus f g) h))" "plus h (plus (plus g f) (plus (plus e d) (plus c (plus b a))))"
+pvr run_surreduction "../tests/scripts/axioms_groupe.prf" "mul ?x a" "e"
+pvr run_melange     "../tests/scripts/axioms_combinateurs.prf" "f a"
+pvr run_constante  ../scripts/axioms_safe_logic.prf "imp ?x ?x"
+pvr run_verbose     axioms_famille.prf "grandparent allan charles" --verbose
 rm -f "$TMP/prove_ecrit.prf"
-pvr run_ecrit       famille.prf "ancestor ?x charles" --share --write "$TMP/prove_ecrit.prf"
+pvr run_ecrit       axioms_famille.prf "ancestor ?x charles" --share --write "$TMP/prove_ecrit.prf"
 if cmp -s "$TMP/prove_ecrit.prf" "$ROOT/tests/expected/prove/run_ecrit.prf"; then echo "ok   prove run_ecrit (script écrit)"
 else echo "FAIL prove run_ecrit (script écrit)"; fail=1; fi
 # Exemples avec la règle RPA de scripts/safe_logic.prf (tests/rpa_tests.sh), avec la version testée

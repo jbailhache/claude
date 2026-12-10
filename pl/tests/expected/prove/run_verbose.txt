@@ -3,15 +3,15 @@ axioms:
 goal: grandparent allan charles = [*]: relational (r = [*]), closed
 relevant clauses: no function symbol (Datalog)
 plan:
-  1. python3 backward_chaining.py famille.prf "grandparent allan charles" --pl PL
+  1. python3 backward_chaining.py axioms_famille.prf "grandparent allan charles" --pl PL
      (no function symbol: the tabling terminates, its "no" is definitive)
-  2. python3 forward_chaining.py famille.prf "grandparent allan charles" --pl PL
+  2. python3 forward_chaining.py axioms_famille.prf "grandparent allan charles" --pl PL
      (if the backward chaining reaches its limit)
 the plan stops at the first proof or at a definitive "no"
-attempt 1/2: python3 backward_chaining.py famille.prf "grandparent allan charles" --pl PL
+attempt 1/2: python3 backward_chaining.py axioms_famille.prf "grandparent allan charles" --pl PL
   | proof (depth 2, 1 passes): $(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles)
   | faith check: ok
   | pl check: ok
   -> proof found
-proof found by attempt 1: python3 backward_chaining.py famille.prf "grandparent allan charles" --pl PL
+proof found by attempt 1: python3 backward_chaining.py axioms_famille.prf "grandparent allan charles" --pl PL
 exit code: 0

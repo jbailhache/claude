@@ -1,7 +1,7 @@
-attempt 1/9: python3 backward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" "top" --term-depth 3 --max 20000 --exclude p2,p3 --pl PL
+attempt 1/9: python3 backward_chaining.py ../scripts/axioms_safe_logic.prf "imp (imp (imp p1 bot) bot) p1" "top" --term-depth 3 --max 20000 --exclude p2,p3 --pl PL
   -> proof found
 proof (depth 2, 1 passes): $(prop1 (imp (imp (imp p1 bot) bot) p1) ; RPA p1)
 faith check: ok
 pl check: ok
-proof found by attempt 1: python3 backward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" "top" --term-depth 3 --max 20000 --exclude p2,p3 --pl PL
+proof found by attempt 1: python3 backward_chaining.py ../scripts/axioms_safe_logic.prf "imp (imp (imp p1 bot) bot) p1" "top" --term-depth 3 --max 20000 --exclude p2,p3 --pl PL
 exit code: 0

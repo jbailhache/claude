@@ -1,0 +1,9 @@
+# Axioms of extensionality.prf (written by python/axioms.py: the axioms and the term definitions they may
+# use; the proofs and the expressions to compute are left out).
+# Axiomes de extensionality.prf (ecrit par python/axioms.py : les axiomes et les definitions de termes qu'ils
+# peuvent utiliser ; les demonstrations et les expressions a calculer sont ecartees).
+
+& K ^x ^y x.
+& S ^x ^y ^z (x z (y z)).
+
+& ext ( [['* *]] = [*] ).

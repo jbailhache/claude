@@ -8,23 +8,23 @@ goal: imp ?x ?x = [*]: relational (r = [*]), variables ?x
 relevant clauses: function symbols imp; variable premises; deepest argument 3
 constants absent from the goal: bot, p2, p3 (p1 kept: the goal has no constant)
 plan:
-  1. python3 backward_chaining.py ../scripts/safe_logic.prf "imp ?x ?x" --term-depth 3 --max 20000 --exclude bot,p2,p3
+  1. python3 backward_chaining.py ../scripts/axioms_safe_logic.prf "imp ?x ?x" --term-depth 3 --max 20000 --exclude bot,p2,p3
      (terms bounded, constants absent from the goal excluded)
-  2. python3 backward_chaining.py ../scripts/safe_logic.prf "imp ?x ?x" --term-depth 4 --max 20000 --exclude bot,p2,p3
+  2. python3 backward_chaining.py ../scripts/axioms_safe_logic.prf "imp ?x ?x" --term-depth 4 --max 20000 --exclude bot,p2,p3
      (terms bounded, constants absent from the goal excluded)
-  3. python3 backward_chaining.py ../scripts/safe_logic.prf "imp ?x ?x" --term-depth 5 --max 20000 --exclude bot,p2,p3
+  3. python3 backward_chaining.py ../scripts/axioms_safe_logic.prf "imp ?x ?x" --term-depth 5 --max 20000 --exclude bot,p2,p3
      (terms bounded, constants absent from the goal excluded)
-  4. python3 forward_chaining.py ../scripts/safe_logic.prf "imp ?x ?x" --term-depth 3 --magic
+  4. python3 forward_chaining.py ../scripts/axioms_safe_logic.prf "imp ?x ?x" --term-depth 3 --magic
      (goal-directed saturation, terms bounded)
-  5. python3 backward_chaining.py ../scripts/safe_logic.prf "imp ?x ?x" --term-depth 3 --max 20000
+  5. python3 backward_chaining.py ../scripts/axioms_safe_logic.prf "imp ?x ?x" --term-depth 3 --max 20000
      (terms bounded)
-  6. python3 forward_chaining.py ../scripts/safe_logic.prf "imp ?x ?x" --term-depth 4 --magic
+  6. python3 forward_chaining.py ../scripts/axioms_safe_logic.prf "imp ?x ?x" --term-depth 4 --magic
      (goal-directed saturation, terms bounded)
-  7. python3 backward_chaining.py ../scripts/safe_logic.prf "imp ?x ?x" --term-depth 4 --max 20000
+  7. python3 backward_chaining.py ../scripts/axioms_safe_logic.prf "imp ?x ?x" --term-depth 4 --max 20000
      (terms bounded)
-  8. python3 forward_chaining.py ../scripts/safe_logic.prf "imp ?x ?x" --term-depth 5 --magic
+  8. python3 forward_chaining.py ../scripts/axioms_safe_logic.prf "imp ?x ?x" --term-depth 5 --magic
      (goal-directed saturation, terms bounded)
-  9. python3 backward_chaining.py ../scripts/safe_logic.prf "imp ?x ?x" --term-depth 5 --max 20000
+  9. python3 backward_chaining.py ../scripts/axioms_safe_logic.prf "imp ?x ?x" --term-depth 5 --max 20000
      (terms bounded)
 the plan stops at the first proof or at a definitive "no"
 exit code: 0

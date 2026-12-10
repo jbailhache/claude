@@ -1,0 +1,15 @@
+# Axioms of contrad_sans_barres.prf (written by python/axioms.py: the axioms and the term definitions they may
+# use; the proofs and the expressions to compute are left out).
+# Axiomes de contrad_sans_barres.prf (ecrit par python/axioms.py : les axiomes et les definitions de termes qu'ils
+# peuvent utiliser ; les demonstrations et les expressions a calculer sont ecartees).
+
+# Logical axioms
+& MP ^p ^q (imp p q (p q) = [*]).  # Modus ponens
+& AI ^p (imp p p = [*]).
+& AK ^p ^q (imp p (imp q p) = [*]).
+& AS ^p ^q ^r (imp (imp p (imp q r)) (imp (imp p q) (imp p r)) = [*]).
+
+& Y [[* *] ['* (* *)]].  # Fixed point
+& c (Y [imp * false]).
+
+& Ac (c = imp c false).  # c = (c => false), vrai par conversion.

@@ -31,7 +31,7 @@ prémisses et `C` est la conclusion.
 | Clause à prémisse variable (ordre supérieur) | `& MP ^p ^q (prop p (prop q (imp p q (p q))) = I).` |
 
 Tout autre axiome est signalé par `axiom ignored (...)` et n'est pas utilisé. Exemples de scripts :
-`python/famille.prf`, `tests/scripts/*.prf`, `scripts/clauses.prf`, `scripts/safe_logic.prf`.
+`python/axioms_famille.prf`, `tests/scripts/*.prf`, `scripts/axioms_clauses.prf`, `scripts/safe_logic.prf`.
 
 La preuve d'un but `G` par une clause de Horn `A` est `$(Q1 (… G) ; A t…)`, où `Q1, …` sont les
 preuves des prémisses et `t…` les valeurs des variables de `A`. Pour une clause gardée, c'est
@@ -116,11 +116,11 @@ Dans les trois derniers cas, le résultat n'est pas définitif : `no proof found
 ## 4. Exemples
 
 ```
-python3 backward_chaining.py famille.prf "grandparent allan charles"
-python3 backward_chaining.py famille.prf "grandparent brenda eve"
-python3 backward_chaining.py famille.prf "ancestor allan ?x"
-python3 backward_chaining.py ../tests/scripts/famille_gauche.prf "ancestor allan eve"
-python3 backward_chaining.py ../tests/scripts/nat.prf "nat (s (s zero))"
+python3 backward_chaining.py axioms_famille.prf "grandparent allan charles"
+python3 backward_chaining.py axioms_famille.prf "grandparent brenda eve"
+python3 backward_chaining.py axioms_famille.prf "ancestor allan ?x"
+python3 backward_chaining.py ../tests/scripts/axioms_famille_gauche.prf "ancestor allan eve"
+python3 backward_chaining.py ../tests/scripts/axioms_nat.prf "nat (s (s zero))"
 ```
 
 Le deuxième exemple donne un non définitif, parce que le script n'a pas de symbole de fonction :
@@ -132,7 +132,7 @@ no proof (tabling complete: 3 calls, 1 answers, 2 passes)
 Le quatrième exemple utilise un axiome récursif à gauche (`ancestor x y` et `parent y z` donnent
 `ancestor x z`), qui fait boucler une recherche arrière naïve (Prolog) ; la tabulation le traite.
 
-Avec des symboles de fonction (`s` dans `nat.prf`, `imp` dans `clauses.prf`), les appels peuvent
+Avec des symboles de fonction (`s` dans `axioms_nat.prf`, `imp` dans `axioms_clauses.prf`), les appels peuvent
 devenir de plus en plus profonds. Il faut alors utiliser `--term-depth`, `--exclude` ou `--max` (voir
 ci-dessous).
 
@@ -151,7 +151,7 @@ L'implémentation en C doit d'abord être compilée (`cd ../src && make`, ou
 **Exemples.**
 
 ```
-python3 backward_chaining.py famille.prf "grandparent allan charles" --pl ../src/pl-v15
+python3 backward_chaining.py axioms_famille.prf "grandparent allan charles" --pl ../src/pl-v15
 ```
 ```
 proof (depth 2, 1 passes): $(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles)
@@ -160,7 +160,7 @@ pl-v15 check: ok
 ```
 
 ```
-python3 backward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --pl ../src/pl-v15
+python3 backward_chaining.py ../scripts/axioms_clauses.prf "thm (imp p1 p1)" --term-depth 5 --pl ../src/pl-v15
 ```
 
 ### `--trace`
@@ -176,7 +176,7 @@ petits scripts, ou avec `--max`.
 **Exemples.**
 
 ```
-python3 backward_chaining.py ../tests/scripts/nat.prf "nat (s (s zero))" --trace
+python3 backward_chaining.py ../tests/scripts/axioms_nat.prf "nat (s (s zero))" --trace
 ```
 ```
 call: nat (s (s zero))
@@ -189,7 +189,7 @@ faith check: ok
 ```
 
 ```
-python3 backward_chaining.py ../tests/scripts/nat.prf "nat (s (s zero))" --id --trace
+python3 backward_chaining.py ../tests/scripts/axioms_nat.prf "nat (s (s zero))" --id --trace
 ```
 ```
 goal: nat (s (s zero))
@@ -214,14 +214,14 @@ les premières réponses. Quand la limite est atteinte, le résultat n'est pas d
 **Exemples.**
 
 ```
-python3 backward_chaining.py ../tests/scripts/fonction_infinie.prf "p zero" --max 50
+python3 backward_chaining.py ../tests/scripts/axioms_fonction_infinie.prf "p zero" --max 50
 ```
 ```
 no proof found (limit of 50 calls + answers reached)
 ```
 
 ```
-python3 backward_chaining.py ../tests/scripts/nat.prf "nat ?n" --max 6
+python3 backward_chaining.py ../tests/scripts/axioms_nat.prf "nat ?n" --max 6
 ```
 ```
 ...
@@ -236,7 +236,7 @@ python3 backward_chaining.py ../tests/scripts/nat.prf "nat ?n" --max 6
 la moins profonde), et pas seulement la première trouvée. Par défaut, la recherche s'arrête à la
 première preuve, qui peut être longue. Avec `--shortest`, la tabulation va jusqu'à son point fixe
 complet et garde la preuve la plus courte de chaque réponse, ce qui prend plus de temps : sur de
-grands espaces de recherche (`thm (imp p1 p1)` dans `clauses.prf`), cela peut prendre plusieurs
+grands espaces de recherche (`thm (imp p1 p1)` dans `axioms_clauses.prf`), cela peut prendre plusieurs
 minutes. La sortie donne la taille de la preuve (nombre d'utilisations d'axiomes), et n'affiche
 `shortest proof` que si la tabulation est complète. Avec un but à variables, chaque réponse reçoit sa
 preuve la plus courte.
@@ -244,14 +244,14 @@ preuve la plus courte.
 **Exemples.**
 
 ```
-python3 backward_chaining.py ../tests/scripts/court.prf "ch a d"
+python3 backward_chaining.py ../tests/scripts/axioms_court.prf "ch a d"
 ```
 ```
 proof (depth 4, 1 passes): $(e1 ($(e2 ($(e3 (ch c d) ; ch1 c d) (ch b d)) ; ch2 b c d) (ch a d)) ; ch2 a b d)
 ```
 
 ```
-python3 backward_chaining.py ../tests/scripts/court.prf "ch a d" --shortest
+python3 backward_chaining.py ../tests/scripts/axioms_court.prf "ch a d" --shortest
 ```
 ```
 proof (depth 2, size 2): $(e4 (ch a d) ; ch1 a d)
@@ -260,8 +260,8 @@ faith check: ok
 ```
 
 ```
-python3 backward_chaining.py ../tests/scripts/court.prf "ch a ?y" --shortest
-python3 backward_chaining.py famille.prf "ancestor allan eve" --shortest
+python3 backward_chaining.py ../tests/scripts/axioms_court.prf "ch a ?y" --shortest
+python3 backward_chaining.py axioms_famille.prf "ancestor allan eve" --shortest
 ```
 
 ### `--share`
@@ -276,7 +276,7 @@ courte et plus lisible, et elle est toujours vérifiée.
 **Exemples.**
 
 ```
-python3 backward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --share
+python3 backward_chaining.py ../scripts/axioms_clauses.prf "thm (imp p1 p1)" --term-depth 5 --share
 ```
 ```
 & lemma1 ($(P1 (P1 (thm (imp p1 (imp p1 p1)))) ; AK p1 p1 ; P1 (P1 [*]))).
@@ -290,7 +290,7 @@ faith check: ok
 Cet exemple retrouve la preuve de `scripts/deriv32.prf` (AS, AK, MP), en 0,06 s.
 
 ```
-python3 backward_chaining.py ../tests/scripts/partage.prf "common brenda charles eve" --share
+python3 backward_chaining.py ../tests/scripts/axioms_partage.prf "common brenda charles eve" --share
 ```
 
 ### `--why`
@@ -309,7 +309,7 @@ prémisses sont démontrées mais dont la réponse est trop profonde est marqué
 **Exemples.**
 
 ```
-python3 backward_chaining.py famille.prf "ancestor eve allan" --why
+python3 backward_chaining.py axioms_famille.prf "ancestor eve allan" --why
 ```
 ```
 no proof (tabling complete: 4 calls, 0 answers, 2 passes)
@@ -326,8 +326,8 @@ failed sub-goals that no axiom concludes (2): parent eve allan, parent eve _1
 ```
 
 ```
-python3 backward_chaining.py famille.prf "cousin charles hugo" --why
-python3 backward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 3 --why
+python3 backward_chaining.py axioms_famille.prf "cousin charles hugo" --why
+python3 backward_chaining.py ../scripts/axioms_clauses.prf "thm (imp p1 p1)" --term-depth 3 --why
 ```
 
 Le dernier exemple échoue parce que la profondeur 3 est trop petite pour cette preuve (il faut la
@@ -352,14 +352,14 @@ recherche est lente.
 **Exemples.**
 
 ```
-python3 backward_chaining.py ../tests/scripts/fonction_infinie.prf "p zero"
+python3 backward_chaining.py ../tests/scripts/axioms_fonction_infinie.prf "p zero"
 ```
 ```
 no proof found (calls nested too deeply)
 ```
 
 ```
-python3 backward_chaining.py ../tests/scripts/fonction_infinie.prf "p zero" --term-depth 3
+python3 backward_chaining.py ../tests/scripts/axioms_fonction_infinie.prf "p zero" --term-depth 3
 ```
 ```
 no proof (tabling complete: 4 calls, 0 answers, 2 passes)
@@ -368,7 +368,7 @@ no proof (tabling complete: 4 calls, 0 answers, 2 passes)
 Ici, le non est définitif.
 
 ```
-python3 backward_chaining.py ../tests/scripts/peano.prf "plus ?a ?b (s (s zero))" --term-depth 3
+python3 backward_chaining.py ../tests/scripts/axioms_peano.prf "plus ?a ?b (s (s zero))" --term-depth 3
 ```
 ```
 ...
@@ -376,7 +376,7 @@ python3 backward_chaining.py ../tests/scripts/peano.prf "plus ?a ?b (s (s zero))
 ```
 
 ```
-python3 backward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5
+python3 backward_chaining.py ../scripts/axioms_clauses.prf "thm (imp p1 p1)" --term-depth 5
 ```
 
 ### `--exclude S1,S2,…`
@@ -426,7 +426,7 @@ preuve). Avec `--pl`, le script écrit est revérifié par l'implémentation en 
 **Exemples.**
 
 ```
-python3 backward_chaining.py famille.prf "grandparent allan charles" --write gp.prf --pl ../src/pl-v15
+python3 backward_chaining.py axioms_famille.prf "grandparent allan charles" --write gp.prf --pl ../src/pl-v15
 ```
 ```
 proof (depth 2, 1 passes): $(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles)
@@ -445,7 +445,7 @@ $(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles).
 ```
 
 ```
-python3 backward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --share --write thm.prf
+python3 backward_chaining.py ../scripts/axioms_clauses.prf "thm (imp p1 p1)" --term-depth 5 --share --write thm.prf
 ```
 
 Avec `--share`, les lemmes sont écrits avant la preuve.
@@ -489,7 +489,7 @@ peut coûter plus qu'elle ne fait gagner :
 **Exemples.**
 
 ```
-python3 backward_chaining.py famille.prf "grandparent allan charles" --forward parent --trace
+python3 backward_chaining.py axioms_famille.prf "grandparent allan charles" --forward parent --trace
 ```
 ```
 forward: parent/2, 7 facts (saturation complete: 7 facts, 2 passes)
@@ -525,7 +525,7 @@ la méthode par défaut (tabulation) dans tous les autres cas.
 **Exemples.**
 
 ```
-python3 backward_chaining.py ../tests/scripts/nat.prf "nat (s (s zero))" --id
+python3 backward_chaining.py ../tests/scripts/axioms_nat.prf "nat (s (s zero))" --id
 ```
 ```
 proof (depth 3): $($(z0 (nat (s zero)) ; zs zero) (nat (s (s zero))) ; zs (s zero))
@@ -533,7 +533,7 @@ faith check: ok
 ```
 
 ```
-python3 backward_chaining.py ../tests/scripts/nat.prf "nat (s (s zero))" --id --depth 2
+python3 backward_chaining.py ../tests/scripts/axioms_nat.prf "nat (s (s zero))" --id --depth 2
 ```
 ```
 no proof found up to depth 2
@@ -548,7 +548,7 @@ no proof found up to depth 2
 | But avec beaucoup de variables, toutes les réponses voulues (`thm ?x`) | `forward_chaining.py` sans `--magic`. |
 | Preuve la plus courte voulue | `--shortest` avec l'un ou l'autre programme ; `forward_chaining.py --shortest` est souvent plus rapide. |
 | Explication d'un échec | `--why` avec l'un ou l'autre programme. |
-| Axiomes récursifs à gauche (`anc3` de `famille.prf`) | Les deux programmes les traitent. |
+| Axiomes récursifs à gauche (`anc3` de `axioms_famille.prf`) | Les deux programmes les traitent. |
 | Gardes bon marché à saturer (`prop` avec `--exclude`), point fixe complet | `backward_chaining.py --forward prop`. |
 | Pas sûr, ou laisser le programme choisir | `prove.py` choisit le programme et les options (`--term-depth`, `--exclude`, …) d'après les axiomes et le but, et en essaie plusieurs à la suite ([prove_fr.md](prove_fr.md)). |
 
@@ -560,7 +560,7 @@ recherche quand celle-ci échoue :
 
 ```python
 import backward_chaining as bc
-res = bc.recherche_preuve('famille.prf', 'grandparent allan charles', '[*]', {'court': True})
+res = bc.recherche_preuve('axioms_famille.prf', 'grandparent allan charles', '[*]', {'court': True})
 print(res.code, res.etat, res.preuve)
 ```
 

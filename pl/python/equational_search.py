@@ -59,7 +59,7 @@
 #                                [--write OUT.prf] [--no-expand] [--breadth] [--complete]
 #                                [--precedence S1,S2,...] [--max-rules N] [--ordered] [--answers N]
 #                                [--share] [--why]
-#   example: python3 equational_search.py ../tests/scripts/groupe.prf "mul (inv a) (mul a b)" "b"
+#   example: python3 equational_search.py ../tests/scripts/axioms_groupe.prf "mul (inv a) (mul a b)" "b"
 #
 # From Python: recherche_preuve(file, l, r, opts) does what the command line does (same output) and returns
 # a bc.Resultat (code, etat 'proof'/'no'/'not_found'/'not_handled'/'check_failed', info, preuves, lemmes,
@@ -134,7 +134,7 @@
 #                                [--write SORTIE.prf] [--no-expand] [--breadth] [--complete]
 #                                [--precedence S1,S2,...] [--max-rules N] [--ordered] [--answers N]
 #                                [--share] [--why]
-#   exemple : python3 equational_search.py ../tests/scripts/groupe.prf "mul (inv a) (mul a b)" "b"
+#   exemple : python3 equational_search.py ../tests/scripts/axioms_groupe.prf "mul (inv a) (mul a b)" "b"
 # Depuis Python : recherche_preuve(fichier, l, r, opts) fait ce que fait la ligne de commande (meme sortie)
 # et renvoie un bc.Resultat (code, etat 'proof'/'no'/'not_found'/'not_handled'/'check_failed', info,
 # preuves, lemmes, ignores : axiomes non utilises par la methode), pour enchainer les programmes de recherche.
@@ -340,7 +340,7 @@ def voisins(t, regles_, cands=(), quels=None, index=None, beta=True):
 
 # ---------------------------------------------------------------- recherche bidirectionnelle
 # cout d'une etape expansive dans la priorite (meilleur d'abord) : au-dela de 20, plus de changement
-# sur les exemples de groupe.prf ; une expansion n'est essayee que si rien de moins cher ne reste
+# sur les exemples de axioms_groupe.prf ; une expansion n'est essayee que si rien de moins cher ne reste
 POIDS = 20
 
 def cherche(l, r, regles_, max_termes=20000, max_taille=60, trace=False, largeur=False, diag=None):

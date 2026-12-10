@@ -1,0 +1,11 @@
+# Axioms of deriv32.prf (written by python/axioms.py: the axioms and the term definitions they may
+# use; the proofs and the expressions to compute are left out).
+# Axiomes de deriv32.prf (ecrit par python/axioms.py : les axiomes et les definitions de termes qu'ils
+# peuvent utiliser ; les demonstrations et les expressions a calculer sont ecartees).
+
+# Clauses de D+T (MP sans gardes prop, voir note)
+& PIMP (^a ^b (prop a (prop b (prop (imp a b) = [*])))).
+& AK (^a ^b (prop a (prop b (thm (imp a (imp b a)) = [*])))).
+& AS (^a ^b ^c (prop a (prop b (prop c (thm (imp (imp a (imp b c)) (imp (imp a b) (imp a c))) = [*]))))).
+& MP (^a ^b (thm (imp a b) (thm a (thm b = [*])))).
+& P1 (prop p1 = [*]).

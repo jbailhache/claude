@@ -15,7 +15,7 @@ implementation.
 ## 1. Principle
 
 **Equations.** Each axiom of the script whose conclusion has the form `^x1 … ^xn (L = R)` gives an
-equation `L = R`, with the variables `x1 … xn`. Examples (`tests/scripts/groupe.prf`, a group):
+equation `L = R`, with the variables `x1 … xn`. Examples (`tests/scripts/axioms_groupe.prf`, a group):
 
 ```
 & assoc ^x ^y ^z (mul (mul x y) z = mul x (mul y z)).
@@ -163,14 +163,14 @@ equations may still exist).
 ## 4. Examples
 
 ```
-python3 equational_search.py ../tests/scripts/groupe.prf "mul (inv a) (mul a b)" "b"
-python3 equational_search.py ../tests/scripts/groupe.prf "mul (mul a b) (mul (inv b) (inv a))" "e"
-python3 equational_search.py ../tests/scripts/groupe.prf "b" "mul (inv a) (mul a b)"
-python3 equational_search.py ../tests/scripts/groupe.prf "^y ^w (mul (inv y) (mul y w))" "^y ^w w"
-python3 equational_search.py ../tests/scripts/combinateurs.prf "s k k a" "a"
-python3 equational_search.py ../tests/scripts/combinateurs.prf "add (suc (suc zero)) (suc zero)" "suc (suc (suc zero))"
-python3 equational_search.py ../tests/scripts/combinateurs.prf "f a" "[*]"
-python3 equational_search.py famille.prf "grandparent allan charles" "[*]"
+python3 equational_search.py ../tests/scripts/axioms_groupe.prf "mul (inv a) (mul a b)" "b"
+python3 equational_search.py ../tests/scripts/axioms_groupe.prf "mul (mul a b) (mul (inv b) (inv a))" "e"
+python3 equational_search.py ../tests/scripts/axioms_groupe.prf "b" "mul (inv a) (mul a b)"
+python3 equational_search.py ../tests/scripts/axioms_groupe.prf "^y ^w (mul (inv y) (mul y w))" "^y ^w w"
+python3 equational_search.py ../tests/scripts/axioms_combinateurs.prf "s k k a" "a"
+python3 equational_search.py ../tests/scripts/axioms_combinateurs.prf "add (suc (suc zero)) (suc zero)" "suc (suc (suc zero))"
+python3 equational_search.py ../tests/scripts/axioms_combinateurs.prf "f a" "[*]"
+python3 equational_search.py axioms_famille.prf "grandparent allan charles" "[*]"
 ```
 
 The second example proves `(ab)(b⁻¹a⁻¹) = e` in 5 steps:
@@ -207,9 +207,9 @@ proof (backward chaining, depth 2): $(f1 (f2 (grandparent allan charles)) ; gp a
 With the expansive directions, the classic consequences of the group axioms are also proved:
 
 ```
-python3 equational_search.py ../tests/scripts/groupe.prf "inv (inv a)" "a"
-python3 equational_search.py ../tests/scripts/groupe.prf "inv e" "e"
-python3 equational_search.py ../tests/scripts/groupe.prf "inv (mul a b)" "mul (inv b) (inv a)"
+python3 equational_search.py ../tests/scripts/axioms_groupe.prf "inv (inv a)" "a"
+python3 equational_search.py ../tests/scripts/axioms_groupe.prf "inv e" "e"
+python3 equational_search.py ../tests/scripts/axioms_groupe.prf "inv (mul a b)" "mul (inv b) (inv a)"
 ```
 
 The last one takes 9 steps (747 terms explored, 0.09 s):
@@ -230,7 +230,7 @@ The last one takes 9 steps (747 terms explored, 0.09 s):
 A goal that is not true in every group is not proved:
 
 ```
-python3 equational_search.py ../tests/scripts/groupe.prf "mul a b" "mul b a"
+python3 equational_search.py ../tests/scripts/axioms_groupe.prf "mul a b" "mul b a"
 ```
 ```
 no proof found (limit of 20000 terms reached)
@@ -253,7 +253,7 @@ C implementation must have been compiled first (`cd ../src && make`, or
 **Examples.**
 
 ```
-python3 equational_search.py ../tests/scripts/groupe.prf "mul (inv a) (mul a b)" "b" --pl ../src/pl-v15
+python3 equational_search.py ../tests/scripts/axioms_groupe.prf "mul (inv a) (mul a b)" "b" --pl ../src/pl-v15
 ```
 ```
 ...
@@ -262,7 +262,7 @@ pl-v15 check: ok
 ```
 
 ```
-python3 equational_search.py ../tests/scripts/groupe.prf "^y ^w (mul (inv y) (mul y w))" "^y ^w w" --pl ../src/pl-v15
+python3 equational_search.py ../tests/scripts/axioms_groupe.prf "^y ^w (mul (inv y) (mul y w))" "^y ^w w" --pl ../src/pl-v15
 ```
 
 ### `--trace`
@@ -277,7 +277,7 @@ proof is not found. Each new term is printed with the side it comes from: `l:` f
 **Examples.**
 
 ```
-python3 equational_search.py ../tests/scripts/groupe.prf "mul (inv a) (mul a b)" "b" --trace
+python3 equational_search.py ../tests/scripts/axioms_groupe.prf "mul (inv a) (mul a b)" "b" --trace
 ```
 ```
 l: mul (mul (inv a) a) b
@@ -287,7 +287,7 @@ proof (3 rewriting steps, 5 terms explored): ...
 ```
 
 ```
-python3 equational_search.py ../tests/scripts/groupe.prf "mul a b" "mul b a" --trace --max 6
+python3 equational_search.py ../tests/scripts/axioms_groupe.prf "mul a b" "mul b a" --trace --max 6
 ```
 ```
 l: mul e (mul a b)
@@ -312,14 +312,14 @@ many terms, for example associativity with long products. Increase it when the m
 **Examples.**
 
 ```
-python3 equational_search.py ../tests/scripts/groupe.prf "mul (inv a) (mul a b)" "b" --max 3
+python3 equational_search.py ../tests/scripts/axioms_groupe.prf "mul (inv a) (mul a b)" "b" --max 3
 ```
 ```
 no proof found (limit of 3 terms reached)
 ```
 
 ```
-python3 equational_search.py ../tests/scripts/groupe.prf "mul (mul a b) (mul (inv b) (inv a))" "e" --max 8
+python3 equational_search.py ../tests/scripts/axioms_groupe.prf "mul (mul a b) (mul (inv b) (inv a))" "e" --max 8
 ```
 ```
 no proof found (limit of 8 terms reached)
@@ -341,7 +341,7 @@ it to make the search faster. Increase it when the proof goes through terms larg
 **Examples.**
 
 ```
-python3 equational_search.py ../tests/scripts/groupe.prf "mul (mul a b) (mul (inv b) (inv a))" "e" --max-size 15
+python3 equational_search.py ../tests/scripts/axioms_groupe.prf "mul (mul a b) (mul (inv b) (inv a))" "e" --max-size 15
 ```
 ```
 no proof found (search space exhausted: 649 terms of at most 15 nodes reachable from l and r)
@@ -351,7 +351,7 @@ Here `l` has 17 nodes and is not explored (the 649 terms come from `r` = `e`, by
 `--max-size 17` the proof is found.
 
 ```
-python3 equational_search.py ../tests/scripts/groupe.prf "mul a b" "mul b a" --max-size 9
+python3 equational_search.py ../tests/scripts/axioms_groupe.prf "mul a b" "mul b a" --max-size 9
 ```
 
 ### `--write OUT.prf`
@@ -366,7 +366,7 @@ implementation. The script is written only if the proof passed its check.
 **Examples.**
 
 ```
-python3 equational_search.py ../tests/scripts/groupe.prf "mul (inv a) (mul a b)" "b" --write eq.prf --pl ../src/pl-v15
+python3 equational_search.py ../tests/scripts/axioms_groupe.prf "mul (inv a) (mul a b)" "b" --write eq.prf --pl ../src/pl-v15
 ```
 ```
 ...
@@ -384,7 +384,7 @@ $((((mul (inv a) (mul a b) ; assoc (inv a) a b) ; mul (inv_g a) b) ; neutre_g b)
 ```
 
 ```
-python3 equational_search.py ../tests/scripts/combinateurs.prf "s k k a" "a" --write skk.prf
+python3 equational_search.py ../tests/scripts/axioms_combinateurs.prf "s k k a" "a" --write skk.prf
 ```
 
 ### `--no-expand`
@@ -403,14 +403,14 @@ number of terms, since the expansions come last.
 **Examples.**
 
 ```
-python3 equational_search.py ../tests/scripts/groupe.prf "inv (inv a)" "a" --no-expand
+python3 equational_search.py ../tests/scripts/axioms_groupe.prf "inv (inv a)" "a" --no-expand
 ```
 ```
 no proof found (search space exhausted: 2 terms of at most 60 nodes reachable from l and r)
 ```
 
 ```
-python3 equational_search.py ../tests/scripts/groupe.prf "mul a b" "mul b a" --no-expand
+python3 equational_search.py ../tests/scripts/axioms_groupe.prf "mul a b" "mul b a" --no-expand
 ```
 ```
 no proof found (search space exhausted: 2 terms of at most 60 nodes reachable from l and r)
@@ -434,7 +434,7 @@ are then all tried at every level: `inv (inv a) = a` explores 316 terms (97 by d
 **Examples.**
 
 ```
-python3 equational_search.py ../tests/scripts/groupe.prf "inv (inv a)" "a" --breadth
+python3 equational_search.py ../tests/scripts/axioms_groupe.prf "inv (inv a)" "a" --breadth
 ```
 ```
 proof (5 rewriting steps, 316 terms explored): ...
@@ -467,7 +467,7 @@ written before it by `--write`.
 The output begins with the result of the completion, the precedence and the rules:
 
 ```
-python3 equational_search.py ../tests/scripts/groupe.prf "inv (mul a b)" "mul (inv b) (inv a)" --complete --pl ../src/pl-v15
+python3 equational_search.py ../tests/scripts/axioms_groupe.prf "inv (mul a b)" "mul (inv b) (inv a)" --complete --pl ../src/pl-v15
 ```
 ```
 completion: complete system of 10 rules, 93 critical pairs processed, 12 rules made
@@ -517,7 +517,7 @@ does not end.
 **Examples.**
 
 ```
-python3 equational_search.py ../tests/scripts/groupe.prf "mul a b" "mul b a" --complete
+python3 equational_search.py ../tests/scripts/axioms_groupe.prf "mul a b" "mul b a" --complete
 ```
 ```
 ...
@@ -526,7 +526,7 @@ no proof: different normal forms in a complete system, l = r does not follow fro
 ```
 
 ```
-python3 equational_search.py ../tests/scripts/combinateurs.prf "add (suc zero) (suc zero)" "add zero (suc (suc zero))" --complete
+python3 equational_search.py ../tests/scripts/axioms_combinateurs.prf "add (suc zero) (suc zero)" "add zero (suc (suc zero))" --complete
 ```
 ```
 completion: complete system of 4 rules, 4 critical pairs processed, 4 rules made
@@ -536,7 +536,7 @@ equations not used by completion (not first-order): ss, eq2
 ```
 
 ```
-python3 equational_search.py ../tests/scripts/commutatif.prf "plus a zero" "a" --complete
+python3 equational_search.py ../tests/scripts/axioms_commutatif.prf "plus a zero" "a" --complete
 ```
 ```
 completion: failed (equation that cannot be oriented: plus ?0 ?1 = plus ?1 ?0)
@@ -566,7 +566,7 @@ decides which rules are made: with `mul` greater than `inv`, the equation
 **Examples.**
 
 ```
-python3 equational_search.py ../tests/scripts/groupe.prf "inv (mul a b)" "mul (inv b) (inv a)" --precedence mul,inv,e
+python3 equational_search.py ../tests/scripts/axioms_groupe.prf "inv (mul a b)" "mul (inv b) (inv a)" --precedence mul,inv,e
 ```
 ```
 completion: failed (equation that cannot be oriented: inv (mul ?3 ?2) = mul (inv ?2) (inv ?3))
@@ -590,7 +590,7 @@ critical pairs processed is bounded by `--max` (default 20000).
 **Examples.**
 
 ```
-python3 equational_search.py ../tests/scripts/divergent.prf "f (g (f a))" "g (f a)" --max-rules 5
+python3 equational_search.py ../tests/scripts/axioms_divergent.prf "f (g (f a))" "g (f a)" --max-rules 5
 ```
 ```
 completion: failed (limit of 5 rules reached)
@@ -640,7 +640,7 @@ more, which the search does not find within its limit) or when a definitive "no"
 **Examples.**
 
 ```
-python3 equational_search.py ../tests/scripts/monoide_commutatif.prf "plus (plus a zero) (plus b a)" "plus a (plus a b)" --ordered --pl ../src/pl-v15
+python3 equational_search.py ../tests/scripts/axioms_monoide_commutatif.prf "plus (plus a zero) (plus b a)" "plus a (plus a b)" --ordered --pl ../src/pl-v15
 ```
 ```
 completion: ground complete system of 3 rules and 3 equations (ordered completion), 104 critical pairs processed, 6 rules and equations made
@@ -659,7 +659,7 @@ pl-v15 check: ok
 ```
 
 ```
-python3 equational_search.py ../tests/scripts/monoide_commutatif.prf "plus a b" "plus a c" --ordered
+python3 equational_search.py ../tests/scripts/axioms_monoide_commutatif.prf "plus a b" "plus a c" --ordered
 ```
 ```
 ...
@@ -668,7 +668,7 @@ no proof: different normal forms in a ground complete system, l = r does not fol
 ```
 
 ```
-python3 equational_search.py ../tests/scripts/groupe_abelien.prf "inv (mul a b)" "mul (inv a) (inv b)" --ordered --max-rules 20
+python3 equational_search.py ../tests/scripts/axioms_groupe_abelien.prf "inv (mul a b)" "mul (inv a) (inv b)" --ordered --max-rules 20
 ```
 ```
 completion: failed (limit of 20 rules reached)
@@ -697,7 +697,7 @@ worth naming` and the proof is unchanged.
 **Examples.**
 
 ```
-python3 equational_search.py ../tests/scripts/monoide_commutatif.prf "plus (plus a (plus b c)) (plus (plus d e) (plus a b))" "plus (plus b a) (plus (plus e d) (plus (plus c b) a))" --ordered --share
+python3 equational_search.py ../tests/scripts/axioms_monoide_commutatif.prf "plus (plus a (plus b c)) (plus (plus d e) (plus a b))" "plus (plus b a) (plus (plus e d) (plus (plus c b) a))" --ordered --share
 ```
 ```
 ...
@@ -708,7 +708,7 @@ proof with shared sub-proofs: $(((((((((((((((((((((((((((plus (plus a (plus b c
 ```
 
 ```
-python3 equational_search.py ../tests/scripts/groupe.prf "mul (mul a ?x) ?y" "b" --complete --answers 3 --share
+python3 equational_search.py ../tests/scripts/axioms_groupe.prf "mul (mul a ?x) ?y" "b" --complete --answers 3 --share
 ```
 
 ### `--why`
@@ -732,7 +732,7 @@ at most):
 **Examples.**
 
 ```
-python3 equational_search.py ../tests/scripts/groupe.prf "inv (inv a)" "a" --no-expand --why
+python3 equational_search.py ../tests/scripts/axioms_groupe.prf "inv (inv a)" "a" --no-expand --why
 ```
 ```
 no proof found (search space exhausted: 2 terms of at most 60 nodes reachable from l and r)
@@ -748,7 +748,7 @@ why:
 ```
 
 ```
-python3 equational_search.py ../tests/scripts/groupe.prf "mul a (mul b (mul a b))" "e" --why --max-size 9 --max 3000
+python3 equational_search.py ../tests/scripts/axioms_groupe.prf "mul a (mul b (mul a b))" "e" --why --max-size 9 --max 3000
 ```
 ```
 no proof found (search space exhausted: 23 terms of at most 9 nodes reachable from l and r)
@@ -818,7 +818,7 @@ the completion).
 **Examples.**
 
 ```
-python3 equational_search.py ../tests/scripts/groupe.prf "mul ?x a" "e" --complete --pl ../src/pl-v15
+python3 equational_search.py ../tests/scripts/axioms_groupe.prf "mul ?x a" "e" --complete --pl ../src/pl-v15
 ```
 ```
 completion: complete system of 10 rules, 93 critical pairs processed, 12 rules made
@@ -831,7 +831,7 @@ pl-v15 check: ok
 ```
 
 ```
-python3 equational_search.py ../tests/scripts/groupe.prf "mul ?x ?y" "e" --complete
+python3 equational_search.py ../tests/scripts/axioms_groupe.prf "mul ?x ?y" "e" --complete
 ```
 ```
 ...
@@ -846,7 +846,7 @@ The answers `x = e, y = e` and `x = _1, y = inv _1`, found first, are instances 
 normalisation: `inv (inv _1)` is `_1`) and are discarded.
 
 ```
-python3 equational_search.py ../tests/scripts/combinateurs.prf "add ?x ?y" "suc (suc zero)" --complete
+python3 equational_search.py ../tests/scripts/axioms_combinateurs.prf "add ?x ?y" "suc (suc zero)" --complete
 ```
 ```
 ...
@@ -878,7 +878,7 @@ then the limit `--max` stops it.
 **Examples.**
 
 ```
-python3 equational_search.py ../tests/scripts/combinateurs.prf "add ?x (suc zero)" "suc (suc zero)" --answers 3
+python3 equational_search.py ../tests/scripts/axioms_combinateurs.prf "add ?x (suc zero)" "suc (suc zero)" --answers 3
 ```
 
 ## 6. Choosing a search program
@@ -899,7 +899,7 @@ fails:
 
 ```python
 import equational_search as es
-res = es.recherche_preuve('../tests/scripts/groupe.prf', 'mul a b', 'mul b a', {'complete': True})
+res = es.recherche_preuve('../tests/scripts/axioms_groupe.prf', 'mul a b', 'mul b a', {'complete': True})
 print(res.code, res.etat, res.preuve)
 ```
 

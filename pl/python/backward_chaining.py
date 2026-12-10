@@ -3,7 +3,7 @@
 # Accepted axioms (definitions "& name expr." of a script): expressions whose conclusion is
 #     ^x1 ... ^xn (P1 (P2 (... (Pk C)))) = [*]
 # (Horn clauses: proving C requires proving P1, ..., Pk; a fact is the case n = k = 0),
-# and "guarded" clauses, with the equality inside the premises (encoding of D+T, scripts/clauses.prf):
+# and "guarded" clauses, with the equality inside the premises (encoding of D+T, scripts/axioms_clauses.prf):
 #     ^x1 ... ^xn (P1 (P2 (... (Pk (C = [*])))))      (k >= 1, conclusion P1 (... C) = P1 (... [*]))
 # Accepted goal: l = r with r equivalent to [*] (or to the value V of a value clause, see below).
 # The proof built has the form  $(Q1 (Q2 (... (Qk l))) ; A t1 ... tn)  where Qi proves Pi = [*]
@@ -17,7 +17,7 @@
 #   python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--share] [--why] [--term-depth N] [--exclude S1,S2,...] [--forward P1,P2,... [--forward-max N]] [--write OUT.prf] [--id [--depth N]]
 #   example: python3 backward_chaining.py ../scripts/grandparent-v9a.prf "grandparent allan charles"
 # A goal may contain variables ?x: all answers are then listed, each with its proof
-#   example: python3 backward_chaining.py famille.prf "ancestor allan ?x"
+#   example: python3 backward_chaining.py axioms_famille.prf "ancestor allan ?x"
 # With --shortest, each proof given is a shortest one (fewest axiom uses, then least depth)
 # With --write OUT.prf, the input script followed by each goal and its proof is written to OUT.prf
 # With --share, sub-proofs that would be written several times are defined once as lemmas (& lemma1 (...).)
@@ -58,7 +58,7 @@
 # Axiomes acceptes (definitions "& nom expr." d'un script) : expressions dont la conclusion est
 #     ^x1 ... ^xn (P1 (P2 (... (Pk C)))) = [*]
 # (clauses de Horn : prouver C demande de prouver P1, ..., Pk ; un fait est le cas n = k = 0),
-# et clauses "gardees", l'egalite etant a l'interieur des premisses (encodage de D+T, scripts/clauses.prf) :
+# et clauses "gardees", l'egalite etant a l'interieur des premisses (encodage de D+T, scripts/axioms_clauses.prf) :
 #     ^x1 ... ^xn (P1 (P2 (... (Pk (C = [*])))))      (k >= 1, conclusion P1 (... C) = P1 (... [*]))
 # But accepte : l = r avec r equivalent a [*] (ou a la valeur V d'une clause de valeur, voir plus bas).
 # La preuve construite a la forme  $(Q1 (Q2 (... (Qk l))) ; A t1 ... tn)  ou Qi prouve Pi = [*]
@@ -72,7 +72,7 @@
 #   python3 backward_chaining.py FICHIER.prf "l" ["r"] [--pl CHEMIN_DE_PL] [--trace] [--max N] [--shortest] [--share] [--why] [--term-depth N] [--exclude S1,S2,...] [--forward P1,P2,... [--forward-max N]] [--write SORTIE.prf] [--id [--depth N]]
 #   exemple : python3 backward_chaining.py ../scripts/grandparent-v9a.prf "grandparent allan charles"
 # Un but peut contenir des variables ?x : toutes les reponses sont alors listees, chacune avec sa preuve
-#   exemple : python3 backward_chaining.py famille.prf "ancestor allan ?x"
+#   exemple : python3 backward_chaining.py axioms_famille.prf "ancestor allan ?x"
 # Avec --shortest, chaque preuve donnee est l'une des plus courtes (le moins d'axiomes, puis le moins profonde)
 # Avec --write SORTIE.prf, le script d'entree suivi de chaque but et de sa preuve est ecrit dans SORTIE.prf
 # Avec --share, les sous-preuves qui seraient ecrites plusieurs fois sont definies une fois (& lemma1 (...).)
@@ -552,7 +552,7 @@ class Tabulation:
         """La signature de g si elle est saturee en avant (--forward), sinon None. Quand la recherche
         s'arrete a la premiere preuve (cherche), un appel avec variables (prop ?x) est evalue en chainage
         arriere : lui donner d'un coup tous les faits multiplie les combinaisons des la premiere passe
-        (thm (imp p1 p1) de clauses.prf a la profondeur 5 : plus d'une minute au lieu de 0,07 s) ; ses
+        (thm (imp p1 p1) de axioms_clauses.prf a la profondeur 5 : plus d'une minute au lieu de 0,07 s) ; ses
         sous-appels clos restent des consultations. Avec le point fixe complet (toutes : buts avec
         variables, --shortest), tous les faits seront de toute facon utilises : tous les appels sont
         consultes."""

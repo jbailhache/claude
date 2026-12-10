@@ -43,48 +43,48 @@ fc () { # name script goal [right-hand side and options...]
   sed -e "s/^$VER check/pl check/" -e "s#$TMP/##" "$TMP/fc" > "$TMP/out"
   if cmp -s "$TMP/out" "$EXP/$nom.txt"; then echo "ok   $nom"; else echo "FAIL $nom"; fail=1; fi
 }
-# 1-2. Simple goals (famille.prf), one with 4 premises
-fc grandparent  famille.prf "grandparent allan charles"
-fc cousin       famille.prf "cousin charles gina"
+# 1-2. Simple goals (axioms_famille.prf), one with 4 premises
+fc grandparent  axioms_famille.prf "grandparent allan charles"
+fc cousin       axioms_famille.prf "cousin charles gina"
 # 3. Definitive "no" (saturation complete)
-fc non          famille.prf "grandparent brenda eve"
+fc non          axioms_famille.prf "grandparent brenda eve"
 # 4. All answers of a goal with a variable
-fc var          famille.prf "ancestor allan ?x"
+fc var          axioms_famille.prf "ancestor allan ?x"
 # 5. Facts shown pass after pass
-fc trace        "$T/nat.prf" "nat (s (s zero))" --trace
+fc trace        "$T/axioms_nat.prf" "nat (s (s zero))" --trace
 # 6. Repeated sub-proofs shared as lemmas
-fc partage      "$T/partage.prf" "common brenda charles eve" --share
+fc partage      "$T/axioms_partage.prf" "common brenda charles eve" --share
 # 7. Result written to a script, read again by pl
 rm -f "$TMP/gp.prf"
-fc ecrit        famille.prf "grandparent allan charles" --write "$TMP/gp.prf"
+fc ecrit        axioms_famille.prf "grandparent allan charles" --write "$TMP/gp.prf"
 if cmp -s "$TMP/gp.prf" "$EXP/ecrit.prf"; then echo "ok   ecrit (written script)"
 else echo "FAIL ecrit (written script)"; fail=1; fi
 # 8. Function symbols, bounded depth (the limit is raised to the depth of the goal: 3 answers)
-fc peano        "$T/peano.prf" "plus ?a ?b (s (s zero))" --term-depth 2
+fc peano        "$T/axioms_peano.prf" "plus ?a ?b (s (s zero))" --term-depth 2
 # 9. No fact at all: definitive "no" (backward chaining needs a limit)
-fc sans_fait    "$T/fonction_infinie.prf" "p zero"
+fc sans_fait    "$T/axioms_fonction_infinie.prf" "p zero"
 # 10. Limit on the number of facts
-fc limite       "$T/nat.prf" "nat ?n" --max 3
-# 11. D+T (scripts/clauses.prf): the proof of deriv32.prf (AS, AK, MP)
-fc deriv32      ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --share
+fc limite       "$T/axioms_nat.prf" "nat ?n" --max 3
+# 11. D+T (scripts/axioms_clauses.prf): the proof of deriv32.prf (AS, AK, MP)
+fc deriv32      ../scripts/axioms_clauses.prf "thm (imp p1 p1)" --term-depth 5 --share
 # 12. safe_logic.prf: higher-order MP
 fc safe_mp      "$H" "imp p1 p1" --term-depth 4 --exclude p2,p3,bot --share
 # 13. RPA: goal l = top, ground and with a variable
 fc rpa          "$H" "imp (imp (imp p1 bot) bot) p1" top --term-depth 3 --exclude p2,p3
 fc rpa_var      "$H" "imp (imp (imp ?p bot) bot) ?p" top --term-depth 3 --exclude p2,p3
 # 14. Option of backward_chaining.py only: refused
-fc option       famille.prf "ancestor eve allan" --id
+fc option       axioms_famille.prf "ancestor eve allan" --id
 # 15. Shortest proof: the proof with the fewest passes (big, 5 axioms) is not the shortest one (r, then q)
-fc court_premiere "$T/court_avant.prf" "s"
-fc court        "$T/court_avant.prf" "s" --shortest --trace
+fc court_premiere "$T/axioms_court_avant.prf" "s"
+fc court        "$T/axioms_court_avant.prf" "s" --shortest --trace
 # 16. Explanation of a failure: failed sub-goals, discarded facts
-fc why_ancestor famille.prf "ancestor eve allan" --why
-fc why_td       ../scripts/clauses.prf "thm (imp p1 p2)" --term-depth 5 --why
+fc why_ancestor axioms_famille.prf "ancestor eve allan" --why
+fc why_td       ../scripts/axioms_clauses.prf "thm (imp p1 p2)" --term-depth 5 --why
 # --magic: goal-directed saturation (magic sets)
-fc magic_trace  famille.prf "grandparent allan charles" --magic --trace
+fc magic_trace  axioms_famille.prf "grandparent allan charles" --magic --trace
 fc magic_ak_rpa "$H" "top (imp p1 (imp (imp (imp p1 bot) bot) p1))" --term-depth 5 --exclude p2,p3 --magic
 fc magic_rpa_var "$H" "imp (imp (imp ?p bot) bot) ?p" top --term-depth 3 --magic
-# Loeb's theorem written for the search (scripts/lob_search.prf): MP and necessitation as clauses
-fc magic_lob    ../scripts/lob_search.prf "C" --term-depth 4 --magic
+# Loeb's theorem written for the search (scripts/axioms_lob_search.prf): MP and necessitation as clauses
+fc magic_lob    ../scripts/axioms_lob_search.prf "C" --term-depth 4 --magic
 rm -rf "$TMP"
 exit $fail

@@ -1,4 +1,4 @@
-attempt 1/2: python3 equational_search.py ../tests/scripts/groupe.prf "mul ?x a" "e" --complete --pl PL
+attempt 1/2: python3 equational_search.py ../tests/scripts/axioms_groupe.prf "mul ?x a" "e" --complete --pl PL
   -> 1 answer(s)
 completion: complete system of 10 rules, 93 critical pairs processed, 12 rules made
 precedence: inv > mul > e > a
@@ -17,5 +17,5 @@ proof (narrowing, 1 rewriting steps): $((mul (inv a) a ; inv_g a))
 faith check: ok
 pl check: ok
 1 answer(s), list possibly incomplete (search space exhausted: 29 states with terms of at most 60 nodes)
-answers found by attempt 1: python3 equational_search.py ../tests/scripts/groupe.prf "mul ?x a" "e" --complete --pl PL
+answers found by attempt 1: python3 equational_search.py ../tests/scripts/axioms_groupe.prf "mul ?x a" "e" --complete --pl PL
 exit code: 0

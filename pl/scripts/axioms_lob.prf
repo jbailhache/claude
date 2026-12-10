@@ -1,0 +1,36 @@
+# Axioms of lob.prf (written by python/axioms.py: the axioms and the term definitions they may
+# use; the proofs and the expressions to compute are left out).
+# Axiomes de lob.prf (ecrit par python/axioms.py : les axiomes et les definitions de termes qu'ils
+# peuvent utiliser ; les demonstrations et les expressions a calculer sont ecartees).
+
+# Modus ponens rule
+# imp p q, p |- q
+# imp p q = [*], p = [*] |- q = [*]
+# imp [*] q = [*] |- q = [*]
+# imp [*] = [*]
+# To apply modus ponens to x and y, write $((imp y ; MP) _ ; x) or $(MP _ ; (imp y _ ; x))
+& MP (imp [*] = [*]).
+
+# p -> p
+& AI ^p (imp p p = [*]).
+
+# p -> q -> p
+& AK ^p ^q (imp p (imp q p) = [*]).
+
+# (p -> q -> r) -> (p -> q) -> (p -> r)
+& AS ^p ^q ^r (imp (imp p (imp q r)) (imp (imp p q) (imp p r)) = [*]).
+
+# A1 : X |- nec X
+& A1 (nec [*] = [*]).
+
+# A2 : |- nec x -> nec (nec x)
+& A2 ^x (imp (nec x) (nec (nec x)) = [*]).
+
+# A3 : |- nec (p -> q) -> (nec p -> nec q)
+& A3 ^p ^q (imp (nec (imp p q)) (imp (nec p) (nec q)) = [*]).
+
+# Löb's sentence : L = nec L -> C
+& LS (L = imp (nec L) C).
+
+# 2. Löb's hypothesis : nec C -> C
+& HYP (imp (nec C) C = [*]).

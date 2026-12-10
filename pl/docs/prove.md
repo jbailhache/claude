@@ -37,6 +37,26 @@ python3 prove.py FILE.prf "l" ["r"] [--plan] [--verbose] [--times] [--time-limit
 Exit code: 0 proof (or answers) found and checked, 1 no proof (definitive or not), 2 goal not handled or
 wrong options, 3 a check failed.
 
+**Give it the axioms only.** Most scripts of `scripts/` contain both the axioms of a theory and the
+proofs of theorems (and expressions to compute). The search needs the axioms only: the proofs are not
+axioms, and some of them use operators or unknowns `_` that the search does not handle. `axioms.py`
+writes, for each such script `FOO.prf`, a script `axioms_FOO.prf` next to it, with the axioms and the
+term definitions they may use (like `I [*]` or the combinators), each with the comment lines above it:
+
+```
+python3 axioms.py ../scripts/*.prf             (writes axioms_FOO.prf for each script that needs one)
+python3 axioms.py --check ../scripts/lob.prf   (only says what is kept and left out)
+python3 prove.py ../scripts/axioms_safe_logic.prf "imp p1 p1"
+```
+
+A definition is an axiom if it contains an equality (`l = r`, at the top or under premises as in
+`AK ^p ^q (prop p (... = I))`) and no proof operator (`` ; $ / \ ` ? @ ~ | `` and the unknown `_`) and no name of an
+axiom or theorem; a term definition if it has neither; otherwise it is a theorem (`Step3 $(A3 (nec L) C)`).
+A line without `&` is an expression to compute. Scripts without any axiom (`fac.prf`, `rep.prf`, ...) get no
+`axioms_` copy. Scripts that already contain axioms only are themselves named `axioms_*.prf`
+(`scripts/axioms_clauses.prf`, `scripts/axioms_lob_search.prf`, `python/axioms_famille.prf`, the scripts of
+`tests/scripts/`): `axioms.py` finds nothing to remove in them. `scripts/` has 22 written `axioms_` scripts.
+
 The last three options are those of the three search programs, with the same meaning (see their guides).
 `prove.py` gives them to every attempt, but only the attempt that finds the proof uses them: the others
 find nothing to check, share or write. The command line shown for that attempt contains them, so that it
@@ -57,13 +77,13 @@ If a check fails, the attempt ends with exit code 3, and the plan stops there: a
 refuses is a fault of the search program, not a reason to try another one.
 
 ```
-$ python3 prove.py famille.prf "grandparent allan charles" --pl ../src/pl-v15
-attempt 1/2: python3 backward_chaining.py famille.prf "grandparent allan charles" --pl ../src/pl-v15
+$ python3 prove.py axioms_famille.prf "grandparent allan charles" --pl ../src/pl-v15
+attempt 1/2: python3 backward_chaining.py axioms_famille.prf "grandparent allan charles" --pl ../src/pl-v15
   -> proof found
 proof (depth 2, 1 passes): $(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles)
 faith check: ok
 pl-v15 check: ok
-proof found by attempt 1: python3 backward_chaining.py famille.prf "grandparent allan charles" --pl ../src/pl-v15
+proof found by attempt 1: python3 backward_chaining.py axioms_famille.prf "grandparent allan charles" --pl ../src/pl-v15
 ```
 
 ### `--share`
@@ -79,14 +99,14 @@ are mostly contexts that differ from one step to the next. If nothing is worth n
 unchanged.
 
 ```
-$ python3 prove.py ../tests/scripts/partage.prf "common brenda charles eve" --share
-attempt 1/2: python3 backward_chaining.py ../tests/scripts/partage.prf "common brenda charles eve" --share
+$ python3 prove.py ../tests/scripts/axioms_partage.prf "common brenda charles eve" --share
+attempt 1/2: python3 backward_chaining.py ../tests/scripts/axioms_partage.prf "common brenda charles eve" --share
   -> proof found
 & lemma1 ($(p3 ($(p4 (ancestor dave eve) ; anc1 dave eve) (ancestor charles eve)) ; anc2 charles dave eve)).
 sharing: 1 lemma(s), 223 characters instead of 307
 proof (depth 5, 1 passes): $($(p2 (lemma1 (ancestor brenda eve)) ; anc2 brenda charles eve) (lemma1 (common brenda charles eve)) ; com brenda charles eve)
 faith check: ok
-proof found by attempt 1: python3 backward_chaining.py ../tests/scripts/partage.prf "common brenda charles eve" --share
+proof found by attempt 1: python3 backward_chaining.py ../tests/scripts/axioms_partage.prf "common brenda charles eve" --share
 ```
 
 ### `--write OUT.prf`
@@ -102,15 +122,15 @@ stops at once (exit code 2).
 **When to use it.** To keep a proof found, as a Proof Logic script.
 
 ```
-$ python3 prove.py famille.prf "grandparent allan charles" --write gp.prf --pl ../src/pl-v15
-attempt 1/2: python3 backward_chaining.py famille.prf "grandparent allan charles" --pl ../src/pl-v15 --write gp.prf
+$ python3 prove.py axioms_famille.prf "grandparent allan charles" --write gp.prf --pl ../src/pl-v15
+attempt 1/2: python3 backward_chaining.py axioms_famille.prf "grandparent allan charles" --pl ../src/pl-v15 --write gp.prf
   -> proof found
 proof (depth 2, 1 passes): $(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles)
 faith check: ok
 pl-v15 check: ok
 script written: gp.prf (1 proof(s))
 pl-v15 check of gp.prf: ok
-proof found by attempt 1: python3 backward_chaining.py famille.prf "grandparent allan charles" --pl ../src/pl-v15 --write gp.prf
+proof found by attempt 1: python3 backward_chaining.py axioms_famille.prf "grandparent allan charles" --pl ../src/pl-v15 --write gp.prf
 ```
 
 End of `gp.prf`:
@@ -128,14 +148,14 @@ Each definition `& name expr.` of the script is classified:
 | Kind | Example | Used by |
 |---|---|---|
 | Horn clause `... = [*]` | `& gp ^x ^y ^z (parent x y (parent y z (grandparent x z)) = [*]).` | the chainings, and the rewriting (as an equation `L = [*]`) |
-| guarded clause `^x... (P1 (... (C = [*])))` | `AK` of `scripts/clauses.prf` | the chainings |
+| guarded clause `^x... (P1 (... (C = [*])))` | `AK` of `scripts/axioms_clauses.prf` | the chainings |
 | value clause `... = V`, `V` a closed mark | `RPA ... = top` of `scripts/safe_logic.prf` | the chainings |
 | clause with a variable premise | `MP` of `safe_logic.prf` | the chainings (higher order) |
 | equation `L = R`, `R` not `[*]` | `mul (inv x) x = e` | `equational_search.py` |
 | other definition | `& I [*].` | none |
 
 A value clause `... = V` is only one when `V` is a mark that occurs nowhere else, like `top`: in
-`tests/scripts/groupe.prf`, `mul (inv x) x = e` is an equation, since `e` also occurs in `mul e x = x`.
+`tests/scripts/axioms_groupe.prf`, `mul (inv x) x = e` is an equation, since `e` also occurs in `mul e x = x`.
 Equations are also described as:
 
 - **not first-order**: a side has a lambda, or a variable applied to arguments (`s x y z = x z (y z)`);
@@ -178,7 +198,7 @@ its limit.
 `--term-depth N` for `N`, `N + 1`, `N + 2`, first with the excluded constants if there are any, then
 without them; without exclusion, at each depth `forward_chaining.py --term-depth N --magic` (goal-directed
 saturation), then `backward_chaining.py`, each with `--max 20000`. Trying `--magic` at each depth, and
-not only at `N + 2` after all the backward attempts, is what proves `scripts/lob_search.prf` (section 7).
+not only at `N + 2` after all the backward attempts, is what proves `scripts/axioms_lob_search.prf` (section 7).
 
 **Relational goal and equations among the axioms**: then `equational_search.py`. The chainings do not use
 the equations, so their "no" does not end the plan.
@@ -213,14 +233,14 @@ captured. For each attempt, one line gives its command line, and one line its re
 If every attempt fails, `prove.py` says so and returns 1.
 
 ```
-$ python3 prove.py ../scripts/safe_logic.prf "imp p1 p1" --times
-attempt 1/7: python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 3 --max 20000 --exclude bot,p2,p3
+$ python3 prove.py ../scripts/axioms_safe_logic.prf "imp p1 p1" --times
+attempt 1/9: python3 backward_chaining.py ../scripts/axioms_safe_logic.prf "imp p1 p1" --term-depth 3 --max 20000 --exclude bot,p2,p3
   -> no proof found (answers with terms deeper than 3 or with an excluded symbol (bot, p2, p3) discarded; 33 calls, 33 answers, 3 passes) (0.03 s)
-attempt 2/9: python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 4 --max 20000 --exclude bot,p2,p3
+attempt 2/9: python3 backward_chaining.py ../scripts/axioms_safe_logic.prf "imp p1 p1" --term-depth 4 --max 20000 --exclude bot,p2,p3
   -> proof found (0.13 s)
 proof (depth 6, 2 passes): $($(prop1 ...
 faith check: ok
-proof found by attempt 2: python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 4 --max 20000 --exclude bot,p2,p3
+proof found by attempt 2: python3 backward_chaining.py ../scripts/axioms_safe_logic.prf "imp p1 p1" --term-depth 4 --max 20000 --exclude bot,p2,p3
 ```
 
 The command line of the attempt that found the proof can be run alone to find the same proof again.
@@ -229,17 +249,17 @@ Other results, with `tests/scripts/`:
 
 | Goal | Result |
 |---|---|
-| `famille.prf` `parent charles allan` | definitive "no" by the backward chaining (attempt 1) |
-| `clauses.prf` `thm (imp p1 p1)` | attempts 1 and 2 (`--term-depth 4`, `--magic` then backward) fail (3.6 s), attempt 3 (`--term-depth 5 --magic`) finds the proof (0.9 s) |
-| `groupe.prf` `mul a b = mul b a` | attempt 1 reaches its limit, attempt 2 (`--complete`): definitive "no" |
-| `monoide_commutatif.prf`, sum of 8 terms in another order | attempt 1 reaches its limit, attempt 2 (`--ordered`) finds the proof (1.1 s) |
-| `combinateurs.prf` `f a` | the chainings say "no", not definitive (the axiom `f a = g b` is an equation); the rewriting proves it (attempt 3) |
-| `groupe.prf` `mul ?x a = e` | narrowing with `--complete`: `x = inv a` |
+| `axioms_famille.prf` `parent charles allan` | definitive "no" by the backward chaining (attempt 1) |
+| `axioms_clauses.prf` `thm (imp p1 p1)` | attempts 1 and 2 (`--term-depth 4`, `--magic` then backward) fail (3.6 s), attempt 3 (`--term-depth 5 --magic`) finds the proof (0.9 s) |
+| `axioms_groupe.prf` `mul a b = mul b a` | attempt 1 reaches its limit, attempt 2 (`--complete`): definitive "no" |
+| `axioms_monoide_commutatif.prf`, sum of 8 terms in another order | attempt 1 reaches its limit, attempt 2 (`--ordered`) finds the proof (1.1 s) |
+| `axioms_combinateurs.prf` `f a` | the chainings say "no", not definitive (the axiom `f a = g b` is an equation); the rewriting proves it (attempt 3) |
+| `axioms_groupe.prf` `mul ?x a = e` | narrowing with `--complete`: `x = inv a` |
 
 ## 5. Examples of plans
 
 ```
-$ python3 prove.py ../scripts/safe_logic.prf "imp p1 p1" --plan
+$ python3 prove.py ../scripts/axioms_safe_logic.prf "imp p1 p1" --plan
 axioms:
   Horn clauses (6): prop1, prop2, prop3, propbot, propimp, MP
   guarded clauses (2): AK, AS
@@ -250,12 +270,12 @@ goal: imp p1 p1 = [*]: relational (r = [*]), closed
 relevant clauses: function symbols imp; variable premises; deepest argument 3
 constants absent from the goal: bot, p2, p3
 plan:
-  1. python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 3 --max 20000 --exclude bot,p2,p3
+  1. python3 backward_chaining.py ../scripts/axioms_safe_logic.prf "imp p1 p1" --term-depth 3 --max 20000 --exclude bot,p2,p3
      (terms bounded, constants absent from the goal excluded)
-  2. python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 4 --max 20000 --exclude bot,p2,p3
+  2. python3 backward_chaining.py ../scripts/axioms_safe_logic.prf "imp p1 p1" --term-depth 4 --max 20000 --exclude bot,p2,p3
      (terms bounded, constants absent from the goal excluded)
   ...
-  9. python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 5 --max 20000
+  9. python3 backward_chaining.py ../scripts/axioms_safe_logic.prf "imp p1 p1" --term-depth 5 --max 20000
      (terms bounded)
 the plan stops at the first proof or at a definitive "no"
 ```
@@ -263,7 +283,7 @@ the plan stops at the first proof or at a definitive "no"
 The second attempt is the one that finds the proof (0.16 s).
 
 ```
-$ python3 prove.py ../tests/scripts/monoide_commutatif.prf "plus a b" "plus b a" --plan
+$ python3 prove.py ../tests/scripts/axioms_monoide_commutatif.prf "plus a b" "plus b a" --plan
 axioms:
   equations (3): assoc, com, zero_g
     permutative (1): com
@@ -271,9 +291,9 @@ axioms:
     also read as clauses by the chainings (1): zero_g
 goal: plus a b = plus b a: equational, closed
 plan:
-  1. python3 equational_search.py ../tests/scripts/monoide_commutatif.prf "plus a b" "plus b a" --max 2000
+  1. python3 equational_search.py ../tests/scripts/axioms_monoide_commutatif.prf "plus a b" "plus b a" --max 2000
      (small goal: best-first rewriting search)
-  2. python3 equational_search.py ../tests/scripts/monoide_commutatif.prf "plus a b" "plus b a" --ordered
+  2. python3 equational_search.py ../tests/scripts/axioms_monoide_commutatif.prf "plus a b" "plus b a" --ordered
      (permutative equations (com): ordered completion, then search with the proved rules)
 the plan stops at the first proof or at a definitive "no"
 ```
@@ -306,7 +326,7 @@ excluded, `p1` included, and no answer was left.
 All the goals take 295 s, mostly in the failures: a goal without proof runs every attempt, up to 68 s
 (`imp p1 p2` in `safe_logic.prf`: 9 attempts, 5 stopped by the time limit). With the previous plan
 (`--magic` only once, at the largest depth, after all the backward attempts): 212 s, up to 47 s, and no
-proof for `lob_search.prf`; the other results are the same.
+proof for `axioms_lob_search.prf`; the other results are the same.
 
 ## 7. Limits
 
@@ -315,14 +335,15 @@ proof for `lob_search.prf`; the other results are the same.
   attempt (`--time-limit`, 10 s by default).
 - With the time limit, the result can depend on the speed of the machine: an attempt close to the limit
   can succeed on one machine and be stopped on another, and the next attempts are then tried.
-- In `scripts/clauses.prf`, `thm (imp p1 p1)` fails with `--term-depth 4` in 3.6 s, then is proved at
+- In `scripts/axioms_clauses.prf`, `thm (imp p1 p1)` fails with `--term-depth 4` in 3.6 s, then is proved at
   once with `--term-depth 5` (`--magic`): a deeper bound can be cheaper, because the search stops at the
   first proof.
 - The constants to exclude are only a guess: a proof may need a constant that is not in the goal. That is
   why the same depths are tried again without exclusion.
-- Scripts written for the kernel are not always usable by the search. `scripts/lob.prf` (Löb's theorem)
-  writes modus ponens as `imp [*] = [*]` and uses unknowns `_`: `prove.py lob.prf C` finds no proof.
-  `scripts/lob_search.prf` is the same theorem written for the search (modus ponens and necessitation as
+- Scripts written for the kernel are not always usable by the search, even reduced to their axioms.
+  `scripts/axioms_lob.prf` (Löb's theorem) writes modus ponens as `imp [*] = [*]`, necessitation as
+  `nec [*] = [*]` and Löb's sentence as an equation: `prove.py axioms_lob.prf C` finds no proof.
+  `scripts/axioms_lob_search.prf` is the same theorem written for the search (modus ponens and necessitation as
   clauses, B1 and B2 as rules, Löb's sentence as two implications). `forward_chaining.py` proves `C` with
   `--term-depth 4 --magic` in about 5 s, `backward_chaining.py` with `--term-depth 4` in about 25 s.
   `prove.py` without options finds it at attempt 6 (`--term-depth 4 --magic`) after 27 s: the first

@@ -12,9 +12,9 @@
 # - No unknown "_" (not supported by faith).
 # Search:
 #   cd python
-#   python3 forward_chaining.py ../scripts/lob_search.prf "C" --term-depth 4 --magic   (about 5 s)
-#   python3 backward_chaining.py ../scripts/lob_search.prf "C" --term-depth 4          (about 25 s, long proof)
-#   python3 prove.py ../scripts/lob_search.prf "C"   (attempt 6, --term-depth 4 --magic, about 27 s)
+#   python3 forward_chaining.py ../scripts/axioms_lob_search.prf "C" --term-depth 4 --magic   (about 5 s)
+#   python3 backward_chaining.py ../scripts/axioms_lob_search.prf "C" --term-depth 4          (about 25 s, long proof)
+#   python3 prove.py ../scripts/axioms_lob_search.prf "C"   (attempt 6, --term-depth 4 --magic, about 27 s)
 #
 # ------------------------------------------------------------------------------------------------
 #

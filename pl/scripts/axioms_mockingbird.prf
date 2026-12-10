@@ -1,0 +1,19 @@
+# Axioms of mockingbird.prf (written by python/axioms.py: the axioms and the term definitions they may
+# use; the proofs and the expressions to compute are left out).
+# Axiomes de mockingbird.prf (ecrit par python/axioms.py : les axiomes et les definitions de termes qu'ils
+# peuvent utiliser ; les demonstrations et les expressions a calculer sont ecartees).
+
+& M [* *].
+& Compose ^a ^b ^x (a (b x)).
+& fond ^a ^b (a b = b).
+& egocentric ^x (x x = x).
+& Egocentric ^x (EC x = (x x = x)).
+& hlec ^b ^x (b x = b).
+& K ^x ^y x.
+& I ^x x.
+& L ^x ^y (x (y y)).
+
+& AE1 ^x ^y (E x x y = y).
+& AE ^x (E x x = [*]).
+
+& EgoCentric ^x (E (x x) x).

@@ -38,7 +38,7 @@
 #   --times: time of each attempt; --pl, --share, --write: given to every attempt
 #   example: python3 prove.py ../scripts/safe_logic.prf "imp p1 p1"
 #   example: python3 prove.py ../scripts/safe_logic.prf "imp p1 p1" --plan
-#   example: python3 prove.py ../tests/scripts/monoide_commutatif.prf "plus a b" "plus b a" --plan
+#   example: python3 prove.py ../tests/scripts/axioms_monoide_commutatif.prf "plus a b" "plus b a" --plan
 # User guide: docs/prove.md (English), docs/prove_fr.md (French). Evaluation on all the goals of the tests of the
 # three programs: python3 tests/prove_eval.py.
 # ------------------------------------------------------------------------------------------------
@@ -229,7 +229,7 @@ def plan(a):
                     essais.append((bc, {'prof_termes': n, 'exclus': ex, 'max': MAX_PREMIERS},
                                    'terms bounded, constants absent from the goal excluded'))
             # sans exclusion : a chaque profondeur, la saturation guidee par le but puis le chainage
-            # arriere (lob_search.prf : --magic demontre a la profondeur 4 en 5 s, le chainage arriere
+            # arriere (axioms_lob_search.prf : --magic demontre a la profondeur 4 en 5 s, le chainage arriere
             # y met 23 s et --magic a la profondeur 5 100 s)
             for n in profs:
                 essais.append((fc, {'prof_termes': n, 'magic': True}, 'goal-directed saturation, terms bounded'))

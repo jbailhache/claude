@@ -1,0 +1,18 @@
+# Axioms of safe_logic.prf (written by python/axioms.py: the axioms and the term definitions they may
+# use; the proofs and the expressions to compute are left out).
+# Axiomes de safe_logic.prf (ecrit par python/axioms.py : les axiomes et les definitions de termes qu'ils
+# peuvent utiliser ; les demonstrations et les expressions a calculer sont ecartees).
+
+& I [*].
+
+& prop1 (prop p1 = I).
+& prop2 (prop p2 = I).
+& prop3 (prop p3 = I).
+
+& propbot (prop bot = I).
+& propimp ^p ^q (prop p (prop q (prop (imp p q))) = I).
+
+& MP ^p ^q (prop p (prop q (imp p q (p q))) = I).
+& AK ^p ^q (prop p (prop q (imp p (imp q p) = I))).
+& AS ^p ^q ^r (prop p (prop q (prop r (imp (imp p (imp q r)) (imp (imp p q) (imp p r)) = I)))).
+& RPA ^p (prop p (imp (imp (imp p bot) bot) p) = top).

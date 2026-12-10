@@ -39,7 +39,7 @@
 # becomes a demand (generalized if deeper than --term-depth); the fact produced is the instantiated
 # demand. Join order: first a premise already demanded (a premise not yet demanded will be demanded
 # later, with more bindings), with the fewest candidate facts. Same answers, and "saturation complete" is still a definitive no; --max counts facts + demands. Without
-# --term-depth, demands can grow without end (fonction_infinie.prf), as calls in backward chaining.
+# --term-depth, demands can grow without end (axioms_fonction_infinie.prf), as calls in backward chaining.
 # For a goal whose arguments are all variables (thm ?x), --magic is useless and much slower.
 # --shortest (point 5): each proof given is a shortest one (fewest axiom uses, then least depth), as with
 # backward_chaining.py --shortest (the proof with the fewest passes can use more axioms). The size and
@@ -64,9 +64,9 @@
 #   python3 forward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--share]
 #                               [--term-depth N] [--exclude S1,S2,...] [--write OUT.prf] [--magic] [--shortest] [--why]
 #                               [--dump FACTS.prf]
-#   example: python3 forward_chaining.py famille.prf "grandparent allan charles"
-#   example: python3 forward_chaining.py famille.prf "ancestor allan ?x"
-#   example: python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5
+#   example: python3 forward_chaining.py axioms_famille.prf "grandparent allan charles"
+#   example: python3 forward_chaining.py axioms_famille.prf "ancestor allan ?x"
+#   example: python3 forward_chaining.py ../scripts/axioms_clauses.prf "thm (imp p1 p1)" --term-depth 5
 #   example: python3 forward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" top --term-depth 3
 #   example: python3 forward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp ?p bot) bot) ?p" top --term-depth 3 --magic
 #
@@ -120,7 +120,7 @@
 # deja demandee (une premisse pas encore demandee le sera plus tard, avec plus de liaisons), celle qui a
 # le moins de faits candidats. Memes reponses, et "saturation complete" reste un
 # non definitif ; --max compte faits + demandes. Sans --term-depth, les demandes peuvent croitre sans fin
-# (fonction_infinie.prf), comme les appels en chainage arriere. Pour un but dont tous les arguments sont
+# (axioms_fonction_infinie.prf), comme les appels en chainage arriere. Pour un but dont tous les arguments sont
 # des variables (thm ?x), --magic est inutile et beaucoup plus lent.
 # --shortest (point 5) : chaque preuve donnee est l'une des plus courtes (le moins d'axiomes, puis le
 # moins profonde), comme avec backward_chaining.py --shortest (la preuve qui a le moins de passes peut
@@ -149,9 +149,9 @@
 #   python3 forward_chaining.py FICHIER.prf "l" ["r"] [--pl CHEMIN_DE_PL] [--trace] [--max N] [--share]
 #                               [--term-depth N] [--exclude S1,S2,...] [--write SORTIE.prf] [--magic] [--shortest] [--why]
 #                               [--dump FAITS.prf]
-#   exemple : python3 forward_chaining.py famille.prf "grandparent allan charles"
-#   exemple : python3 forward_chaining.py famille.prf "ancestor allan ?x"
-#   exemple : python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5
+#   exemple : python3 forward_chaining.py axioms_famille.prf "grandparent allan charles"
+#   exemple : python3 forward_chaining.py axioms_famille.prf "ancestor allan ?x"
+#   exemple : python3 forward_chaining.py ../scripts/axioms_clauses.prf "thm (imp p1 p1)" --term-depth 5
 #   exemple : python3 forward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" top --term-depth 3
 #   exemple : python3 forward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp ?p bot) bot) ?p" top --term-depth 3 --magic
 # Depuis Python : recherche_preuve(fichier, l, r, opts) fait ce que fait la ligne de commande (meme sortie)

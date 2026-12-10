@@ -1,0 +1,55 @@
+arith.prf: 2 axioms, 1 expression; left out: $( axm_suc (suc zero) (suc (suc (suc zer
+  -> axioms_arith.prf
+axioms_clauses.prf: 5 axioms; nothing to remove, not copied
+axioms_lob_search.prf: 9 axioms; nothing to remove, not copied
+contrad-v12.prf: 5 axioms, 1 term, 23 theorems; left out: Ac, L1, L2, L3, L4, L5, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L16, L17, L18, L19, L20, L21, T
+  -> axioms_contrad-v12.prf
+contrad-v8-d.prf: 5 axioms, 1 term, 23 theorems; left out: Ac, L1, L2, L3, L4, L5, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L16, L17, L18, L19, L20, L21, T
+  -> axioms_contrad-v8-d.prf
+contrad_sans_barres.prf: 5 axioms, 2 terms, 22 theorems; left out: L1, L2, L3, L4, L5, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L16, L17, L18, L19, L20, L21, T
+  -> axioms_contrad_sans_barres.prf
+deriv32.prf: 5 axioms, 32 theorems; left out: c1, s2, s3, s4, s5, c6, s7, s8, s9, s10, s11, s12, c13, s14, s15, s16, s17, c18, s19, s20, s21, s22, c23, s24, s25, s26, s27, c28, s29, s30, s31, s32
+  -> axioms_deriv32.prf
+eval_preuves.prf: 8 terms, 2 theorems, 8 expressions; no axiom, not copied
+ext-np.prf: 3 axioms, 1 expression; left out: ( DS (DK x) (DK y) ; DK (x y) ).
+  -> axioms_ext-np.prf
+extensionality.prf: 1 axiom, 2 terms, 13 expressions; left out: K ; ^x ^y (K x y)., K ; S (S (K S) (S (K K) K)) (K(S K K))., S ; ^x ^y ^z (S x y z)., S ; S (S (K S) (S (K (S (K S))) (S (K (S, ^x ^y ( S (K x) (K y) ; K (x y) )., S (S (K S) (S (K K) (S (K S) K))) (K K) , ^x ^y ^u ( K (x u) (y u) ; x u )., S (K S) (S (K K)) ; S (K K) (S (S (K S) , ^x ^y ^z ^u ( S (x u) (y u) (z u) ; (x u, S (K (S (K S))) (S (K S) (S (K S))) ; S , ^f ( S (K f) I ; f)., S (S (K S) K) (K (S K K)) ; S K K., $(ext f).
+  -> axioms_extensionality.prf
+fac.prf: 15 terms, 2 expressions; no axiom, not copied
+fact.prf: 9 terms, 5 expressions; no axiom, not copied
+grandparent-v10.prf: 3 axioms, 4 theorems, 1 expression; left out: conclusion, a, b, c, $(gpAxiom1 (gpAxiom2 conclusion) ; gpRul
+  -> axioms_grandparent-v10.prf
+grandparent-v9a.prf: 3 axioms, 1 expression; left out: $(gpAxiom1 (gpAxiom2 (grandparent allan 
+  -> axioms_grandparent-v9a.prf
+int.prf: 4 terms; no axiom, not copied
+lob.prf: 9 axioms, 17 theorems; left out: Step3, Step4, Step5, Step6a, Step6, Step7a, Step7b, Step7c, Step7d, Step7e, Step7f, Step7g, Step7h, Step7, Step8, Step9, Proof
+  -> axioms_lob.prf
+ltn.prf: 4 axioms, 5 theorems; left out: L1, L2, L3, L4, conclusion
+  -> axioms_ltn.prf
+mockingbird.prf: 6 axioms, 6 terms, 2 expressions; left out: /\(Egocentric I) ; `(I I ; I)., /(EgoCentric I) ; (E (I ; I I) I ; $(AE 
+  -> axioms_mockingbird.prf
+monoid.prf: 4 axioms, 5 expressions; left out: $(lid t)., $(rid t)., $(assoc a b c)., $(rid2 e) ; $(lid e2)., $(lid (m e k)) ; $(lid k).
+  -> axioms_monoid.prf
+mp.prf: 3 axioms, 1 theorem, 2 expressions; left out: MP, @(MP A1 A2 a b c d)., ~(MP A1 A2 a b c d).
+  -> axioms_mp.prf
+mpn.prf: 3 axioms, 2 theorems; left out: T1, T2
+  -> axioms_mpn.prf
+mu.prf: 6 terms, 4 expressions; no axiom, not copied
+neg1.prf: 5 axioms, 6 theorems; left out: PP, L1, L2, L3, L4, T
+  -> axioms_neg1.prf
+neg2.prf: 5 axioms, 6 theorems; left out: PP, L1, L2, L3, L4, T
+  -> axioms_neg2.prf
+paradoxes.prf: 2 axioms, 3 terms, 2 expressions; left out: $(aku K [a])., $(teu [K]).
+  -> axioms_paradoxes.prf
+preuve_imp_p1_p1_court.prf: 5 axioms, 6 theorems; left out: PP, L1, L2, L3, L4, T
+  -> axioms_preuve_imp_p1_p1_court.prf
+prop-v10.prf: 3 axioms, 5 theorems; left out: L1, L2, L3, L4, T
+  -> axioms_prop-v10.prf
+rep.prf: 8 terms, 2 theorems, 9 expressions; no axiom, not copied
+safe_logic.prf: 9 axioms, 1 term, 2 expressions; left out: $(prop1 (prop2 _) ; propimp _ _)., $(prop1 (prop2 _) ; AK _ _ ; prop1 (prop
+  -> axioms_safe_logic.prf
+skk-new.prf: ; no axiom, not copied
+skk-np-b.prf: 3 terms, 1 expression; no axiom, not copied
+skk-np.prf: 3 axioms, 1 expression; left out: ( DS DK DK ; DI ).
+  -> axioms_skk-np.prf
+exit code: 0

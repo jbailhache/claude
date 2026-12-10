@@ -1,6 +1,6 @@
-attempt 1/2: python3 equational_search.py ../tests/scripts/monoide_commutatif.prf "plus (plus a (plus b c)) (plus (plus d e) (plus (plus f g) h))" "plus h (plus (plus g f) (plus (plus e d) (plus c (plus b a))))" --max 2000 --pl PL
+attempt 1/2: python3 equational_search.py ../tests/scripts/axioms_monoide_commutatif.prf "plus (plus a (plus b c)) (plus (plus d e) (plus (plus f g) h))" "plus h (plus (plus g f) (plus (plus e d) (plus c (plus b a))))" --max 2000 --pl PL
   -> no proof found (limit of 2000 terms reached)
-attempt 2/2: python3 equational_search.py ../tests/scripts/monoide_commutatif.prf "plus (plus a (plus b c)) (plus (plus d e) (plus (plus f g) h))" "plus h (plus (plus g f) (plus (plus e d) (plus c (plus b a))))" --ordered --pl PL
+attempt 2/2: python3 equational_search.py ../tests/scripts/axioms_monoide_commutatif.prf "plus (plus a (plus b c)) (plus (plus d e) (plus (plus f g) h))" "plus h (plus (plus g f) (plus (plus e d) (plus c (plus b a))))" --ordered --pl PL
   -> proof found
 completion: ground complete system of 3 rules and 3 equations (ordered completion), 104 critical pairs processed, 6 rules and equations made
 precedence: plus > zero > a > b > c > d > e > f > g > h
@@ -46,5 +46,5 @@ proof (completion, normal form plus h (plus g (plus f (plus e (plus d (plus c (p
   = plus h (plus (plus g f) (plus (plus e d) (plus c (plus b a))))   [assoc <-]
 faith check: ok
 pl check: ok
-proof found by attempt 2: python3 equational_search.py ../tests/scripts/monoide_commutatif.prf "plus (plus a (plus b c)) (plus (plus d e) (plus (plus f g) h))" "plus h (plus (plus g f) (plus (plus e d) (plus c (plus b a))))" --ordered --pl PL
+proof found by attempt 2: python3 equational_search.py ../tests/scripts/axioms_monoide_commutatif.prf "plus (plus a (plus b c)) (plus (plus d e) (plus (plus f g) h))" "plus h (plus (plus g f) (plus (plus e d) (plus c (plus b a))))" --ordered --pl PL
 exit code: 0

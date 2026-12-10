@@ -28,7 +28,7 @@ prémisses et `C` est la conclusion.
 | Clause à prémisse variable (ordre supérieur) | `& MP ^p ^q (prop p (prop q (imp p q (p q))) = I).` |
 
 Tout autre axiome est signalé par `axiom ignored (...)` et n'est pas utilisé. Exemples de scripts :
-`python/famille.prf`, `tests/scripts/*.prf`, `scripts/clauses.prf`, `scripts/safe_logic.prf`.
+`python/axioms_famille.prf`, `tests/scripts/*.prf`, `scripts/axioms_clauses.prf`, `scripts/safe_logic.prf`.
 
 ## 2. Syntaxe de la commande
 
@@ -109,11 +109,11 @@ Dans les deux derniers cas, le résultat n'est pas définitif : `no proof found`
 ## 4. Exemples
 
 ```
-python3 forward_chaining.py famille.prf "grandparent allan charles"
-python3 forward_chaining.py famille.prf "grandparent brenda eve"
-python3 forward_chaining.py famille.prf "ancestor allan ?x"
-python3 forward_chaining.py famille.prf "ancestor ?x ?y"
-python3 forward_chaining.py ../tests/scripts/nat.prf "nat (s (s zero))"
+python3 forward_chaining.py axioms_famille.prf "grandparent allan charles"
+python3 forward_chaining.py axioms_famille.prf "grandparent brenda eve"
+python3 forward_chaining.py axioms_famille.prf "ancestor allan ?x"
+python3 forward_chaining.py axioms_famille.prf "ancestor ?x ?y"
+python3 forward_chaining.py ../tests/scripts/axioms_nat.prf "nat (s (s zero))"
 ```
 
 Le deuxième exemple donne un non définitif, parce que le script n'a pas de symbole de fonction :
@@ -122,7 +122,7 @@ Le deuxième exemple donne un non définitif, parce que le script n'a pas de sym
 no proof (saturation complete: 12 facts, 3 passes)
 ```
 
-Avec des symboles de fonction (par exemple `s` dans `nat.prf` ou `imp` dans `clauses.prf`), le nombre
+Avec des symboles de fonction (par exemple `s` dans `axioms_nat.prf` ou `imp` dans `axioms_clauses.prf`), le nombre
 de faits peut être infini. Il faut alors utiliser `--term-depth`, `--exclude` ou `--max` (voir
 ci-dessous).
 
@@ -141,7 +141,7 @@ L'implémentation en C doit d'abord être compilée (`cd ../src && make`, ou
 **Exemples.**
 
 ```
-python3 forward_chaining.py famille.prf "grandparent allan charles" --pl ../src/pl-v15
+python3 forward_chaining.py axioms_famille.prf "grandparent allan charles" --pl ../src/pl-v15
 ```
 ```
 proof (depth 2, 2 passes): $(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles)
@@ -150,7 +150,7 @@ pl-v15 check: ok
 ```
 
 ```
-python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --pl ../src/pl-v15
+python3 forward_chaining.py ../scripts/axioms_clauses.prf "thm (imp p1 p1)" --term-depth 5 --pl ../src/pl-v15
 ```
 
 ### `--trace`
@@ -166,7 +166,7 @@ utiliser sur de petits scripts, ou avec `--max`.
 **Exemples.**
 
 ```
-python3 forward_chaining.py ../tests/scripts/nat.prf "nat (s (s zero))" --trace
+python3 forward_chaining.py ../tests/scripts/axioms_nat.prf "nat (s (s zero))" --trace
 ```
 ```
 fact: nat zero
@@ -177,7 +177,7 @@ faith check: ok
 ```
 
 ```
-python3 forward_chaining.py famille.prf "grandparent allan charles" --magic --trace
+python3 forward_chaining.py axioms_famille.prf "grandparent allan charles" --magic --trace
 ```
 ```
 demand: grandparent allan charles
@@ -205,7 +205,7 @@ les premières réponses. Quand la limite est atteinte, le résultat n'est pas d
 **Exemples.**
 
 ```
-python3 forward_chaining.py ../tests/scripts/nat.prf "nat ?n" --max 3
+python3 forward_chaining.py ../tests/scripts/axioms_nat.prf "nat ?n" --max 3
 ```
 ```
 ...
@@ -213,7 +213,7 @@ python3 forward_chaining.py ../tests/scripts/nat.prf "nat ?n" --max 3
 ```
 
 ```
-python3 forward_chaining.py ../tests/scripts/fonction_infinie.prf "p zero" --magic --max 50
+python3 forward_chaining.py ../tests/scripts/axioms_fonction_infinie.prf "p zero" --magic --max 50
 ```
 ```
 no proof found (limit of 50 facts + demands reached; 0 facts, 50 demands, 50 passes)
@@ -231,7 +231,7 @@ courte et plus lisible, et elle est toujours vérifiée.
 **Exemples.**
 
 ```
-python3 forward_chaining.py ../tests/scripts/partage.prf "common brenda charles eve" --share
+python3 forward_chaining.py ../tests/scripts/axioms_partage.prf "common brenda charles eve" --share
 ```
 ```
 & lemma1 ($(p3 ($(p4 (ancestor dave eve) ; anc1 dave eve) (ancestor charles eve)) ; anc2 charles dave eve)).
@@ -241,7 +241,7 @@ faith check: ok
 ```
 
 ```
-python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --share
+python3 forward_chaining.py ../scripts/axioms_clauses.prf "thm (imp p1 p1)" --term-depth 5 --share
 ```
 
 Cet exemple retrouve la preuve de `scripts/deriv32.prf` (AS, AK, MP) en 5 lemmes : 607 caractères au
@@ -270,7 +270,7 @@ fait général qui ne l'est pas (avec `--magic` et avec `backward_chaining.py`, 
 **Exemples.**
 
 ```
-python3 forward_chaining.py ../tests/scripts/peano.prf "plus ?a ?b (s (s zero))" --term-depth 3
+python3 forward_chaining.py ../tests/scripts/axioms_peano.prf "plus ?a ?b (s (s zero))" --term-depth 3
 ```
 ```
 answer 1: plus zero (s (s zero)) (s (s zero))   (a = zero, b = s (s zero))
@@ -284,8 +284,8 @@ Avec `--term-depth 2` ou `--term-depth 1`, le même but donne les mêmes 3 répo
 profondeur 3 (`s (s zero)`), donc N est porté à 3.
 
 ```
-python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5
-python3 forward_chaining.py ../scripts/clauses.prf "thm ?x" --term-depth 4
+python3 forward_chaining.py ../scripts/axioms_clauses.prf "thm (imp p1 p1)" --term-depth 5
+python3 forward_chaining.py ../scripts/axioms_clauses.prf "thm ?x" --term-depth 4
 ```
 
 ### `--exclude S1,S2,…`
@@ -332,7 +332,7 @@ preuve). Avec `--pl`, le script écrit est revérifié par l'implémentation en 
 **Exemples.**
 
 ```
-python3 forward_chaining.py famille.prf "grandparent allan charles" --write gp.prf --pl ../src/pl-v15
+python3 forward_chaining.py axioms_famille.prf "grandparent allan charles" --write gp.prf --pl ../src/pl-v15
 ```
 ```
 proof (depth 2, 2 passes): $(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles)
@@ -351,7 +351,7 @@ $(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles).
 ```
 
 ```
-python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --share --write thm.prf
+python3 forward_chaining.py ../scripts/axioms_clauses.prf "thm (imp p1 p1)" --term-depth 5 --share --write thm.prf
 ```
 
 Avec `--share`, les lemmes sont écrits avant la preuve.
@@ -373,11 +373,11 @@ Temps mesurés :
 |---|---|---|
 | `top (imp p1 (imp (imp (imp p1 bot) bot) p1))`, `--term-depth 5` | s'arrête sur la limite de 100000 faits | 0,09 s |
 | `imp (imp (imp ?p bot) bot) ?p top`, `--term-depth 3` | 1,3 s | 0,08 s |
-| `thm ?x`, `--term-depth 5` (`clauses.prf`) | 0,3 s | 75 s |
+| `thm ?x`, `--term-depth 5` (`axioms_clauses.prf`) | 0,3 s | 75 s |
 
 **Ne pas l'utiliser** quand tous les arguments du but sont des variables (`thm ?x`) : les demandes ne
 guident alors rien et elles sont très nombreuses. Sans `--term-depth`, les demandes peuvent croître
-sans fin, comme les appels en chaînage arrière (`fonction_infinie.prf`) ; il faut alors utiliser
+sans fin, comme les appels en chaînage arrière (`axioms_fonction_infinie.prf`) ; il faut alors utiliser
 `--term-depth` ou `--max`.
 
 **Exemples.**
@@ -392,7 +392,7 @@ faith check: ok
 
 ```
 python3 forward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp ?p bot) bot) ?p" top --term-depth 3 --magic
-python3 forward_chaining.py famille.prf "ancestor allan ?x" --magic
+python3 forward_chaining.py axioms_famille.prf "ancestor allan ?x" --magic
 ```
 
 ### `--shortest`
@@ -426,14 +426,14 @@ la forme `shorter proof: ...`.
 
 | But | `backward_chaining.py --shortest` | `forward_chaining.py --shortest` |
 |---|---|---|
-| `thm (imp p1 p1)`, `--term-depth 5` (`clauses.prf`) | plusieurs minutes | 0,17 s |
+| `thm (imp p1 p1)`, `--term-depth 5` (`axioms_clauses.prf`) | plusieurs minutes | 0,17 s |
 | chaîne de 60 faits, `ancestor` transitif (`anc4` : `ancestor x y`, `ancestor y z`), `ancestor n0 n60` | 1,5 s | 0,3 s |
 
-**Exemples.** `tests/scripts/court_avant.prf` contient les faits `a`, `b`, `c`, `d` et les axiomes
+**Exemples.** `tests/scripts/axioms_court_avant.prf` contient les faits `a`, `b`, `c`, `d` et les axiomes
 `big (a (b (c (d q))))`, `s1 (q s)`, `r1 (a r)`, `q1 (r q)` :
 
 ```
-python3 forward_chaining.py ../tests/scripts/court_avant.prf s
+python3 forward_chaining.py ../tests/scripts/axioms_court_avant.prf s
 ```
 ```
 proof (depth 3, 3 passes): $($(fa (fb (fc (fd q))) ; big) s ; s1)
@@ -441,7 +441,7 @@ faith check: ok
 ```
 
 ```
-python3 forward_chaining.py ../tests/scripts/court_avant.prf s --shortest --trace
+python3 forward_chaining.py ../tests/scripts/axioms_court_avant.prf s --shortest --trace
 ```
 ```
 fact: a
@@ -455,8 +455,8 @@ faith check: ok
 ```
 
 ```
-python3 forward_chaining.py ../tests/scripts/court.prf "ch ?x d" --shortest
-python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5 --shortest --share
+python3 forward_chaining.py ../tests/scripts/axioms_court.prf "ch ?x d" --shortest
+python3 forward_chaining.py ../scripts/axioms_clauses.prf "thm (imp p1 p1)" --term-depth 5 --shortest --share
 ```
 
 ### `--why`
@@ -490,7 +490,7 @@ qui manque, ou pour voir si `--term-depth` ou `--exclude` en est la cause.
 **Exemples.**
 
 ```
-python3 forward_chaining.py famille.prf "ancestor eve allan" --why
+python3 forward_chaining.py axioms_famille.prf "ancestor eve allan" --why
 ```
 ```
 no proof (saturation complete: 23 facts, 5 passes)
@@ -508,7 +508,7 @@ relevant signatures without any fact (0): none
 ```
 
 ```
-python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p2)" --term-depth 5 --why
+python3 forward_chaining.py ../scripts/axioms_clauses.prf "thm (imp p1 p2)" --term-depth 5 --why
 ```
 ```
 no proof found (facts with terms deeper than 5 discarded; 723 facts, 6 passes)
@@ -525,8 +525,8 @@ relevant signatures without any fact (0): none
 ```
 
 ```
-python3 forward_chaining.py ../tests/scripts/nat.prf "nat (s (s (s zero)))" --max 3 --why
-python3 forward_chaining.py ../tests/scripts/court.prf "ch d ?y" --why
+python3 forward_chaining.py ../tests/scripts/axioms_nat.prf "nat (s (s (s zero)))" --max 3 --why
+python3 forward_chaining.py ../tests/scripts/axioms_court.prf "ch d ?y" --why
 ```
 
 ### `--dump FAITS.prf`
@@ -569,7 +569,7 @@ la saturation peut être grande ; avec `--magic`, seuls les faits utiles au but 
 **Exemples.**
 
 ```
-python3 forward_chaining.py famille.prf "ancestor ?x ?y" --dump ancetres.prf --pl ../src/pl-v15
+python3 forward_chaining.py axioms_famille.prf "ancestor ?x ?y" --dump ancetres.prf --pl ../src/pl-v15
 ```
 ```
 ...
@@ -594,7 +594,7 @@ Le fichier se termine par :
 Faits avec variables (addition de Peano) :
 
 ```
-python3 forward_chaining.py ../tests/scripts/peano.prf "plus ?a ?b (s (s zero))" --term-depth 3 --dump plus.prf
+python3 forward_chaining.py ../tests/scripts/axioms_peano.prf "plus ?a ?b (s (s zero))" --term-depth 3 --dump plus.prf
 ```
 ```
 # plus zero ?0 ?0
@@ -627,7 +627,7 @@ python3 forward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp ?p bot) bot
 | But avec des arguments clos dans un grand espace de recherche | `backward_chaining.py`, ou `forward_chaining.py --magic`. |
 | Preuve la plus courte voulue | `--shortest` avec l'un ou l'autre programme ; `forward_chaining.py --shortest` est souvent plus rapide. |
 | Explication d'un échec | `--why` avec l'un ou l'autre programme. |
-| Axiomes récursifs à gauche (`anc3` de `famille.prf`) | Les deux programmes les traitent. |
+| Axiomes récursifs à gauche (`anc3` de `axioms_famille.prf`) | Les deux programmes les traitent. |
 | Gardes bon marché à saturer (`prop` avec `--exclude`), point fixe complet | `backward_chaining.py --forward prop` : gardes saturées en avant, le reste en arrière. |
 | Pas sûr, ou laisser le programme choisir | `prove.py` choisit le programme et les options (`--term-depth`, `--exclude`, …) d'après les axiomes et le but, et en essaie plusieurs à la suite ([prove_fr.md](prove_fr.md)). |
 
@@ -652,7 +652,7 @@ recherche quand celle-ci échoue :
 
 ```python
 import forward_chaining as fc
-res = fc.recherche_preuve('famille.prf', 'grandparent allan charles', '[*]', {'magic': True})
+res = fc.recherche_preuve('axioms_famille.prf', 'grandparent allan charles', '[*]', {'magic': True})
 print(res.code, res.etat, res.preuve)
 ```
 

@@ -4,7 +4,7 @@ axioms:
     also read as clauses by the chainings (4): neutre_g, neutre_d, inv_g, inv_d
 goal: mul a b = [*]: relational (r = [*]), closed
 plan:
-  1. python3 equational_search.py ../tests/scripts/groupe.prf "mul a b" "[*]"
+  1. python3 equational_search.py ../tests/scripts/axioms_groupe.prf "mul a b" "[*]"
      (equations among the axioms: rewriting)
 the plan stops at the first proof or at a definitive "no"
 exit code: 0

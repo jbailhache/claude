@@ -4,9 +4,9 @@ axioms:
     also read as clauses by the chainings (4): neutre_g, neutre_d, inv_g, inv_d
 goal: mul ?x a = e: equational, variables ?x
 plan:
-  1. python3 equational_search.py ../tests/scripts/groupe.prf "mul ?x a" "e" --complete
+  1. python3 equational_search.py ../tests/scripts/axioms_groupe.prf "mul ?x a" "e" --complete
      (first-order equations: completion, normalizing narrowing)
-  2. python3 equational_search.py ../tests/scripts/groupe.prf "mul ?x a" "e"
+  2. python3 equational_search.py ../tests/scripts/axioms_groupe.prf "mul ?x a" "e"
      (narrowing with the directions of the equations)
 the plan stops at the first proof or at a definitive "no"
 exit code: 0
