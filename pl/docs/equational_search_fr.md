@@ -905,3 +905,31 @@ python3 equational_search.py ../tests/scripts/combinateurs.prf "add ?x (suc zero
 | `l = r` entre deux termes, à partir d'équations `L = R` | `equational_search.py`. |
 | But `l = [*]` avec variables (`?x`) | `backward_chaining.py` ou `forward_chaining.py`. |
 | But `l = r` avec variables, à partir d'équations | `equational_search.py` (surréduction, avec `--complete` si possible). |
+
+## 7. Appeler la recherche depuis Python
+
+La fonction `recherche_preuve(fichier, l, r, opts)` fait ce que fait la ligne de commande, affiche la
+même sortie et renvoie un résultat utilisable par un autre programme, par exemple pour essayer une autre
+recherche quand celle-ci échoue :
+
+```python
+import equational_search as es
+res = es.recherche_preuve('../tests/scripts/groupe.prf', 'mul a b', 'mul b a', {'complete': True})
+print(res.code, res.etat, res.preuve)
+```
+
+`opts` donne les options par leurs noms internes (ceux de `options_defaut()` ; `'complete': True` est `--complete`), les
+autres gardent leur valeur par défaut. Le résultat (classe `Resultat` de `backward_chaining.py`, la même pour
+les trois programmes) contient :
+
+| Champ | Contenu |
+|---|---|
+| `code` | code de sortie de la ligne de commande : 0 preuve(s) trouvée(s) et vérifiée(s), 1 pas de preuve, 2 but ou options non traités, 3 une vérification a échoué |
+| `etat` | `'proof'`, `'no'` (non définitif), `'not_found'` (pas définitif), `'not_handled'` ou `'check_failed'` |
+| `info` | message de la recherche (limite atteinte, tabulation ou saturation complète, …) |
+| `preuves` | liste de `(commentaire, l, r, preuve)`, une par réponse pour un but à variables ; `preuve` : la première |
+| `lemmes` | définitions utilisées par les preuves (`--share`, lemmes de la complétion) |
+| `ignores` | axiomes que la méthode n'utilise pas : un non définitif ne vaut que pour les autres axiomes |
+
+Pour masquer la sortie, la rediriger (`contextlib.redirect_stdout`). Exemple avec les trois programmes :
+`tests/scripts/recherche_preuve.py`.

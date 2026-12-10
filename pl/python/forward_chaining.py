@@ -70,6 +70,9 @@
 #   example: python3 forward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" top --term-depth 3
 #   example: python3 forward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp ?p bot) bot) ?p" top --term-depth 3 --magic
 #
+# From Python: recherche_preuve(file, l, r, opts) does what the command line does (same output) and returns
+# a bc.Resultat (code, etat 'proof'/'no'/'not_found'/'not_handled'/'check_failed', info, preuves, lemmes,
+# ignores: axioms the method does not use), so that another program can chain the search programs.
 # ------------------------------------------------------------------------------------------------
 #
 # Prototype : recherche automatique de preuve par chainage avant (approche 2).
@@ -151,6 +154,9 @@
 #   exemple : python3 forward_chaining.py ../scripts/clauses.prf "thm (imp p1 p1)" --term-depth 5
 #   exemple : python3 forward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" top --term-depth 3
 #   exemple : python3 forward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp ?p bot) bot) ?p" top --term-depth 3 --magic
+# Depuis Python : recherche_preuve(fichier, l, r, opts) fait ce que fait la ligne de commande (meme sortie)
+# et renvoie un bc.Resultat (code, etat 'proof'/'no'/'not_found'/'not_handled'/'check_failed', info,
+# preuves, lemmes, ignores : axiomes non utilises par la methode), pour enchainer les programmes de recherche.
 import sys, os
 import faith
 import backward_chaining as bc
@@ -984,10 +990,14 @@ def ecrit_faits(sat, fichier, sortie, but_txt, pl):
     return ok
 
 # ---------------------------------------------------------------- programme principal
+def options_defaut():
+    """Options par defaut (les memes que sans option sur la ligne de commande)."""
+    return {'pl': None, 'trace': False, 'max': 100000, 'court': False, 'write': None,
+            'ecrits': [], 'share': False, 'lemmes': '', 'why': False, 'prof_termes': None,
+            'exclus': frozenset(), 'magic': False, 'dump': None}
+
 def main(argv):
-    args, opts, i = [], {'pl': None, 'trace': False, 'max': 100000, 'court': False, 'write': None,
-                         'ecrits': [], 'share': False, 'lemmes': '', 'why': False, 'prof_termes': None,
-                         'exclus': frozenset(), 'magic': False, 'dump': None}, 0
+    args, opts, i = [], options_defaut(), 0
     while i < len(argv):
         if argv[i] == '--max': opts['max'] = int(argv[i + 1]); i += 2
         elif argv[i] == '--write': opts['write'] = argv[i + 1]; i += 2
@@ -1005,12 +1015,18 @@ def main(argv):
         else: args.append(argv[i]); i += 1
     if len(args) < 2:
         print('usage: python3 forward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--share] [--term-depth N] [--exclude S1,S2,...] [--write OUT.prf] [--magic] [--shortest] [--why] [--dump FACTS.prf]'); return 2
-    fichier, l_txt = args[0], args[1]
+    return recherche_preuve(args[0], args[1], args[2] if len(args) > 2 else '[*]', opts).code
+
+def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
+    """Cherche une preuve de l = r (ou les reponses d'un but a variables) par chainage avant, affiche comme
+    le programme et renvoie un bc.Resultat. opts : options (celles qui manquent : par defaut)."""
+    o = options_defaut()
+    o.update(opts or {})
+    opts, res = o, bc.Resultat()
     if opts['write'] and os.path.exists(opts['write']) and os.path.samefile(opts['write'], fichier):
-        print('--write: the output file must differ from the input script'); return 2
+        print('--write: the output file must differ from the input script'); return res.fin(2)
     if opts['dump'] and os.path.exists(opts['dump']) and os.path.samefile(opts['dump'], fichier):
-        print('--dump: the output file must differ from the input script'); return 2
-    r_txt = args[2] if len(args) > 2 else '[*]'
+        print('--dump: the output file must differ from the input script'); return res.fin(2)
     with open(fichier) as f:
         axiomes = bc.lire_axiomes(f.read())
     clauses = []
@@ -1018,13 +1034,14 @@ def main(argv):
         c = bc.en_clause(nom, t)
         if c is None:
             print('axiom ignored (not of the form ... = [*], ... = V with V closed, or ... (C = [*])): ' + nom)
+            res.ignores.append(nom)
         else:
             clauses.append(c)
     l, noms = bc.lire_but(l_txt)
     r = nf(parse(r_txt))
     if r != IDENT and (r[0] in ('l', 'eq', 'semi', 'dol') or r not in bc.VALS):
         print('goal not handled: the right-hand side must be [*] or the right-hand side of an axiom'
-              ' ^x... (... = V), V closed (e.g. top)'); return 2
+              ' ^x... (... = V), V closed (e.g. top)'); return res.fin(2)
     but = emballe(l, r)
     moteur = Magique if opts['magic'] else Saturation
     sat = moteur(clauses, but, opts['max'], opts['trace'], opts['prof_termes'], opts['exclus'], opts['court'])
@@ -1035,14 +1052,16 @@ def main(argv):
             return 3
         return code
     if noms:
-        code = exporte(bc.toutes_reponses(clauses, but, noms, r, r_txt, fichier, opts, sat))
-        return bc.ecrit_si_demande(code, fichier, l_txt, opts, PROGRAMME)
+        code = exporte(bc.toutes_reponses(clauses, but, noms, r, r_txt, fichier, opts, sat, res))
+        res.preuves, res.lemmes = opts['ecrits'], opts['lemmes']
+        return res.fin(bc.ecrit_si_demande(code, fichier, l_txt, opts, PROGRAMME), res.complet)
     arbre, info = sat.cherche(but)
     if arbre is None:
         print(info)
         if opts['why']:
             sat.explique(but)
-        return exporte(1)
+        res.info = info
+        return res.fin(exporte(1), info.startswith('no proof ('))
     preuve = bc.texte_partage(arbre, opts)
     if opts['court']:             # comme backward_chaining.py --shortest
         complet, message = info
@@ -1052,7 +1071,8 @@ def main(argv):
         print('proof (depth %d, %d passes): %s' % (bc.profondeur(arbre), info, preuve))
     code = exporte(0 if bc.verifie(preuve, l, r, l_txt, r_txt, fichier, opts['pl'], opts['lemmes']) else 3)
     opts['ecrits'].append(('', l_txt, r_txt, preuve))
-    return bc.ecrit_si_demande(code, fichier, l_txt, opts, PROGRAMME)
+    res.preuves, res.lemmes = opts['ecrits'], opts['lemmes']
+    return res.fin(bc.ecrit_si_demande(code, fichier, l_txt, opts, PROGRAMME))
 
 if __name__ == '__main__':
     sys.exit(main(sys.argv[1:]))

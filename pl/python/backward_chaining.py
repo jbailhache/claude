@@ -48,6 +48,9 @@
 #   example: python3 backward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" top --term-depth 3
 #   example: python3 backward_chaining.py ../scripts/safe_logic.prf "top (imp p1 (imp (imp (imp p1 bot) bot) p1))" --term-depth 5 --exclude p2,p3
 #
+# From Python: recherche_preuve(file, l, r, opts) does what the command line does (same output) and returns
+# a bc.Resultat (code, etat 'proof'/'no'/'not_found'/'not_handled'/'check_failed', info, preuves, lemmes,
+# ignores: axioms the method does not use), so that another program can chain the search programs.
 # ------------------------------------------------------------------------------------------------
 #
 # Prototype : recherche automatique de preuve par chainage arriere (approche 1).
@@ -101,6 +104,9 @@
 # p prouve par RPA conclut top q = [*] (les theoremes classiques gardent la marque top)
 #   exemple : python3 backward_chaining.py ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" top --term-depth 3
 #   exemple : python3 backward_chaining.py ../scripts/safe_logic.prf "top (imp p1 (imp (imp (imp p1 bot) bot) p1))" --term-depth 5 --exclude p2,p3
+# Depuis Python : recherche_preuve(fichier, l, r, opts) fait ce que fait la ligne de commande (meme sortie)
+# et renvoie un bc.Resultat (code, etat 'proof'/'no'/'not_found'/'not_handled'/'check_failed', info,
+# preuves, lemmes, ignores : axiomes non utilises par la methode), pour enchainer les programmes de recherche.
 import sys, re, subprocess, tempfile, os
 import faith
 from faith import parse, concl, equiv, nf, show
@@ -1005,13 +1011,16 @@ def verifie(preuve, l, r, l_txt, r_txt, fichier, pl, lemmes_txt=''):
         ok = ok and ok_pl
     return ok
 
-def toutes_reponses(clauses, l, noms, r, r_txt, fichier, opts, tab=None):
+def toutes_reponses(clauses, l, noms, r, r_txt, fichier, opts, tab=None, res=None):
     """Affiche toutes les reponses d'un but avec variables, chacune avec sa preuve verifiee.
-    tab : le moteur (par defaut une Tabulation ; forward_chaining.py donne une Saturation)."""
+    tab : le moteur (par defaut une Tabulation ; forward_chaining.py donne une Saturation).
+    res : Resultat a completer (liste complete ou non, message) ; renvoie le code de sortie."""
     if tab is None:
         tab = Tabulation(clauses, opts['max'], opts['trace'], opts['court'], opts['prof_termes'], opts['exclus'])
         tab.noms_avant = opts.get('avant', ()); tab.max_avant = opts.get('max_avant', 5000)
     reps, complet, info = tab.toutes(l)
+    if res is not None:
+        res.complet, res.info = complet, info
     ok = True
     lemmes = None
     if opts['share'] and reps:
@@ -1123,11 +1132,40 @@ def texte_partage(arbre, opts):
     return preuve
 
 # ---------------------------------------------------------------- programme principal
+class Resultat:
+    """Result of recherche_preuve (the same for the three search programs), so that another program can chain them.
+    code: exit code (0 proof(s) found and checked, 1 no proof, 2 goal or options not handled, 3 a check
+    failed); etat: 'proof', 'no' (definitive, relative to the axioms the method uses), 'not_found' (not
+    definitive), 'not_handled' or 'check_failed'; info: message of the search; preuves: list of (comment, l,
+    r, proof), one per answer; lemmes: definitions the proofs use (--share, completion); ignores: names of
+    the axioms the method does not use (a definitive no only holds without them).
+    ----
+    Resultat de recherche_preuve (le meme pour les trois programmes de recherche), pour qu'un autre programme puisse
+    les enchainer : code de sortie, etat, message, preuves, lemmes, axiomes non utilises par la methode."""
+    def __init__(self):
+        self.code, self.etat, self.info = None, None, ''
+        self.preuves, self.lemmes, self.ignores, self.complet = [], '', [], False
+
+    def fin(self, code, complet=False):
+        """Fixe le code et l'etat (complet : le non est definitif) ; renvoie le resultat."""
+        self.code = code
+        self.etat = {0: 'proof', 2: 'not_handled', 3: 'check_failed'}.get(code, 'no' if complet else 'not_found')
+        return self
+
+    @property
+    def preuve(self):
+        """Texte de la premiere preuve, ou None."""
+        return self.preuves[0][3] if self.preuves else None
+
+def options_defaut():
+    """Options par defaut (les memes que sans option sur la ligne de commande)."""
+    return {'prof': 20, 'pl': None, 'trace': False, 'id': False, 'max': 100000, 'court': False,
+            'write': None, 'ecrits': [], 'share': False, 'lemmes': '',
+            'why': False, 'prof_termes': None, 'exclus': frozenset(), 'avant': (),
+            'max_avant': 5000}
+
 def main(argv):
-    args, opts, i = [], {'prof': 20, 'pl': None, 'trace': False, 'id': False, 'max': 100000, 'court': False,
-                       'write': None, 'ecrits': [], 'share': False, 'lemmes': '',
-                       'why': False, 'prof_termes': None, 'exclus': frozenset(), 'avant': (),
-                       'max_avant': 5000}, 0
+    args, opts, i = [], options_defaut(), 0
     while i < len(argv):
         if argv[i] == '--depth': opts['prof'] = int(argv[i + 1]); i += 2
         elif argv[i] == '--max': opts['max'] = int(argv[i + 1]); i += 2
@@ -1145,10 +1183,16 @@ def main(argv):
         else: args.append(argv[i]); i += 1
     if len(args) < 2:
         print('usage: python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--share] [--why] [--term-depth N] [--exclude S1,S2,...] [--forward P1,P2,... [--forward-max N]] [--write OUT.prf] [--id [--depth N]]'); return 2
-    fichier, l_txt = args[0], args[1]
+    return recherche_preuve(args[0], args[1], args[2] if len(args) > 2 else '[*]', opts).code
+
+def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
+    """Cherche une preuve de l = r (ou les reponses d'un but a variables) avec les axiomes du script fichier,
+    affiche comme le programme et renvoie un Resultat. opts : options (celles qui manquent : par defaut)."""
+    o = options_defaut()
+    o.update(opts or {})
+    opts, res = o, Resultat()
     if opts['write'] and os.path.exists(opts['write']) and os.path.samefile(opts['write'], fichier):
-        print('--write: the output file must differ from the input script'); return 2
-    r_txt = args[2] if len(args) > 2 else '[*]'
+        print('--write: the output file must differ from the input script'); return res.fin(2)
     with open(fichier) as f:
         axiomes = lire_axiomes(f.read())
     clauses = []
@@ -1156,35 +1200,40 @@ def main(argv):
         c = en_clause(nom, t)
         if c is None:
             print('axiom ignored (not of the form ... = [*], ... = V with V closed, or ... (C = [*])): ' + nom)
+            res.ignores.append(nom)
         else:
             clauses.append(c)
     l, noms = lire_but(l_txt)
     r = nf(parse(r_txt))
     if r != IDENT and (r[0] in ('l', 'eq', 'semi', 'dol') or r not in VALS):
         print('goal not handled: the right-hand side must be [*] or the right-hand side of an axiom'
-              ' ^x... (... = V), V closed (e.g. top)'); return 2
+              ' ^x... (... = V), V closed (e.g. top)'); return res.fin(2)
     but = emballe(l, r)      # but recherche ; la preuve est verifiee pour l = r
     if noms:
         if opts['id']:
-            print('goal variables (?x) require tabling (without --id)'); return 2
-        return ecrit_si_demande(toutes_reponses(clauses, but, noms, r, r_txt, fichier, opts), fichier, l_txt, opts)
+            print('goal variables (?x) require tabling (without --id)'); return res.fin(2)
+        code = ecrit_si_demande(toutes_reponses(clauses, but, noms, r, r_txt, fichier, opts, res=res), fichier, l_txt,
+                                opts)
+        res.preuves, res.lemmes = opts['ecrits'], opts['lemmes']
+        return res.fin(code, res.complet)
     if opts['id'] and opts['court']:
-        print('--shortest requires tabling (without --id)'); return 2
+        print('--shortest requires tabling (without --id)'); return res.fin(2)
     if opts['id'] and opts['share']:
-        print('--share requires tabling (without --id)'); return 2
+        print('--share requires tabling (without --id)'); return res.fin(2)
     if opts['id'] and opts['why']:
-        print('--why requires tabling (without --id)'); return 2
+        print('--why requires tabling (without --id)'); return res.fin(2)
     if opts['id'] and opts['prof_termes'] is not None:
-        print('--term-depth requires tabling (without --id)'); return 2
+        print('--term-depth requires tabling (without --id)'); return res.fin(2)
     if opts['id'] and opts['exclus']:
-        print('--exclude requires tabling (without --id)'); return 2
+        print('--exclude requires tabling (without --id)'); return res.fin(2)
     if opts['id'] and opts['avant']:
-        print('--forward requires tabling (without --id)'); return 2
+        print('--forward requires tabling (without --id)'); return res.fin(2)
     if opts['id']:
         # ancienne methode : approfondissement iteratif sans tabulation
         preuve, info = cherche(clauses, but, opts['prof'], opts['trace'])
         if preuve is None:
-            print(info); return 1
+            print(info); res.info = info
+            return res.fin(1, info.startswith('no proof ('))
         print('proof (depth %d): %s' % (info, preuve))
     elif opts['court']:
         # preuve la plus courte : il faut le point fixe complet (on ne s'arrete pas a la premiere preuve)
@@ -1195,7 +1244,8 @@ def main(argv):
             print(('no proof (%s)' if complet else 'no proof found (%s)') % info)
             if opts['why']:
                 tab.explique(but)
-            return 1
+            res.info = info
+            return res.fin(1, complet)
         arbre = reps[0][1]
         preuve = texte_partage(arbre, opts)
         print('proof (depth %d, size %d): %s' % (profondeur(arbre), taille(arbre), preuve))
@@ -1208,12 +1258,14 @@ def main(argv):
             print(info)
             if opts['why']:
                 tab.explique(but)
-            return 1
+            res.info = info
+            return res.fin(1, info.startswith('no proof ('))
         preuve = texte_partage(arbre, opts)
         print('proof (depth %d, %d passes): %s' % (profondeur(arbre), info, preuve))
     code = 0 if verifie(preuve, l, r, l_txt, r_txt, fichier, opts['pl'], opts['lemmes']) else 3
     opts['ecrits'].append(('', l_txt, r_txt, preuve))
-    return ecrit_si_demande(code, fichier, l_txt, opts)
+    res.preuves, res.lemmes = opts['ecrits'], opts['lemmes']
+    return res.fin(ecrit_si_demande(code, fichier, l_txt, opts))
 
 if __name__ == '__main__':
     sys.exit(main(sys.argv[1:]))

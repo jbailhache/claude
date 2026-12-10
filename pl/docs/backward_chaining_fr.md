@@ -550,3 +550,31 @@ no proof found up to depth 2
 | Explication d'un échec | `--why` avec l'un ou l'autre programme. |
 | Axiomes récursifs à gauche (`anc3` de `famille.prf`) | Les deux programmes les traitent. |
 | Gardes bon marché à saturer (`prop` avec `--exclude`), point fixe complet | `backward_chaining.py --forward prop`. |
+
+## 7. Appeler la recherche depuis Python
+
+La fonction `recherche_preuve(fichier, l, r, opts)` (`r` vaut `[*]` par défaut) fait ce que fait la ligne de commande, affiche la
+même sortie et renvoie un résultat utilisable par un autre programme, par exemple pour essayer une autre
+recherche quand celle-ci échoue :
+
+```python
+import backward_chaining as bc
+res = bc.recherche_preuve('famille.prf', 'grandparent allan charles', '[*]', {'court': True})
+print(res.code, res.etat, res.preuve)
+```
+
+`opts` donne les options par leurs noms internes (ceux de `options_defaut()` ; `'court': True` est `--shortest`), les
+autres gardent leur valeur par défaut. Le résultat (classe `Resultat` de `backward_chaining.py`, la même pour
+les trois programmes) contient :
+
+| Champ | Contenu |
+|---|---|
+| `code` | code de sortie de la ligne de commande : 0 preuve(s) trouvée(s) et vérifiée(s), 1 pas de preuve, 2 but ou options non traités, 3 une vérification a échoué |
+| `etat` | `'proof'`, `'no'` (non définitif), `'not_found'` (pas définitif), `'not_handled'` ou `'check_failed'` |
+| `info` | message de la recherche (limite atteinte, tabulation ou saturation complète, …) |
+| `preuves` | liste de `(commentaire, l, r, preuve)`, une par réponse pour un but à variables ; `preuve` : la première |
+| `lemmes` | définitions utilisées par les preuves (`--share`, lemmes de la complétion) |
+| `ignores` | axiomes que la méthode n'utilise pas : un non définitif ne vaut que pour les autres axiomes |
+
+Pour masquer la sortie, la rediriger (`contextlib.redirect_stdout`). Exemple avec les trois programmes :
+`tests/scripts/recherche_preuve.py`.

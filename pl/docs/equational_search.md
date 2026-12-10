@@ -889,3 +889,31 @@ python3 equational_search.py ../tests/scripts/combinateurs.prf "add ?x (suc zero
 | `l = r` between two terms, from equations `L = R` | `equational_search.py`. |
 | Goal `l = [*]` with variables (`?x`) | `backward_chaining.py` or `forward_chaining.py`. |
 | Goal `l = r` with variables, from equations | `equational_search.py` (narrowing, with `--complete` if possible). |
+
+## 7. Calling the search from Python
+
+The function `recherche_preuve(file, l, r, opts)` does what the command line does, prints the same
+output, and returns a result that another program can use, for example to try another search when this one
+fails:
+
+```python
+import equational_search as es
+res = es.recherche_preuve('../tests/scripts/groupe.prf', 'mul a b', 'mul b a', {'complete': True})
+print(res.code, res.etat, res.preuve)
+```
+
+`opts` gives the options by their internal names (those of `options_defaut()`; `'complete': True` is `--complete`), the
+others keep their default value. The result (class `Resultat` of `backward_chaining.py`, the same for the
+three programs) has:
+
+| Field | Content |
+|---|---|
+| `code` | exit code of the command line: 0 proof(s) found and checked, 1 no proof, 2 goal or options not handled, 3 a check failed |
+| `etat` | `'proof'`, `'no'` (definitive no), `'not_found'` (not definitive), `'not_handled'` or `'check_failed'` |
+| `info` | message of the search (limit reached, complete tabling or saturation, ...) |
+| `preuves` | list of `(comment, l, r, proof)`, one per answer for a goal with variables; `preuve`: the first proof |
+| `lemmes` | definitions the proofs use (`--share`, completion lemmas) |
+| `ignores` | axioms the method does not use: a definitive no only holds for the other axioms |
+
+To hide the output, redirect it (`contextlib.redirect_stdout`). Example of all three programs:
+`tests/scripts/recherche_preuve.py`.

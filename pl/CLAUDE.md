@@ -228,6 +228,18 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `tests/expected/equational_search/` (+ 4 scripts écrits) (`lambda` :
   pas avec `pl-v12`, qui ne calcule pas la conclusion d'une instance d'axiome sous deux lambdas). Guide
   d'utilisation : `docs/equational_search.md` (anglais) et `docs/equational_search_fr.md` (français).
+  Enchaînement des méthodes (étape 1, préparation d'un script qui choisirait la méthode et les options) :
+  dans les trois programmes, `main` = lecture des options (`options_defaut()`) puis
+  `recherche_preuve(fichier, l, r, opts)` (pas `resout`, déjà pris par l'application d'une substitution),
+  même sortie, qui renvoie un `bc.Resultat` : `code` (0/1/2/3), `etat` (`proof`, `no` définitif, `not_found`,
+  `not_handled`, `check_failed`), `info`, `preuves` (commentaire, l, r, preuve), `preuve`, `lemmes`, `ignores`
+  (axiomes non utilisés par la méthode : un « non » définitif ne vaut que pour les autres). Définitif : liste
+  complète (`complet`), message `no proof (…)`, ou complétion décisive. `bc.toutes_reponses` et
+  `es.reponses_but` renvoient toujours un code (paramètre `res` en plus) : les copies versionnées
+  (`forward_chaining_6.py` …) qui importent `backward_chaining` marchent toujours. Remarque : `^x (mul e x = x)`
+  est lu par le chaînage arrière comme une clause (`^x x` est `[*]`). Test : `tests/scripts/recherche_preuve.py`
+  (attendu `tests/expected/recherche_preuve/api.txt`, ligne `ok   recherche_preuve api`) ; section « Calling
+  the search from Python » / « Appeler la recherche depuis Python » des trois guides.
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
   (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` / `pl-v15` (ajoute un test de `-p`). Sorties
   attendues dans `tests/expected/`, remplacées par `tests/expected/<version>/` quand il existe (`pl-v15`

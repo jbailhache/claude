@@ -536,3 +536,31 @@ no proof found up to depth 2
 | Explanation of a failure | `--why` with either program. |
 | Left-recursive axioms (`anc3` of `famille.prf`) | Both programs handle them. |
 | Guards that are cheap to saturate (`prop` with `--exclude`), complete fixed point | `backward_chaining.py --forward prop`. |
+
+## 7. Calling the search from Python
+
+The function `recherche_preuve(file, l, r, opts)` (`r` defaults to `[*]`) does what the command line does, prints the same
+output, and returns a result that another program can use, for example to try another search when this one
+fails:
+
+```python
+import backward_chaining as bc
+res = bc.recherche_preuve('famille.prf', 'grandparent allan charles', '[*]', {'court': True})
+print(res.code, res.etat, res.preuve)
+```
+
+`opts` gives the options by their internal names (those of `options_defaut()`; `'court': True` is `--shortest`), the
+others keep their default value. The result (class `Resultat` of `backward_chaining.py`, the same for the
+three programs) has:
+
+| Field | Content |
+|---|---|
+| `code` | exit code of the command line: 0 proof(s) found and checked, 1 no proof, 2 goal or options not handled, 3 a check failed |
+| `etat` | `'proof'`, `'no'` (definitive no), `'not_found'` (not definitive), `'not_handled'` or `'check_failed'` |
+| `info` | message of the search (limit reached, complete tabling or saturation, ...) |
+| `preuves` | list of `(comment, l, r, proof)`, one per answer for a goal with variables; `preuve`: the first proof |
+| `lemmes` | definitions the proofs use (`--share`, completion lemmas) |
+| `ignores` | axioms the method does not use: a definitive no only holds for the other axioms |
+
+To hide the output, redirect it (`contextlib.redirect_stdout`). Example of all three programs:
+`tests/scripts/recherche_preuve.py`.

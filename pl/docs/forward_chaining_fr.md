@@ -642,3 +642,31 @@ Quelques temps mesurés, sans `--magic` :
 
 Quand le but a beaucoup de réponses, l'essentiel du temps est passé à vérifier chaque preuve avec
 `faith.py` (et avec l'implémentation en C si `--pl` est donné), et non dans la saturation elle-même.
+
+## 8. Appeler la recherche depuis Python
+
+La fonction `recherche_preuve(fichier, l, r, opts)` (`r` vaut `[*]` par défaut) fait ce que fait la ligne de commande, affiche la
+même sortie et renvoie un résultat utilisable par un autre programme, par exemple pour essayer une autre
+recherche quand celle-ci échoue :
+
+```python
+import forward_chaining as fc
+res = fc.recherche_preuve('famille.prf', 'grandparent allan charles', '[*]', {'magic': True})
+print(res.code, res.etat, res.preuve)
+```
+
+`opts` donne les options par leurs noms internes (ceux de `options_defaut()` ; `'magic': True` est `--magic`), les
+autres gardent leur valeur par défaut. Le résultat (classe `Resultat` de `backward_chaining.py`, la même pour
+les trois programmes) contient :
+
+| Champ | Contenu |
+|---|---|
+| `code` | code de sortie de la ligne de commande : 0 preuve(s) trouvée(s) et vérifiée(s), 1 pas de preuve, 2 but ou options non traités, 3 une vérification a échoué |
+| `etat` | `'proof'`, `'no'` (non définitif), `'not_found'` (pas définitif), `'not_handled'` ou `'check_failed'` |
+| `info` | message de la recherche (limite atteinte, tabulation ou saturation complète, …) |
+| `preuves` | liste de `(commentaire, l, r, preuve)`, une par réponse pour un but à variables ; `preuve` : la première |
+| `lemmes` | définitions utilisées par les preuves (`--share`, lemmes de la complétion) |
+| `ignores` | axiomes que la méthode n'utilise pas : un non définitif ne vaut que pour les autres axiomes |
+
+Pour masquer la sortie, la rediriger (`contextlib.redirect_stdout`). Exemple avec les trois programmes :
+`tests/scripts/recherche_preuve.py`.

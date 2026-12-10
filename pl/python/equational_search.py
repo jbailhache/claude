@@ -61,6 +61,9 @@
 #                                [--share] [--why]
 #   example: python3 equational_search.py ../tests/scripts/groupe.prf "mul (inv a) (mul a b)" "b"
 #
+# From Python: recherche_preuve(file, l, r, opts) does what the command line does (same output) and returns
+# a bc.Resultat (code, etat 'proof'/'no'/'not_found'/'not_handled'/'check_failed', info, preuves, lemmes,
+# ignores: axioms the method does not use), so that another program can chain the search programs.
 # ------------------------------------------------------------------------------------------------
 #
 # Prototype : recherche automatique de preuve de buts l = r par reecriture (recherche equationnelle, point 9).
@@ -132,6 +135,9 @@
 #                                [--precedence S1,S2,...] [--max-rules N] [--ordered] [--answers N]
 #                                [--share] [--why]
 #   exemple : python3 equational_search.py ../tests/scripts/groupe.prf "mul (inv a) (mul a b)" "b"
+# Depuis Python : recherche_preuve(fichier, l, r, opts) fait ce que fait la ligne de commande (meme sortie)
+# et renvoie un bc.Resultat (code, etat 'proof'/'no'/'not_found'/'not_handled'/'check_failed', info,
+# preuves, lemmes, ignores : axiomes non utilises par la methode), pour enchainer les programmes de recherche.
 import sys, heapq, re, functools
 from collections import deque
 from itertools import product
@@ -1110,8 +1116,9 @@ def canonique_vars(termes):
     m = {v: i for i, v in enumerate(ordre)}
     return [map_vars(t, lambda i: ('?', m[i])) for t in termes]
 
-def reponses_but(l, r, noms, l_txt, r_txt, regles_, comp, fichier, opts):
-    """Affiche les reponses du but a variables, chacune avec sa preuve verifiee ; renvoie le code de sortie."""
+def reponses_but(l, r, noms, l_txt, r_txt, regles_, comp, fichier, opts, res=None):
+    """Affiche les reponses du but a variables, chacune avec sa preuve verifiee ; renvoie le code de sortie.
+    res : Resultat a completer (message, preuves, lemmes)."""
     try:
         reps, info = surreduit(l, r, len(noms), regles_, opts['max'] if opts['max_donne'] else 2000,
                                opts['taille'], opts['reponses'],
@@ -1144,6 +1151,8 @@ def reponses_but(l, r, noms, l_txt, r_txt, regles_, comp, fichier, opts):
         ok = bc.verifie(preuve, inst_l, inst_r, show(inst_l), show(inst_r), fichier, opts['pl'], lemmes_txt) and ok
         ecrits.append(('answer %d: %s' % (i, general), show(inst_l), show(inst_r), preuve))
     print('%d answer(s), list possibly incomplete (%s)' % (len(reps), info))
+    if res is not None:
+        res.info, res.preuves, res.lemmes = info, ecrits, lemmes_txt
     if not reps:
         return 1
     code = 0 if ok else 3
@@ -1388,11 +1397,15 @@ def completion(equations, l, r, opts, texte_script, decide=True):
     opts['lemmes_completion'] = opts_lemmes
     return comp, preuve, None
 
+def options_defaut():
+    """Options par defaut (les memes que sans option sur la ligne de commande)."""
+    return {'pl': None, 'trace': False, 'max': 20000, 'taille': 60, 'write': None,
+            'expand': True, 'largeur': False, 'complete': False, 'precedence': [],
+            'max_regles': 200, 'reponses': 10, 'max_donne': False, 'ordered': False,
+            'max_regles_donne': False, 'share': False, 'why': False}
+
 def main(argv):
-    args, opts, i = [], {'pl': None, 'trace': False, 'max': 20000, 'taille': 60, 'write': None,
-                         'expand': True, 'largeur': False, 'complete': False, 'precedence': [],
-                         'max_regles': 200, 'reponses': 10, 'max_donne': False, 'ordered': False,
-                         'max_regles_donne': False, 'share': False, 'why': False}, 0
+    args, opts, i = [], options_defaut(), 0
     while i < len(argv):
         if argv[i] == '--pl': opts['pl'] = argv[i + 1]; i += 2
         elif argv[i] == '--max': opts['max'] = int(argv[i + 1]); opts['max_donne'] = True; i += 2
@@ -1411,26 +1424,36 @@ def main(argv):
         elif argv[i].startswith('--'):
             print('unknown option: %s' % argv[i]); return 2
         else: args.append(argv[i]); i += 1
-    if opts['ordered'] and not opts['max_regles_donne']:
-        # la completion ordonnee peut ne pas terminer (groupes abeliens) et chaque regle coute davantage
-        # (test de joignabilite close) : limite plus basse par defaut
-        opts['max_regles'] = MAX_REGLES_ORDONNEE
     if len(args) != 3:
         print('usage: python3 equational_search.py FILE.prf "l" "r" [--pl PATH_TO_PL] [--max N] [--max-size N] '
               '[--trace] [--write OUT.prf] [--no-expand] [--breadth] [--complete] [--precedence S1,S2,...] '
               '[--max-rules N] [--ordered] [--answers N] [--share] [--why]'); return 2
-    fichier, l_txt, r_txt = args
+    return recherche_preuve(*args, opts).code
+
+def recherche_preuve(fichier, l_txt, r_txt, opts=None):
+    """Cherche une preuve de l = r (ou les reponses d'un but a variables) par reecriture, affiche comme le
+    programme et renvoie un bc.Resultat. opts : options (celles qui manquent : par defaut ; 'complete',
+    'max_donne', 'max_regles_donne' comme les fixent --ordered, --max, --max-rules)."""
+    o = options_defaut()
+    o.update(opts or {})
+    opts, res = o, bc.Resultat()
+    if opts['ordered'] and not opts['max_regles_donne']:
+        # la completion ordonnee peut ne pas terminer (groupes abeliens) et chaque regle coute davantage
+        # (test de joignabilite close) : limite plus basse par defaut
+        opts['max_regles'] = MAX_REGLES_ORDONNEE
     if opts['write'] and bc.os.path.exists(opts['write']) and bc.os.path.samefile(opts['write'], fichier):
-        print('--write: the output file must differ from the input script'); return 2
+        print('--write: the output file must differ from the input script'); return res.fin(2)
     with open(fichier) as f:
         texte_script = f.read()
     axiomes = bc.lire_axiomes(texte_script)
+    # axiomes qui ne sont pas des equations : pas utilises par la reecriture (sauf chainage arriere d'abord)
+    res.ignores = [nom for nom, t in axiomes if en_equation(nom, t) is None]
     l, r, noms = lire_but_eq(l_txt, r_txt)
     if noms:
         # variables dans le but (amelioration 4) : surreduction avec les regles completees (--complete) ou
         # les sens ordinaires des equations
         if r == IDENT:
-            print('goal variables with r = [*]: use backward_chaining.py or forward_chaining.py'); return 2
+            print('goal variables with r = [*]: use backward_chaining.py or forward_chaining.py'); return res.fin(2)
         equations = [e for e in (en_equation(nom, t) for nom, t in axiomes) if e is not None]
         comp = None
         if opts['complete']:
@@ -1441,8 +1464,8 @@ def main(argv):
         else:
             regles_ = [(nom, n, src, dst) for nom, n, src, dst, _, extra in regles(equations, False)]
         if not all(premier_ordre(t) for t in (l, r)):
-            print('goal with variables not first-order: not handled'); return 2
-        return reponses_but(l, r, noms, l_txt, r_txt, regles_, comp, fichier, opts)
+            print('goal with variables not first-order: not handled'); return res.fin(2)
+        return res.fin(reponses_but(l, r, noms, l_txt, r_txt, regles_, comp, fichier, opts, res))
     preuve, lemmes_txt, comp = None, '', None
     if r == IDENT:
         # but C = [*] : chainage arriere d'abord
@@ -1457,8 +1480,9 @@ def main(argv):
         equations = [e for e in (en_equation(nom, t) for nom, t in axiomes) if e is not None]
         if opts['complete']:
             comp, preuve, code = completion(equations, l, r, opts, texte_script)
-            if code is not None:
-                return code
+            if code is not None:          # "no" definitif : systeme complet, formes normales differentes
+                res.info = 'different normal forms in a complete system'
+                return res.fin(code, True)
             lemmes_txt = opts.get('lemmes_completion', '')
             if preuve is None:            # pas de decision : recherche avec, en plus, les regles demontrees
                 deja = {e[0] for e in equations}
@@ -1474,7 +1498,8 @@ def main(argv):
             print(info)
             if opts['why']:
                 pourquoi(diag, l, r, equations, axiomes, opts)
-            return 1
+            res.info = info
+            return res.fin(1)
         preuve = show(preuve_chaine(ch))
         if comp is not None:
             lemmes_txt = comp.lemmes_utiles(preuve)
@@ -1489,11 +1514,12 @@ def main(argv):
             lemmes_txt += texte
             print('proof with shared sub-proofs: ' + preuve)
     code = 0 if bc.verifie(preuve, l, r, l_txt, r_txt, fichier, opts['pl'], lemmes_txt) else 3
+    res.preuves, res.lemmes = [('', l_txt, r_txt, preuve)], lemmes_txt
     if opts['write'] and code == 0:
         if not bc.ecrit_script(fichier, opts['write'], '%s = %s' % (l_txt, r_txt), [('', l_txt, r_txt, preuve)],
                                opts['pl'], lemmes_txt, 'equational_search.py', titre_lemmes(comp, opts)):
             code = 3
-    return code
+    return res.fin(code)
 
 if __name__ == '__main__':
     sys.exit(main(sys.argv[1:]))

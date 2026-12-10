@@ -1,0 +1,72 @@
+backward_chaining famille.prf "grandparent allan charles" "[*]" 
+  code 0, proof, 1 proof(s), ignored: none, lemmas: no
+  proof: $(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles)
+  info: -
+backward_chaining famille.prf "parent charles allan" "[*]" 
+  code 1, no, 0 proof(s), ignored: none, lemmas: no
+  proof: -
+  info: no proof (tabling complete: 1 calls, 0 answers, 2 passes)
+backward_chaining famille.prf "ancestor allan ?x" "[*]" 
+  code 0, proof, 7 proof(s), ignored: none, lemmas: no
+  proof: $(f1 (ancestor allan brenda) ; anc1 allan brenda)
+  info: tabling complete: 16 calls, 23 answers, 2 passes
+backward_chaining partage.prf "common brenda charles eve" "[*]" share=True
+  code 0, proof, 1 proof(s), ignored: none, lemmas: yes
+  proof: $($(p2 (lemma1 (ancestor brenda eve)) ; anc2 brenda charles eve) (lemm...
+  info: -
+backward_chaining groupe.prf "mul a b" "[*]" 
+  code 1, no, 0 proof(s), ignored: assoc, lemmas: no
+  proof: -
+  info: no proof (tabling complete: 1 calls, 0 answers, 2 passes)
+backward_chaining peano.prf "plus ?a ?b (s (s zero))" "[*]" prof_termes=1
+  code 0, proof, 3 proof(s), ignored: none, lemmas: no
+  proof: $(pz (s (s zero)))
+  info: tabling complete: 3 calls, 6 answers, 2 passes
+backward_chaining famille.prf "ancestor allan ?x" "a" 
+  code 2, not_handled, 0 proof(s), ignored: none, lemmas: no
+  proof: -
+  info: -
+forward_chaining famille.prf "parent charles allan" "[*]" 
+  code 1, no, 0 proof(s), ignored: none, lemmas: no
+  proof: -
+  info: no proof (saturation complete: 7 facts, 2 passes)
+forward_chaining famille.prf "ancestor allan ?x" "[*]" magic=True
+  code 0, proof, 7 proof(s), ignored: none, lemmas: no
+  proof: $(f1 (ancestor allan brenda) ; anc1 allan brenda)
+  info: saturation complete: 23 facts, 16 demands, 14 passes
+forward_chaining peano.prf "plus ?a ?b (s (s zero))" "[*]" prof_termes=3
+  code 0, proof, 3 proof(s), ignored: none, lemmas: no
+  proof: $(pz (s (s zero)))
+  info: facts with terms deeper than 3 discarded; 3 facts, 4 passes
+equational_search groupe.prf "inv (inv a)" "a" 
+  code 0, proof, 1 proof(s), ignored: none, lemmas: no
+  proof: $((((((inv (inv a) ; neutre_d (inv (inv a))) ; mul (inv (inv a)) (inv_...
+  info: -
+equational_search groupe.prf "mul a b" "mul b a" max=500
+  code 1, not_found, 0 proof(s), ignored: none, lemmas: no
+  proof: -
+  info: no proof found (limit of 500 terms reached)
+equational_search groupe.prf "mul a b" "mul b a" complete=True
+  code 1, no, 0 proof(s), ignored: none, lemmas: no
+  proof: -
+  info: different normal forms in a complete system
+equational_search groupe.prf "mul ?x a" "e" complete=True
+  code 0, proof, 1 proof(s), ignored: none, lemmas: no
+  proof: $((mul (inv a) a ; inv_g a))
+  info: search space exhausted: 29 states with terms of at most 60 nodes
+equational_search groupe.prf "mul ?x a" "[*]" 
+  code 2, not_handled, 0 proof(s), ignored: none, lemmas: no
+  proof: -
+  info: -
+equational_search groupe.prf "mul (mul a ?x) ?y" "b" complete=True reponses=3 share=True
+  code 0, proof, 3 proof(s), ignored: none, lemmas: yes
+  proof: $(((mul (mul a (inv a)) b ; assoc a (inv a) b) ; kb18 b a))
+  info: limit of 3 answers reached
+equational_search monoide_commutatif.prf "plus a b" "plus b a" ordered=True
+  code 0, proof, 1 proof(s), ignored: none, lemmas: no
+  proof: $((plus a b ; com a b))
+  info: -
+equational_search famille.prf "grandparent allan charles" "[*]" 
+  code 0, proof, 1 proof(s), ignored: none, lemmas: no
+  proof: $(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles)
+  info: -
