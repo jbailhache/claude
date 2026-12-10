@@ -14,7 +14,10 @@
 #     no order orients them, ordered completion needed), expansive (a side that is a variable alone, or
 #     variables of one side absent from the other); ^x (mul e x = x) is an equation even though the
 #     backward chaining also reads it as a clause (^x x is [*]);
-#   - other definitions (no "=", or a trivial one), used by none of the programs.
+#   - other definitions (no "=", or a trivial one), used by none of the programs;
+#   - definitions without a normal form within backward_chaining.PAS_AXIOME steps (the fixed point Y,
+#     c = Y [imp * false] of contrad-v12.prf), ignored by all the programs instead of blocking them.
+# A definition or a goal that cannot be read (unbalanced parentheses): message, exit code 2.
 # Analysis of the goal l = r: relational (r is [*] or the value V of a value clause) or equational,
 # with or without variables ?x, first-order or not. For a relational goal, the clauses relevant to the
 # goal (forward_chaining.regles: the decompositions whose conclusion has the signature of the goal, then
@@ -52,7 +55,8 @@
 # Analyse des axiomes : clauses (de Horn, gardees, de valeur, a premisse variable), equations L = R dont le
 # cote droit n'est pas [*] (du premier ordre ou non, permutatives comme la commutativite : aucun ordre ne
 # les oriente, completion ordonnee necessaire ; expansives), autres definitions (utilisees par aucun
-# programme). ^x (mul e x = x) est une equation, meme si le chainage arriere la lit aussi comme une clause.
+# programme), definitions sans forme normale en backward_chaining.PAS_AXIOME etapes (point fixe Y, ignorees
+# par tous les programmes au lieu de les bloquer). Definition ou but illisible : message, code 2. ^x (mul e x = x) est une equation, meme si le chainage arriere la lit aussi comme une clause.
 # Analyse du but : relationnel (r est [*] ou la valeur V d'une clause de valeur) ou equationnel, avec ou
 # sans variables, du premier ordre ou non. Pour un but relationnel, les clauses pertinentes
 # (forward_chaining.regles) disent s'il y a des symboles de fonction ou des premisses variables ; sans
@@ -110,7 +114,7 @@ class Analyse:
     def __init__(self, texte, l_txt, r_txt):
         self.horn, self.gardees, self.valeurs, self.ordre_sup = [], [], [], []
         self.equations, self.non_po, self.permutatives, self.expansives = [], [], [], []
-        self.aussi_clauses, self.autres = [], []
+        self.aussi_clauses, self.autres, self.sans_fn = [], [], []
         self.clauses, self.eqs, self.vals = [], [], set()
         lus = [(nom, bc.en_clause(nom, t), es.en_equation(nom, t)) for nom, t in bc.lire_axiomes(texte)]
         # une clause de valeur ... = V (V clos) n'en est une que si V est une marque, comme top dans
@@ -149,6 +153,8 @@ class Analyse:
                     self.permutatives.append(nom)
                 if any(src[0] == '?' or extra for _, _, src, _, _, extra in es.regles([e], True)):
                     self.expansives.append(nom)
+            elif nom in bc.SANS_FORME_NORMALE:
+                self.sans_fn.append(nom)
             else:
                 self.autres.append(nom)
         # but
@@ -299,6 +305,7 @@ def affiche_analyse(a):
     liste('  expansive', a.expansives)
     liste('  also read as clauses by the chainings', a.aussi_clauses)
     liste('other definitions (not used)', a.autres)
+    liste('without a normal form within %d steps (not used)' % bc.PAS_AXIOME, a.sans_fn)
     sorte = 'relational (r = %s)' % a.r_txt if a.relationnel else 'equational'
     print('goal: %s = %s: %s%s%s' % (a.l_txt, a.r_txt, sorte,
           ', variables %s' % ', '.join('?' + x for x in a.noms) if a.noms else ', closed',
@@ -425,7 +432,11 @@ def main(argv):
     if 'pl' in communes and not (os.path.isfile(communes['pl']) and os.access(communes['pl'], os.X_OK)):
         print('--pl: %s is not an executable file (compile it first: cd ../src && make)' % communes['pl']); return 2
     with open(fichier) as f:
-        a = Analyse(f.read(), l_txt, r_txt)
+        texte = f.read()
+    try:
+        a = Analyse(texte, l_txt, r_txt)
+    except bc.ErreurLecture as e:
+        print('error: %s (%s)' % (e, fichier)); return 2
     essais = plan(a)
     if voir_plan or bavard:
         affiche_analyse(a)

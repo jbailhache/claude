@@ -35,7 +35,13 @@ python3 prove.py FICHIER.prf "l" ["r"] [--plan] [--verbose] [--times] [--time-li
 | `--write SORTIE.prf` | la preuve trouvée est écrite, avec le script d'entrée, dans `SORTIE.prf` |
 
 Code de sortie : 0 preuve (ou réponses) trouvée et vérifiée, 1 pas de preuve (définitif ou non), 2 but non
-traité ou options erronées, 3 une vérification a échoué.
+traité, options erronées, ou définition ou but illisible (parenthèses non équilibrées : le message nomme la
+définition), 3 une vérification a échoué.
+
+Une définition dont les côtés n'ont pas de forme normale en 500 étapes de réduction (un point fixe comme
+`Y [imp * false]` dans `axioms_contrad-v12.prf`) est rangée sous « without a normal form (not used) » et
+ignorée par tous les programmes (avant, sa lecture ne finissait jamais, même avec `--plan`). Les axiomes
+des scripts demandent au plus 3 étapes.
 
 **Ne lui donner que les axiomes.** La plupart des scripts de `scripts/` contiennent à la fois les axiomes
 d'une théorie et des démonstrations de théorèmes (et des expressions à calculer). La recherche n'a besoin

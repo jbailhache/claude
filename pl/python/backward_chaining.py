@@ -114,8 +114,12 @@ from faith import parse, concl, equiv, nf, show
 IDENT = ('l', ('v', 1))     # [*]
 
 # ---------------------------------------------------------------- lecture des axiomes
+class ErreurLecture(Exception):
+    """Definition ou but illisible (parentheses non equilibrees, par exemple)."""
+
 def lire_axiomes(texte):
-    """Lit les definitions '& nom expr.' ; renvoie la liste (nom, terme)."""
+    """Lit les definitions '& nom expr.' ; renvoie la liste (nom, terme). ErreurLecture si une
+    definition est illisible."""
     texte = re.sub(r'#[^\n]*', '', texte)
     axiomes = []
     for enonce in texte.split('.'):
@@ -124,10 +128,29 @@ def lire_axiomes(texte):
         if not m:
             continue
         nom, corps = m.group(1), m.group(2)
-        t = parse(corps)
+        try:
+            t = parse(corps)
+        except Exception:
+            raise ErreurLecture('definition %s cannot be read (unbalanced parentheses?): %s'
+                                % (nom, ' '.join(corps.split())))
         faith.macros[nom] = t
         axiomes.append((nom, t))
     return axiomes
+
+# Normalisation des cotes d'un axiome bornee (les axiomes des scripts en demandent au plus 3 etapes) :
+# sans forme normale (point fixe Y, comme c = Y [imp * false] dans contrad-v12.prf), l'axiome est ignore
+# au lieu de bloquer la lecture (200000 etapes sur un terme qui grandit : sans fin en pratique).
+PAS_AXIOME = 500
+SANS_FORME_NORMALE = []   # noms des axiomes ignores pour cette raison
+
+def nf_axiome(nom, t, normalise=nf):
+    """Forme normale d'un cote de l'axiome nom, ou None (nom note dans SANS_FORME_NORMALE)."""
+    try:
+        return normalise(t, PAS_AXIOME)
+    except Exception:
+        if nom not in SANS_FORME_NORMALE:
+            SANS_FORME_NORMALE.append(nom)
+        return None
 
 VALEURS = {}      # nom d'une clause de valeur ^x… (P1 (… C)) = V (V clos, autre que [*]) -> V
 VALS = []         # les valeurs V de ces clauses
@@ -147,7 +170,9 @@ def en_clause(nom, t):
     Clause gardee ^x… (P1 (… (Pk (C = [*])))) : sa conclusion est P1 (… (Pk C)) = P1 (… (Pk [*])) ;
     on renvoie (nom, n, corps, k) avec corps = P1 (… (Pk C)), seule decomposition permise : k premisses."""
     L, R = concl(t)
-    L, R = nf(L), nf(R)
+    L, R = nf_axiome(nom, L), nf_axiome(nom, R)
+    if L is None or R is None:
+        return None                   # sans forme normale : ignore
     n = 0
     while L[0] == 'l' and R[0] == 'l' and R != IDENT:
         L, R, n = L[1], R[1], n + 1
@@ -981,7 +1006,11 @@ def lire_but(l_txt):
         if m.group(1) not in noms:
             noms.append(m.group(1))
         return '__var_' + m.group(1)
-    t = nf(parse(re.sub(r'\?([A-Za-z_][A-Za-z0-9_]*)', remplace, l_txt)))
+    try:
+        t = parse(re.sub(r'\?([A-Za-z_][A-Za-z0-9_]*)', remplace, l_txt))
+    except Exception:
+        raise ErreurLecture('the goal "%s" cannot be read (unbalanced parentheses?)' % l_txt)
+    t = nf(t)
     def conv(u):
         if u[0] == 's' and u[1].startswith('__var_'):
             return ('?', noms.index(u[1][6:]))

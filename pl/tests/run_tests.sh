@@ -340,6 +340,9 @@ pv lob              ../scripts/axioms_lob_search.prf "C" --plan
 pv option_inconnue  axioms_famille.prf "grandparent allan charles" --planx
 pv ecrit_entree     axioms_famille.prf "grandparent allan charles" --write axioms_famille.prf
 pv pl_absent        axioms_famille.prf "grandparent allan charles" --pl ../src/pl-absent
+pv sans_forme_normale ../scripts/axioms_contrad-v12.prf "false" --plan
+pv def_illisible    ../tests/scripts/illisible.prf "q a" --plan
+pv but_illisible    axioms_famille.prf "parent (allan" --plan
 # Exécution du plan (étape 3) : essais dans l'ordre, preuves revérifiées par faith et la version testée
 pvr () { # nom script l [r] [options...] : comme pv, avec --pl (chemin et nom de la version effacés)
   nom=$1; shift

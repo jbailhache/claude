@@ -34,8 +34,14 @@ python3 prove.py FILE.prf "l" ["r"] [--plan] [--verbose] [--times] [--time-limit
 | `--share` | sub-proofs written several times are defined once as lemmas |
 | `--write OUT.prf` | the proof found is written, with the input script, to `OUT.prf` |
 
-Exit code: 0 proof (or answers) found and checked, 1 no proof (definitive or not), 2 goal not handled or
-wrong options, 3 a check failed.
+Exit code: 0 proof (or answers) found and checked, 1 no proof (definitive or not), 2 goal not handled,
+wrong options, or a definition or the goal cannot be read (unbalanced parentheses: the message names the
+definition), 3 a check failed.
+
+A definition whose sides have no normal form within 500 reduction steps (a fixed point such as
+`Y [imp * false]` in `axioms_contrad-v12.prf`) is listed under "without a normal form (not used)" and
+ignored by all the programs (before, reading it never ended, even with `--plan`). The axioms of the
+scripts need at most 3 steps.
 
 **Give it the axioms only.** Most scripts of `scripts/` contain both the axioms of a theory and the
 proofs of theorems (and expressions to compute). The search needs the axioms only: the proofs are not

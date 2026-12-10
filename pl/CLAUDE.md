@@ -262,7 +262,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `safe_logic` `imp p1 p1` : essai 2 ; `axioms_clauses.prf` : essais 1-2 échouent (3,6 s), essai 3 (`--magic`) ; somme de 8 termes
   du monoïde commutatif : essai 1 (`--max 2000`) échoue, essai 2 `--ordered` 1,1 s ; `axioms_combinateurs.prf` `f a` :
   « non » des chaînages pas définitif, réécriture à l'essai 3. Le résultat peut dépendre de la vitesse de la
-  machine (limite de temps). 25 cas (`pv` : plans ; `pvr` : exécutions avec `--pl`, dont `--time-limit 1`,
+  machine (limite de temps). 34 cas (`pv` : plans ; `pvr` : exécutions avec `--pl`, dont `--time-limit 1`,
   `--verbose`, `--write` ; attendus dans `tests/expected/prove/`). Guide : `docs/prove.md`, `docs/prove_fr.md`.
   Étape 4 : `tests/prove_eval.py [--time-limit S] [--only]` (pas dans `run_tests.sh`, ≈ 5 min) : chaque but des
   cas de test des trois programmes (`run_tests.sh`, `rpa_tests.sh`, `forward_chaining_tests.sh`) lancé par
@@ -308,6 +308,17 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   toujours à l'essai 6 (27,6 s) ; 305 s en tout (295 avant), échecs jusqu'à 70 s. Cas `prove axioms` : `axioms.py` relancé sur une copie de `scripts/`, sortie
   (`tests/expected/prove/axioms.txt`, les deux `axioms_` de `scripts/` : rien à retirer) et 22 fichiers identiques. `prove.py axioms_lob.prf C` : pas de preuve
   (MP `imp [*] = [*]`, nécessitation `nec [*] = [*]`, LS équation). Guide : « Give it the axioms only ».
+  Défauts trouvés en lançant `prove.py --plan` sur les 22 `axioms_*.prf` (corrigés) : (A) `axioms_contrad-v12`,
+  `-v8-d`, `_sans_barres` : lecture sans fin, même avec `--plan` (`bc.en_clause` normalisait `c = Y [imp * false]`
+  par `faith.nf`, 200000 étapes sur un terme qui grandit) ; maintenant `bc.nf_axiome` (borne `bc.PAS_AXIOME`
+  = 500 étapes, 0,1 s ; les axiomes des scripts en demandent au plus 3), aussi dans `es.en_equation` : axiome
+  sans forme normale ignoré par les trois programmes (`bc.SANS_FORME_NORMALE`), rangé par `prove.py` sous
+  « without a normal form » (`Y`, `defc`). (B) `prop-v10.prf` : parenthèse fermante manquante dans `AK`
+  (ajoutée, même sortie de pl ; `axioms_prop-v10.prf` régénéré) ; `prove.py` plantait (`IndexError`) :
+  `bc.ErreurLecture` levée par `lire_axiomes` (nom de la définition) et `lire_but`, message et code 2.
+  Cas `sans_forme_normale`, `def_illisible` (`tests/scripts/illisible.prf`), `but_illisible`. Reste :
+  `axioms_prop-v10.prf` `imp p p` : « non » définitif à tort pour l'auteur (MP `imp [*] = [*]` lu comme le
+  fait `imp [*]`, style noyau : piste 4).
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
   (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` / `pl-v15` (ajoute un test de `-p`). Sorties
   attendues dans `tests/expected/`, remplacées par `tests/expected/<version>/` quand il existe (`pl-v15`

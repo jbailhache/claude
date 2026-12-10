@@ -1,0 +1,6 @@
+# Test of prove.py: a definition that cannot be read (missing closing parenthesis).
+# ----------------------------------------------------------------------------------
+# Test de prove.py : une definition illisible (parenthese fermante manquante).
+
+& A (p = [*]).
+& B ^x (q x (p = [*]).

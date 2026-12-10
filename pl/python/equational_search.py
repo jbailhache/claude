@@ -175,7 +175,9 @@ def en_equation(nom, t):
     n = 0
     while L[0] == 'l' and R[0] == 'l':
         L, R, n = L[1], R[1], n + 1
-    L, R = nf_beta(L), nf_beta(R)
+    L, R = bc.nf_axiome(nom, L, nf_beta), bc.nf_axiome(nom, R, nf_beta)
+    if L is None or R is None:
+        return None                   # sans forme normale (bc.PAS_AXIOME) : ignore
     if nf(L) == nf(R):
         return None                   # definition sans "=" (ou egalite triviale) : rien a reecrire
     return (nom, n, bc.vers_logique(L, n, 0), bc.vers_logique(R, n, 0))

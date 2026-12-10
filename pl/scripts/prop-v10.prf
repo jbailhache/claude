@@ -10,7 +10,7 @@
 & MP (imp [*] = [*]).
 
 # Axioms
-& AK ^p ^q (imp p (imp q p) = [*].
+& AK ^p ^q (imp p (imp q p) = [*]).
 & AS ^p ^q ^r (imp (imp p (imp q r)) (imp (imp p q) (imp p r)) = [*]).
 
 # Proof
