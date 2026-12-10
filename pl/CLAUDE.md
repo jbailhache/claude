@@ -262,7 +262,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `safe_logic` `imp p1 p1` : essai 2 ; `axioms_clauses.prf` : essais 1-2 échouent (3,6 s), essai 3 (`--magic`) ; somme de 8 termes
   du monoïde commutatif : essai 1 (`--max 2000`) échoue, essai 2 `--ordered` 1,1 s ; `axioms_combinateurs.prf` `f a` :
   « non » des chaînages pas définitif, réécriture à l'essai 3. Le résultat peut dépendre de la vitesse de la
-  machine (limite de temps). 35 cas (`pv` : plans ; `pvr` : exécutions avec `--pl`, dont `--time-limit 1`,
+  machine (limite de temps). 36 cas (`pv` : plans ; `pvr` : exécutions avec `--pl`, dont `--time-limit 1`,
   `--verbose`, `--write` ; attendus dans `tests/expected/prove/`). Guide : `docs/prove.md`, `docs/prove_fr.md`.
   Étape 4 : `tests/prove_eval.py [--time-limit S] [--only]` (pas dans `run_tests.sh`, ≈ 5 min) : chaque but des
   cas de test des trois programmes (`run_tests.sh`, `rpa_tests.sh`, `forward_chaining_tests.sh`) lancé par
@@ -326,6 +326,18 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `prove.py` c'est une équation : « non » des chaînages pas définitif ; `imp p p` maintenant démontré à l'essai 7
   par réécriture (`MP` à l'envers : `imp p p = imp [*] (imp p p)`, puis `AK`, `AS`), vérifié par faith et pl.
   `axioms_lob.prf C` : toujours rien. Cas `style_noyau` (bc), `run_style_noyau` (pvr).
+  Remède fidèle (demande de l'auteur ; la clause `^p ^q (imp p q (p q) = [*])` n'est PAS équivalente à
+  `imp [*] = [*]` : aucune ne se déduit de l'autre, elle change la théorie) : règle dérivée
+  (`bc.regle_derivee`, `bc.REGLES_DERIVEES`) : axiome `C[[*], …] = [*]` sans variable de tête, `C` sans autre
+  lambda, k trous → clause `^x1 … ^xk (x1 (… (xk C[x1, …])))` pour la recherche, mais `texte_preuve` écrit
+  `$(C[H1, …] ; A)` (comme `L3` de `ltn.prf` : n'utilise que l'axiome) ; annoncée (`bc.annonce_regle`). Dans
+  `prove.py` : Horn + `derivees` + équation (« non » des chaînages pas définitif, réécriture gardée).
+  `axioms_prop-v10` `imp p p` et `imp (imp p (imp q p)) (imp p p)`, `axioms_mpn` `Q` : essai 1 ;
+  `axioms_ltn` `nec f` : essai 1 (0,1 s) ; `axioms_ltn` `f` : non (`T` lu « de `imp (nec A)`, conclure `A` » :
+  conclusion variable derrière une prémisse non variable, refusée par `queues` ; autorisée à titre d'essai :
+  `f` trouvé, mais `run_tests.sh` plus de 10 min, annulé) ; `axioms_lob` `C`, `nec L`,
+  `imp (nec L) (nec C)` : rien (`LS` équation), 29 à 57 s au lieu de 1,5 s (plus d'essais à la limite).
+  Reste ignoré : `teu` de `axioms_paradoxes`. Cas `style_noyau` et `run_style_noyau` mis à jour, `run_regle_derivee`.
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
   (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` / `pl-v15` (ajoute un test de `-p`). Sorties
   attendues dans `tests/expected/`, remplacées par `tests/expected/<version>/` quand il existe (`pl-v15`

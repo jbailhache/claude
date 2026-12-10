@@ -1,3 +1,5 @@
-axiom ignored (a lambda term such as [*] in the clause, as in imp [*] = [*]): MP
-no proof (tabling complete: 3 calls, 0 answers, 2 passes)
-exit code: 1
+axiom MP used as the derived rule: from x1, conclude imp x1 (proof $(imp H1 ; MP))
+proof (depth 3, 1 passes): $($(imp ($(AK p (imp [*] p))) ; MP) ($(imp ($(AK p [*])) ; MP) (imp p p)) ; AS p (imp [*] p) p)
+faith check: ok
+pl check: ok
+exit code: 0

@@ -1,26 +1,8 @@
 attempt 1/7: python3 forward_chaining.py ../scripts/axioms_prop-v10.prf "imp p p" --term-depth 3 --magic --pl PL
-  -> no proof (saturation complete: 0 facts, 3 demands, 2 passes), not definitive here: the equations are not used
-attempt 2/7: python3 backward_chaining.py ../scripts/axioms_prop-v10.prf "imp p p" --term-depth 3 --max 20000 --pl PL
-  -> no proof (tabling complete: 3 calls, 0 answers, 2 passes), not definitive here: the equations are not used
-attempt 3/7: python3 forward_chaining.py ../scripts/axioms_prop-v10.prf "imp p p" --term-depth 4 --magic --pl PL
-  -> no proof (saturation complete: 0 facts, 3 demands, 2 passes), not definitive here: the equations are not used
-attempt 4/7: python3 backward_chaining.py ../scripts/axioms_prop-v10.prf "imp p p" --term-depth 4 --max 20000 --pl PL
-  -> no proof (tabling complete: 3 calls, 0 answers, 2 passes), not definitive here: the equations are not used
-attempt 5/7: python3 forward_chaining.py ../scripts/axioms_prop-v10.prf "imp p p" --term-depth 5 --magic --pl PL
-  -> no proof (saturation complete: 0 facts, 3 demands, 2 passes), not definitive here: the equations are not used
-attempt 6/7: python3 backward_chaining.py ../scripts/axioms_prop-v10.prf "imp p p" --term-depth 5 --max 20000 --pl PL
-  -> no proof (tabling complete: 3 calls, 0 answers, 2 passes), not definitive here: the equations are not used
-attempt 7/7: python3 equational_search.py ../scripts/axioms_prop-v10.prf "imp p p" "[*]" --pl PL
   -> proof found
-backward chaining: no proof (tabling complete: 3 calls, 0 answers, 2 passes)
-proof (5 rewriting steps, 296 terms explored): $((((((imp p p ; MP (imp p p)) ; MP (imp [*] (imp p p))) ; imp [*] (imp (AK p p) (imp p p))) ; imp (AK p (imp p p)) (imp (imp p (imp p p)) (imp p p))) ; AS p (imp p p) p))
-  imp p p
-  = imp [*] (imp p p)   [MP <-]
-  = imp [*] (imp [*] (imp p p))   [MP <-]
-  = imp [*] (imp (imp p (imp p p)) (imp p p))   [AK <-]
-  = imp (imp p (imp (imp p p) p)) (imp (imp p (imp p p)) (imp p p))   [AK <-]
-  = [*]   [AS ->]
+axiom MP used as the derived rule: from x1, conclude imp x1 (proof $(imp H1 ; MP))
+proof (depth 3, 5 passes): $($(imp ($(AK p (imp [*] p))) ; MP) ($(imp ($(AK p [*])) ; MP) (imp p p)) ; AS p (imp [*] p) p)
 faith check: ok
 pl check: ok
-proof found by attempt 7: python3 equational_search.py ../scripts/axioms_prop-v10.prf "imp p p" "[*]" --pl PL
+proof found by attempt 1: python3 forward_chaining.py ../scripts/axioms_prop-v10.prf "imp p p" --term-depth 3 --magic --pl PL
 exit code: 0

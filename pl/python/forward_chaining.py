@@ -1036,6 +1036,8 @@ def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
             print(bc.raison_ignore(nom))
             res.ignores.append(nom)
         else:
+            if nom in bc.REGLES_DERIVEES:
+                print(bc.annonce_regle(nom))
             clauses.append(c)
     l, noms = bc.lire_but(l_txt)
     r = nf(parse(r_txt))
