@@ -44,19 +44,14 @@ ignored by all the programs (before, reading it never ended, even with `--plan`)
 scripts need at most 3 steps.
 
 **Axioms written for the kernel.** An axiom such as `MP (imp [*] = [*])` (`axioms_prop-v10.prf`,
-`axioms_ltn.prf`, `axioms_lob.prf`) is used by the kernel through substitution in context: from a proof
-`H` of `x = [*]`, `imp H` proves `imp x = imp [*]`, and `$(imp H ; MP)` proves `imp x = [*]` (`L3` of
-`ltn.prf`). The chainings use it as this derived rule: an axiom `C[[*], ..., [*]] = [*]`, where `C` has no
-other lambda term, gives the rule "from `x1`, ..., `xk`, conclude `C[x1, ..., xk]`", announced as
-`axiom MP used as the derived rule: from x1, conclude imp x1 (proof $(imp H1 ; MP))`. The proof written uses
-the axiom itself, not a new clause, and is checked by faith and pl. The rule does not give all that the
-equation gives (`imp [*] q = q` in both directions): `prove.py` also lists it as an equation, so a "no" of
-the chainings does not end the plan. Examples: `prove.py ../scripts/axioms_prop-v10.prf "imp p p"` and
-`prove.py ../scripts/axioms_ltn.prf "nec f"`, proofs at attempt 1. Limits: `axioms_ltn.prf` `f` needs `T`
-(`imp (nec A) A`) read as "from `imp (nec A)`, conclude `A`", a variable conclusion that the chainings do
-not try after a premise that is not a variable; `axioms_lob.prf` `C` also needs the equation `LS`.
-Other axioms with a lambda term inside the clause are ignored
-(`axiom ignored (a lambda term such as [*] in the clause, ...)`).
+`axioms_lob.prf`) is used by the kernel through substitution in context: from `imp p q = [*]` and
+`p = [*]`, it gets `imp [*] q = [*]`, that is `q = [*]`. The chainings would read it as the useless fact
+`imp [*]`: they ignore it (`axiom ignored (a lambda term such as [*] in the clause, ...)`), and since it is
+an equation for `prove.py`, their "no" no longer ends the plan. The rewriting may then use it:
+`prove.py ../scripts/axioms_prop-v10.prf "imp p p"` finds a proof at attempt 7 (`imp p p = imp [*] (imp p p)`
+by `MP` backwards, then `AK`, `AS`). Before, the answer was a wrong definitive "no". Such axioms are best
+rewritten as clauses for the search, as in `scripts/axioms_lob_search.prf`
+(`MP ^p ^q (imp p q (p q) = [*])`).
 
 **Give it the axioms only.** Most scripts of `scripts/` contain both the axioms of a theory and the
 proofs of theorems (and expressions to compute). The search needs the axioms only: the proofs are not

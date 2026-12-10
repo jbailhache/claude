@@ -44,19 +44,14 @@ ignorée par tous les programmes (avant, sa lecture ne finissait jamais, même a
 des scripts demandent au plus 3 étapes.
 
 **Axiomes écrits pour le noyau.** Un axiome comme `MP (imp [*] = [*])` (`axioms_prop-v10.prf`,
-`axioms_ltn.prf`, `axioms_lob.prf`) sert au noyau par substitution en contexte : d'une preuve `H` de
-`x = [*]`, `imp H` démontre `imp x = imp [*]`, et `$(imp H ; MP)` démontre `imp x = [*]` (`L3` de `ltn.prf`).
-Les chaînages l'utilisent comme cette règle dérivée : un axiome `C[[*], ..., [*]] = [*]`, où `C` n'a pas
-d'autre terme lambda, donne la règle « de `x1`, ..., `xk`, conclure `C[x1, ..., xk]` », annoncée par
-`axiom MP used as the derived rule: from x1, conclude imp x1 (proof $(imp H1 ; MP))`. La preuve écrite
-utilise l'axiome lui-même, pas une nouvelle clause, et elle est vérifiée par faith et pl. La règle ne donne
-pas tout ce que donne l'équation (`imp [*] q = q` dans les deux sens) : `prove.py` la range aussi parmi les
-équations, et un « non » des chaînages ne termine pas le plan. Exemples : `prove.py
-../scripts/axioms_prop-v10.prf "imp p p"` et `prove.py ../scripts/axioms_ltn.prf "nec f"`, preuves à
-l'essai 1. Limites : `axioms_ltn.prf` `f` demande de lire `T` (`imp (nec A) A`) comme « de `imp (nec A)`,
-conclure `A` », une conclusion variable que les chaînages n'essaient pas après une prémisse qui n'est pas une
-variable ; `axioms_lob.prf` `C` demande aussi l'équation `LS`. Les autres axiomes avec un terme lambda dans la
-clause sont ignorés (`axiom ignored (a lambda term such as [*] in the clause, ...)`).
+`axioms_lob.prf`) sert au noyau par substitution en contexte : de `imp p q = [*]` et `p = [*]`, il tire
+`imp [*] q = [*]`, c'est-à-dire `q = [*]`. Les chaînages le liraient comme le fait inutile `imp [*]` : ils
+l'ignorent (`axiom ignored (a lambda term such as [*] in the clause, ...)`) et, comme c'est une équation pour
+`prove.py`, leur « non » ne termine plus le plan. La réécriture peut alors s'en servir :
+`prove.py ../scripts/axioms_prop-v10.prf "imp p p"` trouve une preuve à l'essai 7 (`imp p p = imp [*] (imp p p)`
+par `MP` à l'envers, puis `AK`, `AS`). Avant, la réponse était un « non » définitif faux. Mieux vaut récrire
+ces axiomes en clauses pour la recherche, comme dans `scripts/axioms_lob_search.prf`
+(`MP ^p ^q (imp p q (p q) = [*])`).
 
 **Ne lui donner que les axiomes.** La plupart des scripts de `scripts/` contiennent à la fois les axiomes
 d'une théorie et des démonstrations de théorèmes (et des expressions à calculer). La recherche n'a besoin

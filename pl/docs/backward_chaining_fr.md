@@ -30,10 +30,9 @@ prémisses et `C` est la conclusion.
 | Clause de valeur `^x… (P1 (… C)) = V`, avec `V` clos (par exemple `top`) | `& RPA ^p (prop p (imp (imp (imp p bot) bot) p) = top).` |
 | Clause à prémisse variable (ordre supérieur) | `& MP ^p ^q (prop p (prop q (imp p q (p q))) = I).` |
 
-Tout autre axiome est signalé par `axiom ignored (...)` et n'est pas utilisé. Un axiome
-écrit pour le noyau, `C[[*], ...] = [*]` (`MP (imp [*] = [*])` de `ltn.prf`), sert de règle dérivée (« de `x`,
-conclure `imp x` », preuve `$(imp H ; MP)`) ; un autre avec un terme lambda comme `[*]` dans la clause est
-ignoré (voir le guide de `prove.py`). Exemples de scripts :
+Tout autre axiome est signalé par `axiom ignored (...)` et n'est pas utilisé. De même
+pour un axiome écrit pour le noyau, avec un terme lambda comme `[*]` dans la clause (`MP (imp [*] = [*])` de
+`lob.prf` : ce serait le fait inutile `imp [*]` ; voir le guide de `prove.py`). Exemples de scripts :
 `python/axioms_famille.prf`, `tests/scripts/*.prf`, `scripts/axioms_clauses.prf`, `scripts/safe_logic.prf`.
 
 La preuve d'un but `G` par une clause de Horn `A` est `$(Q1 (… G) ; A t…)`, où `Q1, …` sont les

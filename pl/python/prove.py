@@ -114,7 +114,7 @@ class Analyse:
     def __init__(self, texte, l_txt, r_txt):
         self.horn, self.gardees, self.valeurs, self.ordre_sup = [], [], [], []
         self.equations, self.non_po, self.permutatives, self.expansives = [], [], [], []
-        self.aussi_clauses, self.autres, self.sans_fn, self.derivees = [], [], [], []
+        self.aussi_clauses, self.autres, self.sans_fn = [], [], []
         self.clauses, self.eqs, self.vals = [], [], set()
         lus = [(nom, bc.en_clause(nom, t), es.en_equation(nom, t)) for nom, t in bc.lire_axiomes(texte)]
         # une clause de valeur ... = V (V clos) n'en est une que si V est une marque, comme top dans
@@ -138,17 +138,6 @@ class Analyse:
             if e is not None:
                 self.eqs.append(e)
             valeur = nom in candidates and candidates[nom] in self.vals
-            if nom in bc.REGLES_DERIVEES:
-                # axiome ecrit pour le noyau (imp [*] = [*]) : regle derivee pour les chainages, et
-                # equation pour la reecriture ; la regle n'en donne pas tout : "non" des chainages pas definitif
-                self.horn.append(nom)
-                self.derivees.append(nom)
-                if premisse_variable(c):
-                    self.ordre_sup.append(nom)
-                if e is not None:
-                    self.equations.append(nom)
-                    self.non_po.append(nom)
-                continue
             if c is not None and (e is None or e[3] == IDENT or len(c) > 3 or valeur):
                 (self.gardees if len(c) > 3 else self.valeurs if valeur else self.horn).append(nom)
                 if premisse_variable(c):
@@ -310,7 +299,6 @@ def affiche_analyse(a):
     liste('guarded clauses', a.gardees)
     liste('value clauses', a.valeurs)
     liste('clauses with a variable premise', a.ordre_sup)
-    liste('derived rules of axioms written for the kernel (also equations)', a.derivees)
     liste('equations', a.equations)
     liste('  not first-order', a.non_po)
     liste('  permutative', a.permutatives)

@@ -1,8 +1,0 @@
-attempt 1/7: python3 forward_chaining.py ../scripts/axioms_ltn.prf "nec f" --term-depth 4 --magic --pl PL
-  -> proof found
-axiom MP used as the derived rule: from x1, conclude imp x1 (proof $(imp H1 ; MP))
-proof (depth 4, 7 passes): $($(imp ($($(T f) (nec (imp (nec f) f)) ; Nec (imp (nec f) f))) ; MP) (nec f) ; Lob f)
-faith check: ok
-pl check: ok
-proof found by attempt 1: python3 forward_chaining.py ../scripts/axioms_ltn.prf "nec f" --term-depth 4 --magic --pl PL
-exit code: 0

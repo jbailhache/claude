@@ -1,0 +1,410 @@
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 9fd9b6c..986c679 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -262,7 +262,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
+   `safe_logic` `imp p1 p1` : essai 2 ; `axioms_clauses.prf` : essais 1-2 échouent (3,6 s), essai 3 (`--magic`) ; somme de 8 termes
+   du monoïde commutatif : essai 1 (`--max 2000`) échoue, essai 2 `--ordered` 1,1 s ; `axioms_combinateurs.prf` `f a` :
+   « non » des chaînages pas définitif, réécriture à l'essai 3. Le résultat peut dépendre de la vitesse de la
+-  machine (limite de temps). 35 cas (`pv` : plans ; `pvr` : exécutions avec `--pl`, dont `--time-limit 1`,
++  machine (limite de temps). 36 cas (`pv` : plans ; `pvr` : exécutions avec `--pl`, dont `--time-limit 1`,
+   `--verbose`, `--write` ; attendus dans `tests/expected/prove/`). Guide : `docs/prove.md`, `docs/prove_fr.md`.
+   Étape 4 : `tests/prove_eval.py [--time-limit S] [--only]` (pas dans `run_tests.sh`, ≈ 5 min) : chaque but des
+   cas de test des trois programmes (`run_tests.sh`, `rpa_tests.sh`, `forward_chaining_tests.sh`) lancé par
+@@ -326,6 +326,18 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
+   `prove.py` c'est une équation : « non » des chaînages pas définitif ; `imp p p` maintenant démontré à l'essai 7
+   par réécriture (`MP` à l'envers : `imp p p = imp [*] (imp p p)`, puis `AK`, `AS`), vérifié par faith et pl.
+   `axioms_lob.prf C` : toujours rien. Cas `style_noyau` (bc), `run_style_noyau` (pvr).
++  Remède fidèle (demande de l'auteur ; la clause `^p ^q (imp p q (p q) = [*])` n'est PAS équivalente à
++  `imp [*] = [*]` : aucune ne se déduit de l'autre, elle change la théorie) : règle dérivée
++  (`bc.regle_derivee`, `bc.REGLES_DERIVEES`) : axiome `C[[*], …] = [*]` sans variable de tête, `C` sans autre
++  lambda, k trous → clause `^x1 … ^xk (x1 (… (xk C[x1, …])))` pour la recherche, mais `texte_preuve` écrit
++  `$(C[H1, …] ; A)` (comme `L3` de `ltn.prf` : n'utilise que l'axiome) ; annoncée (`bc.annonce_regle`). Dans
++  `prove.py` : Horn + `derivees` + équation (« non » des chaînages pas définitif, réécriture gardée).
++  `axioms_prop-v10` `imp p p` et `imp (imp p (imp q p)) (imp p p)`, `axioms_mpn` `Q` : essai 1 ;
++  `axioms_ltn` `nec f` : essai 1 (0,1 s) ; `axioms_ltn` `f` : non (`T` lu « de `imp (nec A)`, conclure `A` » :
++  conclusion variable derrière une prémisse non variable, refusée par `queues` ; autorisée à titre d'essai :
++  `f` trouvé, mais `run_tests.sh` plus de 10 min, annulé) ; `axioms_lob` `C`, `nec L`,
++  `imp (nec L) (nec C)` : rien (`LS` équation), 29 à 57 s au lieu de 1,5 s (plus d'essais à la limite).
++  Reste ignoré : `teu` de `axioms_paradoxes`. Cas `style_noyau` et `run_style_noyau` mis à jour, `run_regle_derivee`.
+ - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
+   (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` / `pl-v15` (ajoute un test de `-p`). Sorties
+   attendues dans `tests/expected/`, remplacées par `tests/expected/<version>/` quand il existe (`pl-v15`
+diff --git a/docs/backward_chaining.md b/docs/backward_chaining.md
+index 16c1e57..5f6117b 100644
+--- a/docs/backward_chaining.md
++++ b/docs/backward_chaining.md
+@@ -28,9 +28,10 @@ premises and `C` is the conclusion.
+ | Value clause `^x… (P1 (… C)) = V`, with `V` closed (for example `top`) | `& RPA ^p (prop p (imp (imp (imp p bot) bot) p) = top).` |
+ | Clause with a variable premise (higher order) | `& MP ^p ^q (prop p (prop q (imp p q (p q))) = I).` |
+ 
+-Any other axiom is reported as `axiom ignored (...)` and is not used. So is an axiom
+-written for the kernel with a lambda term such as `[*]` inside the clause (`MP (imp [*] = [*])` of
+-`lob.prf`: it would be the useless fact `imp [*]`; see the guide of `prove.py`). Examples of scripts:
++Any other axiom is reported as `axiom ignored (...)` and is not used. An axiom
++written for the kernel, `C[[*], ...] = [*]` (`MP (imp [*] = [*])` of `ltn.prf`), is used as a derived rule
++("from `x`, conclude `imp x`", proof `$(imp H ; MP)`); another one with a lambda term such as `[*]` inside
++the clause is ignored (see the guide of `prove.py`). Examples of scripts:
+ `python/axioms_famille.prf`, `tests/scripts/*.prf`, `scripts/axioms_clauses.prf`, `scripts/safe_logic.prf`.
+ 
+ The proof of a goal `G` by a Horn clause `A` is `$(Q1 (… G) ; A t…)`, where `Q1, …` are the proofs of
+diff --git a/docs/backward_chaining_fr.md b/docs/backward_chaining_fr.md
+index a2cdc20..b84bf4b 100644
+--- a/docs/backward_chaining_fr.md
++++ b/docs/backward_chaining_fr.md
+@@ -30,9 +30,10 @@ prémisses et `C` est la conclusion.
+ | Clause de valeur `^x… (P1 (… C)) = V`, avec `V` clos (par exemple `top`) | `& RPA ^p (prop p (imp (imp (imp p bot) bot) p) = top).` |
+ | Clause à prémisse variable (ordre supérieur) | `& MP ^p ^q (prop p (prop q (imp p q (p q))) = I).` |
+ 
+-Tout autre axiome est signalé par `axiom ignored (...)` et n'est pas utilisé. De même
+-pour un axiome écrit pour le noyau, avec un terme lambda comme `[*]` dans la clause (`MP (imp [*] = [*])` de
+-`lob.prf` : ce serait le fait inutile `imp [*]` ; voir le guide de `prove.py`). Exemples de scripts :
++Tout autre axiome est signalé par `axiom ignored (...)` et n'est pas utilisé. Un axiome
++écrit pour le noyau, `C[[*], ...] = [*]` (`MP (imp [*] = [*])` de `ltn.prf`), sert de règle dérivée (« de `x`,
++conclure `imp x` », preuve `$(imp H ; MP)`) ; un autre avec un terme lambda comme `[*]` dans la clause est
++ignoré (voir le guide de `prove.py`). Exemples de scripts :
+ `python/axioms_famille.prf`, `tests/scripts/*.prf`, `scripts/axioms_clauses.prf`, `scripts/safe_logic.prf`.
+ 
+ La preuve d'un but `G` par une clause de Horn `A` est `$(Q1 (… G) ; A t…)`, où `Q1, …` sont les
+diff --git a/docs/forward_chaining.md b/docs/forward_chaining.md
+index f21831a..8062894 100644
+--- a/docs/forward_chaining.md
++++ b/docs/forward_chaining.md
+@@ -25,9 +25,10 @@ premises and `C` is the conclusion.
+ | Value clause `^x… (P1 (… C)) = V`, with `V` closed (for example `top`) | `& RPA ^p (prop p (imp (imp (imp p bot) bot) p) = top).` |
+ | Clause with a variable premise (higher order) | `& MP ^p ^q (prop p (prop q (imp p q (p q))) = I).` |
+ 
+-Any other axiom is reported as `axiom ignored (...)` and is not used. So is an axiom
+-written for the kernel with a lambda term such as `[*]` inside the clause (`MP (imp [*] = [*])` of
+-`lob.prf`: it would be the useless fact `imp [*]`; see the guide of `prove.py`). Examples of scripts:
++Any other axiom is reported as `axiom ignored (...)` and is not used. An axiom
++written for the kernel, `C[[*], ...] = [*]` (`MP (imp [*] = [*])` of `ltn.prf`), is used as a derived rule
++("from `x`, conclude `imp x`", proof `$(imp H ; MP)`); another one with a lambda term such as `[*]` inside
++the clause is ignored (see the guide of `prove.py`). Examples of scripts:
+ `python/axioms_famille.prf`, `tests/scripts/*.prf`, `scripts/axioms_clauses.prf`, `scripts/safe_logic.prf`.
+ 
+ ## 2. Command syntax
+diff --git a/docs/forward_chaining_fr.md b/docs/forward_chaining_fr.md
+index 2b81cc6..49a46f1 100644
+--- a/docs/forward_chaining_fr.md
++++ b/docs/forward_chaining_fr.md
+@@ -27,9 +27,10 @@ prémisses et `C` est la conclusion.
+ | Clause de valeur `^x… (P1 (… C)) = V`, avec `V` clos (par exemple `top`) | `& RPA ^p (prop p (imp (imp (imp p bot) bot) p) = top).` |
+ | Clause à prémisse variable (ordre supérieur) | `& MP ^p ^q (prop p (prop q (imp p q (p q))) = I).` |
+ 
+-Tout autre axiome est signalé par `axiom ignored (...)` et n'est pas utilisé. De même
+-pour un axiome écrit pour le noyau, avec un terme lambda comme `[*]` dans la clause (`MP (imp [*] = [*])` de
+-`lob.prf` : ce serait le fait inutile `imp [*]` ; voir le guide de `prove.py`). Exemples de scripts :
++Tout autre axiome est signalé par `axiom ignored (...)` et n'est pas utilisé. Un axiome
++écrit pour le noyau, `C[[*], ...] = [*]` (`MP (imp [*] = [*])` de `ltn.prf`), sert de règle dérivée (« de `x`,
++conclure `imp x` », preuve `$(imp H ; MP)`) ; un autre avec un terme lambda comme `[*]` dans la clause est
++ignoré (voir le guide de `prove.py`). Exemples de scripts :
+ `python/axioms_famille.prf`, `tests/scripts/*.prf`, `scripts/axioms_clauses.prf`, `scripts/safe_logic.prf`.
+ 
+ ## 2. Syntaxe de la commande
+diff --git a/docs/prove.md b/docs/prove.md
+index 3067488..83af71a 100644
+--- a/docs/prove.md
++++ b/docs/prove.md
+@@ -44,14 +44,19 @@ ignored by all the programs (before, reading it never ended, even with `--plan`)
+ scripts need at most 3 steps.
+ 
+ **Axioms written for the kernel.** An axiom such as `MP (imp [*] = [*])` (`axioms_prop-v10.prf`,
+-`axioms_lob.prf`) is used by the kernel through substitution in context: from `imp p q = [*]` and
+-`p = [*]`, it gets `imp [*] q = [*]`, that is `q = [*]`. The chainings would read it as the useless fact
+-`imp [*]`: they ignore it (`axiom ignored (a lambda term such as [*] in the clause, ...)`), and since it is
+-an equation for `prove.py`, their "no" no longer ends the plan. The rewriting may then use it:
+-`prove.py ../scripts/axioms_prop-v10.prf "imp p p"` finds a proof at attempt 7 (`imp p p = imp [*] (imp p p)`
+-by `MP` backwards, then `AK`, `AS`). Before, the answer was a wrong definitive "no". Such axioms are best
+-rewritten as clauses for the search, as in `scripts/axioms_lob_search.prf`
+-(`MP ^p ^q (imp p q (p q) = [*])`).
++`axioms_ltn.prf`, `axioms_lob.prf`) is used by the kernel through substitution in context: from a proof
++`H` of `x = [*]`, `imp H` proves `imp x = imp [*]`, and `$(imp H ; MP)` proves `imp x = [*]` (`L3` of
++`ltn.prf`). The chainings use it as this derived rule: an axiom `C[[*], ..., [*]] = [*]`, where `C` has no
++other lambda term, gives the rule "from `x1`, ..., `xk`, conclude `C[x1, ..., xk]`", announced as
++`axiom MP used as the derived rule: from x1, conclude imp x1 (proof $(imp H1 ; MP))`. The proof written uses
++the axiom itself, not a new clause, and is checked by faith and pl. The rule does not give all that the
++equation gives (`imp [*] q = q` in both directions): `prove.py` also lists it as an equation, so a "no" of
++the chainings does not end the plan. Examples: `prove.py ../scripts/axioms_prop-v10.prf "imp p p"` and
++`prove.py ../scripts/axioms_ltn.prf "nec f"`, proofs at attempt 1. Limits: `axioms_ltn.prf` `f` needs `T`
++(`imp (nec A) A`) read as "from `imp (nec A)`, conclude `A`", a variable conclusion that the chainings do
++not try after a premise that is not a variable; `axioms_lob.prf` `C` also needs the equation `LS`.
++Other axioms with a lambda term inside the clause are ignored
++(`axiom ignored (a lambda term such as [*] in the clause, ...)`).
+ 
+ **Give it the axioms only.** Most scripts of `scripts/` contain both the axioms of a theory and the
+ proofs of theorems (and expressions to compute). The search needs the axioms only: the proofs are not
+diff --git a/docs/prove_fr.md b/docs/prove_fr.md
+index 929a5e5..307bcf2 100644
+--- a/docs/prove_fr.md
++++ b/docs/prove_fr.md
+@@ -44,14 +44,19 @@ ignorée par tous les programmes (avant, sa lecture ne finissait jamais, même a
+ des scripts demandent au plus 3 étapes.
+ 
+ **Axiomes écrits pour le noyau.** Un axiome comme `MP (imp [*] = [*])` (`axioms_prop-v10.prf`,
+-`axioms_lob.prf`) sert au noyau par substitution en contexte : de `imp p q = [*]` et `p = [*]`, il tire
+-`imp [*] q = [*]`, c'est-à-dire `q = [*]`. Les chaînages le liraient comme le fait inutile `imp [*]` : ils
+-l'ignorent (`axiom ignored (a lambda term such as [*] in the clause, ...)`) et, comme c'est une équation pour
+-`prove.py`, leur « non » ne termine plus le plan. La réécriture peut alors s'en servir :
+-`prove.py ../scripts/axioms_prop-v10.prf "imp p p"` trouve une preuve à l'essai 7 (`imp p p = imp [*] (imp p p)`
+-par `MP` à l'envers, puis `AK`, `AS`). Avant, la réponse était un « non » définitif faux. Mieux vaut récrire
+-ces axiomes en clauses pour la recherche, comme dans `scripts/axioms_lob_search.prf`
+-(`MP ^p ^q (imp p q (p q) = [*])`).
++`axioms_ltn.prf`, `axioms_lob.prf`) sert au noyau par substitution en contexte : d'une preuve `H` de
++`x = [*]`, `imp H` démontre `imp x = imp [*]`, et `$(imp H ; MP)` démontre `imp x = [*]` (`L3` de `ltn.prf`).
++Les chaînages l'utilisent comme cette règle dérivée : un axiome `C[[*], ..., [*]] = [*]`, où `C` n'a pas
++d'autre terme lambda, donne la règle « de `x1`, ..., `xk`, conclure `C[x1, ..., xk]` », annoncée par
++`axiom MP used as the derived rule: from x1, conclude imp x1 (proof $(imp H1 ; MP))`. La preuve écrite
++utilise l'axiome lui-même, pas une nouvelle clause, et elle est vérifiée par faith et pl. La règle ne donne
++pas tout ce que donne l'équation (`imp [*] q = q` dans les deux sens) : `prove.py` la range aussi parmi les
++équations, et un « non » des chaînages ne termine pas le plan. Exemples : `prove.py
++../scripts/axioms_prop-v10.prf "imp p p"` et `prove.py ../scripts/axioms_ltn.prf "nec f"`, preuves à
++l'essai 1. Limites : `axioms_ltn.prf` `f` demande de lire `T` (`imp (nec A) A`) comme « de `imp (nec A)`,
++conclure `A` », une conclusion variable que les chaînages n'essaient pas après une prémisse qui n'est pas une
++variable ; `axioms_lob.prf` `C` demande aussi l'équation `LS`. Les autres axiomes avec un terme lambda dans la
++clause sont ignorés (`axiom ignored (a lambda term such as [*] in the clause, ...)`).
+ 
+ **Ne lui donner que les axiomes.** La plupart des scripts de `scripts/` contiennent à la fois les axiomes
+ d'une théorie et des démonstrations de théorèmes (et des expressions à calculer). La recherche n'a besoin
+diff --git a/python/backward_chaining.py b/python/backward_chaining.py
+index 24c3e6d..8226e7b 100644
+--- a/python/backward_chaining.py
++++ b/python/backward_chaining.py
+@@ -165,6 +165,37 @@ def emballe(c, v):
+ GARDEES = set()   # noms des clauses gardees ^x… (P1 (… (Pk (C = [*])))) (egalite a l'interieur)
+ 
+ STYLE_NOYAU = []   # axiomes ignores parce qu'un terme lambda (comme [*]) est dans la clause
++# Regles derivees (remede fidele) : un axiome ecrit pour le noyau C[[*], ..., [*]] = [*] (MP (imp [*] = [*]),
++# A1 (nec [*] = [*]) de lob.prf), ou C n'a pas d'autre lambda que ces k occurrences de [*], donne la regle
++# "de x1, ..., xk, conclure C[x1, ..., xk]" : clause ^x1 ... ^xk (x1 (... (xk C[x1, ..., xk]))) = [*] pour la
++# recherche, mais la preuve ecrite est $(C[H1, ..., Hk] ; A) (Hi : xi = [*] ; C[H1, ...] : C[x1, ...] =
++# C[[*], ...] par congruence ; A : C[[*], ...] = [*]), comme L3 de ltn.prf : elle n'utilise que l'axiome.
++REGLES_DERIVEES = {}   # nom -> (k, C) avec les trous ('?', 0) ... ('?', k-1)
++
++def regle_derivee(nom, corps):
++    """La regle derivee de l'axiome nom (corps : C[[*], ...], sans variable de tete), ou None."""
++    trous = [0]
++    def remplace(t):
++        if t == IDENT:
++            trous[0] += 1
++            return ('?', trous[0] - 1)
++        if t[0] == 'l' or t[0] == '?':
++            raise ValueError
++        if t[0] in ('v', 's'):
++            return t
++        return (t[0],) + tuple(remplace(u) for u in t[1:])
++    try:
++        C = remplace(corps)
++    except ValueError:
++        return None
++    k = trous[0]
++    if k == 0 or C[0] == '?':
++        return None
++    clause = C
++    for i in reversed(range(k)):
++        clause = ('a', ('?', i), clause)
++    REGLES_DERIVEES[nom] = (k, C)
++    return (nom, k, clause)
+ 
+ def contient_lambda(t):
+     if t[0] == 'l':
+@@ -172,12 +203,17 @@ def contient_lambda(t):
+     return t[0] not in ('v', 's', '?') and any(contient_lambda(u) for u in t[1:])
+ 
+ def en_clause(nom, t):
+-    """Comme en_clause_brute, mais None si un terme lambda (comme [*]) est dans la clause : axiome ecrit
++    """Comme en_clause_brute ; un axiome C[[*], ...] = [*] ecrit pour le noyau devient une regle derivee
++    (regle_derivee) ; sinon None si un terme lambda (comme [*]) est dans la clause : axiome ecrit
+     pour le noyau, comme MP (imp [*] = [*]) de lob.prf, lu sinon comme le fait inutile imp [*] ; le
+     noyau s'en sert par substitution en contexte (imp p q = [*], p = [*] donnent imp [*] q = [*], soit
+     q = [*]), ce que les chainages ne font pas. Ignore, il empeche un "non" definitif de prove.py (il y
+     est une equation)."""
+     c = en_clause_brute(nom, t)
++    if c is not None and c[1] == 0 and len(c) == 3 and c[2][0] != 'l' and contient_lambda(c[2]):
++        r = regle_derivee(nom, c[2])
++        if r is not None:
++            return r
+     # une conclusion qui est elle-meme une lambda (& I [*]., ^x (mul x e = x)) ne gene pas : elle ne
+     # s'unifie avec aucun but ; seule une lambda sous une application (imp [*]) donne un fait trompeur
+     if c is not None and c[2][0] != 'l' and contient_lambda(c[2]):
+@@ -186,6 +222,22 @@ def en_clause(nom, t):
+         return None
+     return c
+ 
++def annonce_regle(nom):
++    """Ligne affichee pour un axiome lu comme regle derivee."""
++    k, C = REGLES_DERIVEES[nom]
++    xs = ['x%d' % (i + 1) for i in range(k)]
++    c = show(map_trous(C, lambda i: ('s', xs[i])))
++    hs = show(map_trous(C, lambda i: ('s', 'H%d' % (i + 1))))
++    return ('axiom %s used as the derived rule: from %s, conclude %s (proof $(%s ; %s))'
++            % (nom, ', '.join(xs), c, hs, nom))
++
++def map_trous(t, f):
++    if t[0] == '?':
++        return f(t[1])
++    if t[0] in ('v', 's'):
++        return t
++    return (t[0],) + tuple(map_trous(u, f) for u in t[1:])
++
+ def raison_ignore(nom):
+     """Message d'un axiome qui n'est pas une clause."""
+     if nom in STYLE_NOYAU:
+@@ -940,6 +992,14 @@ def texte_preuve(arbre, s, lemmes=None, developpe=False):
+         for i, p in enumerate(reversed(preuves)):
+             g = texte_preuve(p, s, lemmes) + ' ' + (g if i == 0 else '(' + g + ')')
+         return g
++    if nom in REGLES_DERIVEES:
++        # $(C[H1, ..., Hk] ; A) : chaque trou recoit la preuve de la premisse correspondante
++        _, C = REGLES_DERIVEES[nom]
++        marques = ['__trou%d__' % i for i in range(len(preuves))]
++        texte = show(map_trous(C, lambda i: ('s', marques[i])))
++        for i, p in enumerate(preuves):
++            texte = texte.replace(marques[i], '(' + texte_preuve(p, s, lemmes) + ')')
++        return '$(' + texte + ' ; ' + nom + ')'
+     g = parenthese(show(sans_variables(resout(but, s), IDENT)))
+     if nom in GARDEES:
+         # A t… : P1 (… G) = P1 (… [*]) ; Q1 (… G) : P1 (… G) = G ; Q1 (… [*]) : P1 (… [*]) = [*]
+@@ -1259,6 +1319,8 @@ def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
+             print(raison_ignore(nom))
+             res.ignores.append(nom)
+         else:
++            if nom in REGLES_DERIVEES:
++                print(annonce_regle(nom))
+             clauses.append(c)
+     l, noms = lire_but(l_txt)
+     r = nf(parse(r_txt))
+diff --git a/python/forward_chaining.py b/python/forward_chaining.py
+index 34e8e35..2847c98 100644
+--- a/python/forward_chaining.py
++++ b/python/forward_chaining.py
+@@ -1036,6 +1036,8 @@ def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
+             print(bc.raison_ignore(nom))
+             res.ignores.append(nom)
+         else:
++            if nom in bc.REGLES_DERIVEES:
++                print(bc.annonce_regle(nom))
+             clauses.append(c)
+     l, noms = bc.lire_but(l_txt)
+     r = nf(parse(r_txt))
+diff --git a/python/prove.py b/python/prove.py
+index e2220bc..e814f5e 100644
+--- a/python/prove.py
++++ b/python/prove.py
+@@ -114,7 +114,7 @@ class Analyse:
+     def __init__(self, texte, l_txt, r_txt):
+         self.horn, self.gardees, self.valeurs, self.ordre_sup = [], [], [], []
+         self.equations, self.non_po, self.permutatives, self.expansives = [], [], [], []
+-        self.aussi_clauses, self.autres, self.sans_fn = [], [], []
++        self.aussi_clauses, self.autres, self.sans_fn, self.derivees = [], [], [], []
+         self.clauses, self.eqs, self.vals = [], [], set()
+         lus = [(nom, bc.en_clause(nom, t), es.en_equation(nom, t)) for nom, t in bc.lire_axiomes(texte)]
+         # une clause de valeur ... = V (V clos) n'en est une que si V est une marque, comme top dans
+@@ -138,6 +138,17 @@ class Analyse:
+             if e is not None:
+                 self.eqs.append(e)
+             valeur = nom in candidates and candidates[nom] in self.vals
++            if nom in bc.REGLES_DERIVEES:
++                # axiome ecrit pour le noyau (imp [*] = [*]) : regle derivee pour les chainages, et
++                # equation pour la reecriture ; la regle n'en donne pas tout : "non" des chainages pas definitif
++                self.horn.append(nom)
++                self.derivees.append(nom)
++                if premisse_variable(c):
++                    self.ordre_sup.append(nom)
++                if e is not None:
++                    self.equations.append(nom)
++                    self.non_po.append(nom)
++                continue
+             if c is not None and (e is None or e[3] == IDENT or len(c) > 3 or valeur):
+                 (self.gardees if len(c) > 3 else self.valeurs if valeur else self.horn).append(nom)
+                 if premisse_variable(c):
+@@ -299,6 +310,7 @@ def affiche_analyse(a):
+     liste('guarded clauses', a.gardees)
+     liste('value clauses', a.valeurs)
+     liste('clauses with a variable premise', a.ordre_sup)
++    liste('derived rules of axioms written for the kernel (also equations)', a.derivees)
+     liste('equations', a.equations)
+     liste('  not first-order', a.non_po)
+     liste('  permutative', a.permutatives)
+diff --git a/tests/expected/backward_chaining/style_noyau.txt b/tests/expected/backward_chaining/style_noyau.txt
+index 77e12cf..fea90ad 100644
+--- a/tests/expected/backward_chaining/style_noyau.txt
++++ b/tests/expected/backward_chaining/style_noyau.txt
+@@ -1,3 +1,5 @@
+-axiom ignored (a lambda term such as [*] in the clause, as in imp [*] = [*]): MP
+-no proof (tabling complete: 3 calls, 0 answers, 2 passes)
+-exit code: 1
++axiom MP used as the derived rule: from x1, conclude imp x1 (proof $(imp H1 ; MP))
++proof (depth 3, 1 passes): $($(imp ($(AK p (imp [*] p))) ; MP) ($(imp ($(AK p [*])) ; MP) (imp p p)) ; AS p (imp [*] p) p)
++faith check: ok
++pl check: ok
++exit code: 0
+diff --git a/tests/expected/prove/run_regle_derivee.txt b/tests/expected/prove/run_regle_derivee.txt
+new file mode 100644
+index 0000000..a17a349
+--- /dev/null
++++ b/tests/expected/prove/run_regle_derivee.txt
+@@ -0,0 +1,8 @@
++attempt 1/7: python3 forward_chaining.py ../scripts/axioms_ltn.prf "nec f" --term-depth 4 --magic --pl PL
++  -> proof found
++axiom MP used as the derived rule: from x1, conclude imp x1 (proof $(imp H1 ; MP))
++proof (depth 4, 7 passes): $($(imp ($($(T f) (nec (imp (nec f) f)) ; Nec (imp (nec f) f))) ; MP) (nec f) ; Lob f)
++faith check: ok
++pl check: ok
++proof found by attempt 1: python3 forward_chaining.py ../scripts/axioms_ltn.prf "nec f" --term-depth 4 --magic --pl PL
++exit code: 0
+diff --git a/tests/expected/prove/run_style_noyau.txt b/tests/expected/prove/run_style_noyau.txt
+index f5faf4c..a45e55f 100644
+--- a/tests/expected/prove/run_style_noyau.txt
++++ b/tests/expected/prove/run_style_noyau.txt
+@@ -1,26 +1,8 @@
+ attempt 1/7: python3 forward_chaining.py ../scripts/axioms_prop-v10.prf "imp p p" --term-depth 3 --magic --pl PL
+-  -> no proof (saturation complete: 0 facts, 3 demands, 2 passes), not definitive here: the equations are not used
+-attempt 2/7: python3 backward_chaining.py ../scripts/axioms_prop-v10.prf "imp p p" --term-depth 3 --max 20000 --pl PL
+-  -> no proof (tabling complete: 3 calls, 0 answers, 2 passes), not definitive here: the equations are not used
+-attempt 3/7: python3 forward_chaining.py ../scripts/axioms_prop-v10.prf "imp p p" --term-depth 4 --magic --pl PL
+-  -> no proof (saturation complete: 0 facts, 3 demands, 2 passes), not definitive here: the equations are not used
+-attempt 4/7: python3 backward_chaining.py ../scripts/axioms_prop-v10.prf "imp p p" --term-depth 4 --max 20000 --pl PL
+-  -> no proof (tabling complete: 3 calls, 0 answers, 2 passes), not definitive here: the equations are not used
+-attempt 5/7: python3 forward_chaining.py ../scripts/axioms_prop-v10.prf "imp p p" --term-depth 5 --magic --pl PL
+-  -> no proof (saturation complete: 0 facts, 3 demands, 2 passes), not definitive here: the equations are not used
+-attempt 6/7: python3 backward_chaining.py ../scripts/axioms_prop-v10.prf "imp p p" --term-depth 5 --max 20000 --pl PL
+-  -> no proof (tabling complete: 3 calls, 0 answers, 2 passes), not definitive here: the equations are not used
+-attempt 7/7: python3 equational_search.py ../scripts/axioms_prop-v10.prf "imp p p" "[*]" --pl PL
+   -> proof found
+-backward chaining: no proof (tabling complete: 3 calls, 0 answers, 2 passes)
+-proof (5 rewriting steps, 296 terms explored): $((((((imp p p ; MP (imp p p)) ; MP (imp [*] (imp p p))) ; imp [*] (imp (AK p p) (imp p p))) ; imp (AK p (imp p p)) (imp (imp p (imp p p)) (imp p p))) ; AS p (imp p p) p))
+-  imp p p
+-  = imp [*] (imp p p)   [MP <-]
+-  = imp [*] (imp [*] (imp p p))   [MP <-]
+-  = imp [*] (imp (imp p (imp p p)) (imp p p))   [AK <-]
+-  = imp (imp p (imp (imp p p) p)) (imp (imp p (imp p p)) (imp p p))   [AK <-]
+-  = [*]   [AS ->]
++axiom MP used as the derived rule: from x1, conclude imp x1 (proof $(imp H1 ; MP))
++proof (depth 3, 5 passes): $($(imp ($(AK p (imp [*] p))) ; MP) ($(imp ($(AK p [*])) ; MP) (imp p p)) ; AS p (imp [*] p) p)
+ faith check: ok
+ pl check: ok
+-proof found by attempt 7: python3 equational_search.py ../scripts/axioms_prop-v10.prf "imp p p" "[*]" --pl PL
++proof found by attempt 1: python3 forward_chaining.py ../scripts/axioms_prop-v10.prf "imp p p" --term-depth 3 --magic --pl PL
+ exit code: 0
+diff --git a/tests/run_tests.sh b/tests/run_tests.sh
+index a5f06cf..ba3805c 100644
+--- a/tests/run_tests.sh
++++ b/tests/run_tests.sh
+@@ -124,7 +124,7 @@ bc td_but           "$T/axioms_nat.prf" "nat (s (s (s zero)))" --term-depth 1
+ bc td_peano         "$T/axioms_peano.prf" "plus ?a ?b (s (s zero))" --term-depth 2
+ bc td_peano_inf     "$T/axioms_peano.prf" "plus ?a (s zero) ?c" --term-depth 3
+ bc td_id            "$T/axioms_nat.prf" "nat zero" --term-depth 3 --id
+-# Axiome écrit pour le noyau (MP (imp [*] = [*])) : ignoré, pas lu comme le fait imp [*]
++# Axiome écrit pour le noyau (MP (imp [*] = [*])) : règle dérivée « de x, conclure imp x », preuve $(imp H ; MP)
+ bc style_noyau      ../scripts/axioms_prop-v10.prf "imp p p" --term-depth 3
+ # Clauses gardées ^x… (P1 (… (C = [*]))) de D+T (scripts/axioms_clauses.prf) : preuve $(D G ; A t… ; D [*])
+ C=../scripts/axioms_clauses.prf
+@@ -366,6 +366,7 @@ pvr run_surreduction "../tests/scripts/axioms_groupe.prf" "mul ?x a" "e"
+ pvr run_melange     "../tests/scripts/axioms_combinateurs.prf" "f a"
+ pvr run_constante  ../scripts/axioms_safe_logic.prf "imp ?x ?x"
+ pvr run_style_noyau ../scripts/axioms_prop-v10.prf "imp p p"
++pvr run_regle_derivee ../scripts/axioms_ltn.prf "nec f"
+ pvr run_verbose     axioms_famille.prf "grandparent allan charles" --verbose
+ rm -f "$TMP/prove_ecrit.prf"
+ pvr run_ecrit       axioms_famille.prf "ancestor ?x charles" --share --write "$TMP/prove_ecrit.prf"

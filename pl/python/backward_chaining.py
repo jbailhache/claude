@@ -165,37 +165,6 @@ def emballe(c, v):
 GARDEES = set()   # noms des clauses gardees ^x… (P1 (… (Pk (C = [*])))) (egalite a l'interieur)
 
 STYLE_NOYAU = []   # axiomes ignores parce qu'un terme lambda (comme [*]) est dans la clause
-# Regles derivees (remede fidele) : un axiome ecrit pour le noyau C[[*], ..., [*]] = [*] (MP (imp [*] = [*]),
-# A1 (nec [*] = [*]) de lob.prf), ou C n'a pas d'autre lambda que ces k occurrences de [*], donne la regle
-# "de x1, ..., xk, conclure C[x1, ..., xk]" : clause ^x1 ... ^xk (x1 (... (xk C[x1, ..., xk]))) = [*] pour la
-# recherche, mais la preuve ecrite est $(C[H1, ..., Hk] ; A) (Hi : xi = [*] ; C[H1, ...] : C[x1, ...] =
-# C[[*], ...] par congruence ; A : C[[*], ...] = [*]), comme L3 de ltn.prf : elle n'utilise que l'axiome.
-REGLES_DERIVEES = {}   # nom -> (k, C) avec les trous ('?', 0) ... ('?', k-1)
-
-def regle_derivee(nom, corps):
-    """La regle derivee de l'axiome nom (corps : C[[*], ...], sans variable de tete), ou None."""
-    trous = [0]
-    def remplace(t):
-        if t == IDENT:
-            trous[0] += 1
-            return ('?', trous[0] - 1)
-        if t[0] == 'l' or t[0] == '?':
-            raise ValueError
-        if t[0] in ('v', 's'):
-            return t
-        return (t[0],) + tuple(remplace(u) for u in t[1:])
-    try:
-        C = remplace(corps)
-    except ValueError:
-        return None
-    k = trous[0]
-    if k == 0 or C[0] == '?':
-        return None
-    clause = C
-    for i in reversed(range(k)):
-        clause = ('a', ('?', i), clause)
-    REGLES_DERIVEES[nom] = (k, C)
-    return (nom, k, clause)
 
 def contient_lambda(t):
     if t[0] == 'l':
@@ -203,17 +172,12 @@ def contient_lambda(t):
     return t[0] not in ('v', 's', '?') and any(contient_lambda(u) for u in t[1:])
 
 def en_clause(nom, t):
-    """Comme en_clause_brute ; un axiome C[[*], ...] = [*] ecrit pour le noyau devient une regle derivee
-    (regle_derivee) ; sinon None si un terme lambda (comme [*]) est dans la clause : axiome ecrit
+    """Comme en_clause_brute, mais None si un terme lambda (comme [*]) est dans la clause : axiome ecrit
     pour le noyau, comme MP (imp [*] = [*]) de lob.prf, lu sinon comme le fait inutile imp [*] ; le
     noyau s'en sert par substitution en contexte (imp p q = [*], p = [*] donnent imp [*] q = [*], soit
     q = [*]), ce que les chainages ne font pas. Ignore, il empeche un "non" definitif de prove.py (il y
     est une equation)."""
     c = en_clause_brute(nom, t)
-    if c is not None and c[1] == 0 and len(c) == 3 and c[2][0] != 'l' and contient_lambda(c[2]):
-        r = regle_derivee(nom, c[2])
-        if r is not None:
-            return r
     # une conclusion qui est elle-meme une lambda (& I [*]., ^x (mul x e = x)) ne gene pas : elle ne
     # s'unifie avec aucun but ; seule une lambda sous une application (imp [*]) donne un fait trompeur
     if c is not None and c[2][0] != 'l' and contient_lambda(c[2]):
@@ -221,22 +185,6 @@ def en_clause(nom, t):
             STYLE_NOYAU.append(nom)
         return None
     return c
-
-def annonce_regle(nom):
-    """Ligne affichee pour un axiome lu comme regle derivee."""
-    k, C = REGLES_DERIVEES[nom]
-    xs = ['x%d' % (i + 1) for i in range(k)]
-    c = show(map_trous(C, lambda i: ('s', xs[i])))
-    hs = show(map_trous(C, lambda i: ('s', 'H%d' % (i + 1))))
-    return ('axiom %s used as the derived rule: from %s, conclude %s (proof $(%s ; %s))'
-            % (nom, ', '.join(xs), c, hs, nom))
-
-def map_trous(t, f):
-    if t[0] == '?':
-        return f(t[1])
-    if t[0] in ('v', 's'):
-        return t
-    return (t[0],) + tuple(map_trous(u, f) for u in t[1:])
 
 def raison_ignore(nom):
     """Message d'un axiome qui n'est pas une clause."""
@@ -992,14 +940,6 @@ def texte_preuve(arbre, s, lemmes=None, developpe=False):
         for i, p in enumerate(reversed(preuves)):
             g = texte_preuve(p, s, lemmes) + ' ' + (g if i == 0 else '(' + g + ')')
         return g
-    if nom in REGLES_DERIVEES:
-        # $(C[H1, ..., Hk] ; A) : chaque trou recoit la preuve de la premisse correspondante
-        _, C = REGLES_DERIVEES[nom]
-        marques = ['__trou%d__' % i for i in range(len(preuves))]
-        texte = show(map_trous(C, lambda i: ('s', marques[i])))
-        for i, p in enumerate(preuves):
-            texte = texte.replace(marques[i], '(' + texte_preuve(p, s, lemmes) + ')')
-        return '$(' + texte + ' ; ' + nom + ')'
     g = parenthese(show(sans_variables(resout(but, s), IDENT)))
     if nom in GARDEES:
         # A t… : P1 (… G) = P1 (… [*]) ; Q1 (… G) : P1 (… G) = G ; Q1 (… [*]) : P1 (… [*]) = [*]
@@ -1319,8 +1259,6 @@ def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
             print(raison_ignore(nom))
             res.ignores.append(nom)
         else:
-            if nom in REGLES_DERIVEES:
-                print(annonce_regle(nom))
             clauses.append(c)
     l, noms = lire_but(l_txt)
     r = nf(parse(r_txt))
