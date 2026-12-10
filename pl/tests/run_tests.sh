@@ -286,6 +286,7 @@ eqs ord_monoide     "$T/monoide_commutatif.prf" "plus (plus a zero) (plus b a)" 
 eqs ord_non         "$T/monoide_commutatif.prf" "plus a b" "plus a c" --ordered
 eqs ord_var         "$T/monoide_commutatif.prf" "plus ?x a" "plus a b" --ordered --max 300
 eqs ord_abelien     "$T/groupe_abelien.prf" "inv (mul a b)" "mul (inv a) (inv b)" --ordered --max-rules 20
+eqs ord_defaut      "$T/groupe_abelien.prf" "mul a (mul b (inv a))" "b" --ordered
 rm -f "$TMP/ecrit.prf"
 eqs ecrit           "$T/groupe.prf" "mul (inv a) (mul a b)" "b" --write "$TMP/ecrit.prf"
 if cmp -s "$TMP/ecrit.prf" "$ROOT/tests/expected/equational_search/ecrit.prf"; then echo "ok   equational_search ecrit (script écrit)"

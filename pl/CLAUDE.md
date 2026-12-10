@@ -199,8 +199,11 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   Surréduction : équations = étapes dans les deux sens, normalisation et élagage par les règles seules.
   Cache de la LPO (`cache_lpo`), `vars_fs`/`decompose_c` mis en cache. Monoïde commutatif
   (`tests/scripts/monoide_commutatif.prf`) : 3 règles + 3 équations, 1,5 s ; groupe abélien
-  (`groupe_abelien.prf`) : ne termine pas (`x (y (inv x)) -> y`, … ; 40 règles 3,4 s, 80 règles 56 s).
-  Exemples `tests/scripts/groupe.prf`, `combinateurs.prf` ; 37 cas dans
+  (`groupe_abelien.prf`) : ne termine pas (`x (y (inv x)) -> y`, … ; 40 règles 3,4 s, 80 règles 56 s),
+  d'où `--max-rules` à 25 par défaut avec `--ordered` (`MAX_REGLES_ORDONNEE`, 0,1 s ; 200 sinon). Petits
+  buts : recherche seule 0,05 s, `--ordered` 1,4 s (coût fixe) ; sommes de 7 termes et plus : seul `--ordered`
+  trouve (la recherche atteint 20000 termes).
+  Exemples `tests/scripts/groupe.prf`, `combinateurs.prf` ; 38 cas dans
   `tests/expected/equational_search/` (+ 3 scripts écrits) (`lambda` :
   pas avec `pl-v12`, qui ne calcule pas la conclusion d'une instance d'axiome sous deux lambdas). Guide
   d'utilisation : `docs/equational_search.md` (anglais) et `docs/equational_search_fr.md` (français).

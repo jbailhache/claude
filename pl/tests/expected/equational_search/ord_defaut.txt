@@ -1,0 +1,26 @@
+completion: failed (limit of 25 rules reached)
+precedence: inv > mul > e > a > b
+  neutre_g: mul e ?0 -> ?0
+  kb1: mul ?0 e -> ?0
+  kb2: mul ?0 (inv ?0) -> e
+  kb3: inv e -> e
+  assoc: mul (mul ?0 ?1) ?2 -> mul ?0 (mul ?1 ?2)
+  kb5: mul ?0 (mul (inv ?0) ?1) -> ?1
+  kb6: inv (inv ?0) -> ?0
+  kb7: mul ?1 (mul ?0 (inv ?1)) -> ?0
+  kb19: inv (mul ?1 ?0) -> mul (inv ?0) (inv ?1)
+  kb20: mul ?1 (mul ?2 (mul ?0 (mul (inv ?2) (inv ?1)))) -> ?0
+  kb21: mul ?2 (mul ?0 (mul ?1 (inv ?2))) -> mul ?0 ?1
+  com: mul ?0 ?1 = mul ?1 ?0   (ordered)
+  kb10: mul ?0 (mul ?1 ?2) = mul ?2 (mul ?0 ?1)   (ordered)
+  kb11: mul ?0 (mul ?1 ?2) = mul ?1 (mul ?0 ?2)   (ordered)
+lemmas used (3):
+& kb2 (^v0 ($(((mul v0 (inv v0) ; com (inv v0) v0) ; inv_g v0)))).
+& kb5 (^v0 ^v1 ($((((mul v0 (mul (inv v0) v1) ; assoc v0 (inv v0) v1) ; mul (kb2 v0) v1) ; neutre_g v1)))).
+& kb7 (^v0 ^v1 ($(((v0 ; kb5 v1 v0) ; mul v1 (com (inv v1) v0))))).
+proof (completion, normal form b, 1 rewriting steps): $((mul a (mul b (inv a)) ; kb7 b a))
+  mul a (mul b (inv a))
+  = b   [kb7 ->]
+faith check: ok
+pl check: ok
+exit code: 0

@@ -106,7 +106,7 @@ argument. An unknown option is rejected (`unknown option: …`, exit code 2).
 | `--breadth` | Breadth-first search: a chain with the fewest steps. |
 | `--complete` | Knuth-Bendix completion first: goal decided by normal forms. |
 | `--precedence S1,S2,…` | Precedence of the symbols for `--complete` (greatest first). |
-| `--max-rules N` | Stop the completion after N rules made; default 200. |
+| `--max-rules N` | Stop the completion after N rules made; default 200 (25 with `--ordered`). |
 | `--ordered` | Ordered completion: equations that cannot be oriented (commutativity) are kept. |
 | `--answers N` | Goal with variables: stop after N answers; default 10. |
 
@@ -568,7 +568,7 @@ The search then finds a proof with the lemmas already proved.
 
 ### `--max-rules N`
 
-**Syntax.** `--max-rules N`, where N is a positive integer; the default is 200. It implies
+**Syntax.** `--max-rules N`, where N is a positive integer; the default is 200, or 25 with `--ordered`. It implies
 `--complete`.
 
 **What it does.** The completion stops after N rules made (`limit of N rules reached`). The number of
@@ -620,9 +620,12 @@ left commutativity `x (y z) = y (x z)`: normal forms are then sums sorted by the
 
 **Limits.** The ordered completion does not always end even when `--complete` would fail quickly: for
 abelian groups it makes the rules `x (y (inv x)) -> y`, `x (y (z (inv x))) -> y z`, … without end
-(stop it with `--max-rules`; equal normal forms still give a proof, otherwise the search goes on with
-the proved rules and equations). The ground joinability test is costly (a commutative monoid takes
-about 1.5 s).
+(equal normal forms still give a proof, otherwise the search goes on with the proved rules and
+equations). This is why, with `--ordered`, `--max-rules` is 25 by default (instead of 200): the
+abelian group stops after 0.1 s; with 200 rules, it would take far more than a minute. The ground
+joinability test is costly (a commutative monoid takes about 1.5 s): for small goals, the search
+without `--ordered` is faster (0.05 s); `--ordered` pays when the goal is large (sums of 7 terms or
+more, which the search does not find within its limit) or when a definitive "no" is wanted.
 
 **Examples.**
 

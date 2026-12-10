@@ -37,7 +37,8 @@
 # oriented (commutativity) is kept as a proved equation, used in both directions on the instances that
 # decrease for the LPO (ordered rewriting), also in the critical pairs; a ground joinable equation (joinable
 # for every order between the values of its variables) is not kept. With no critical pair left, the
-# system is ground complete: closed goals are decided by their normal forms.
+# system is ground complete: closed goals are decided by their normal forms. With --ordered, --max-rules
+# is 25 by default (200 otherwise): the ordered completion may not end (abelian groups).
 # Goal variables ?x (improvement 4, first-order goal, r not [*]): values found by narrowing (unification of
 # a non-variable subterm with the left side of a rule, answer when both sides unify), with the rules of the
 # completion (--complete; normalising narrowing if the system is complete) or the ordinary directions.
@@ -96,7 +97,8 @@
 # instances qui decroissent pour la LPO (reecriture ordonnee), aussi dans les paires critiques ; une
 # equation joignable sur les termes clos (pour chaque ordre entre les valeurs de ses variables) n'est pas
 # gardee. Sans paire critique restante, le systeme est complet sur les termes clos : les buts clos sont
-# decides par leurs formes normales.
+# decides par leurs formes normales. Avec --ordered, --max-rules vaut 25 par defaut (200 sinon) : la
+# completion ordonnee peut ne pas terminer (groupes abeliens).
 # Variables ?x dans le but (amelioration 4, but du premier ordre, r different de [*]) : valeurs trouvees par
 # surreduction (unification d'un sous-terme non variable avec le cote gauche d'une regle, reponse quand les
 # deux cotes s'unifient), avec les regles de la completion (--complete ; surreduction normalisante si le
@@ -454,6 +456,8 @@ def vars_fs(t):
 def decompose_c(t):
     h, args = decompose(t)
     return h, tuple(args)
+
+MAX_REGLES_ORDONNEE = 25            # --max-rules par defaut avec --ordered (200 sinon)
 
 class Completion:
     """Completion de Knuth-Bendix d'equations du premier ordre, ordre lexicographique sur les chemins (LPO).
@@ -1105,7 +1109,8 @@ def completion(equations, l, r, opts, texte_script, decide=True):
 def main(argv):
     args, opts, i = [], {'pl': None, 'trace': False, 'max': 20000, 'taille': 60, 'write': None,
                          'expand': True, 'largeur': False, 'complete': False, 'precedence': [],
-                         'max_regles': 200, 'reponses': 10, 'max_donne': False, 'ordered': False}, 0
+                         'max_regles': 200, 'reponses': 10, 'max_donne': False, 'ordered': False,
+                         'max_regles_donne': False}, 0
     while i < len(argv):
         if argv[i] == '--pl': opts['pl'] = argv[i + 1]; i += 2
         elif argv[i] == '--max': opts['max'] = int(argv[i + 1]); opts['max_donne'] = True; i += 2
@@ -1118,10 +1123,14 @@ def main(argv):
         elif argv[i] == '--ordered': opts['ordered'] = True; opts['complete'] = True; i += 1
         elif argv[i] == '--answers': opts['reponses'] = int(argv[i + 1]); i += 2
         elif argv[i] == '--precedence': opts['precedence'] = argv[i + 1].split(','); opts['complete'] = True; i += 2
-        elif argv[i] == '--max-rules': opts['max_regles'] = int(argv[i + 1]); opts['complete'] = True; i += 2
+        elif argv[i] == '--max-rules': opts['max_regles'] = int(argv[i + 1]); opts['complete'] = True; opts['max_regles_donne'] = True; i += 2
         elif argv[i].startswith('--'):
             print('unknown option: %s' % argv[i]); return 2
         else: args.append(argv[i]); i += 1
+    if opts['ordered'] and not opts['max_regles_donne']:
+        # la completion ordonnee peut ne pas terminer (groupes abeliens) et chaque regle coute davantage
+        # (test de joignabilite close) : limite plus basse par defaut
+        opts['max_regles'] = MAX_REGLES_ORDONNEE
     if len(args) != 3:
         print('usage: python3 equational_search.py FILE.prf "l" "r" [--pl PATH_TO_PL] [--max N] [--max-size N] '
               '[--trace] [--write OUT.prf] [--no-expand] [--breadth] [--complete] [--precedence S1,S2,...] '

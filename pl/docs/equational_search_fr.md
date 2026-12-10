@@ -109,7 +109,7 @@ code de sortie 2).
 | `--breadth` | Recherche en largeur : une chaîne du moins d'étapes possible. |
 | `--complete` | Complétion de Knuth-Bendix d'abord : but décidé par les formes normales. |
 | `--precedence S1,S2,…` | Précédence des symboles pour `--complete` (le plus grand d'abord). |
-| `--max-rules N` | Arrête la complétion après N règles créées ; 200 par défaut. |
+| `--max-rules N` | Arrête la complétion après N règles créées ; 200 par défaut (25 avec `--ordered`). |
 | `--ordered` | Complétion ordonnée : les équations non orientables (commutativité) sont gardées. |
 | `--answers N` | But avec variables : s'arrête après N réponses ; 10 par défaut. |
 
@@ -579,7 +579,7 @@ La recherche trouve alors une preuve avec les lemmes déjà démontrés.
 
 ### `--max-rules N`
 
-**Syntaxe.** `--max-rules N`, où N est un entier positif ; 200 par défaut. Elle implique `--complete`.
+**Syntaxe.** `--max-rules N`, où N est un entier positif ; 200 par défaut, 25 avec `--ordered`. Elle implique `--complete`.
 
 **Ce qu'elle fait.** La complétion s'arrête après N règles créées (`limit of N rules reached`). Le
 nombre de paires critiques traitées est borné par `--max` (20000 par défaut).
@@ -631,9 +631,13 @@ précédence.
 
 **Limites.** La complétion ordonnée ne termine pas toujours, même quand `--complete` échouerait vite :
 pour les groupes abéliens, elle crée sans fin les règles `x (y (inv x)) -> y`, `x (y (z (inv x))) -> y z`,
-… (l'arrêter par `--max-rules` ; des formes normales égales donnent quand même une preuve, sinon la
-recherche continue avec les règles et équations démontrées). Le test de joignabilité close est coûteux
-(environ 1,5 s pour un monoïde commutatif).
+… (des formes normales égales donnent quand même une preuve, sinon la recherche continue avec les règles et
+équations démontrées). C'est pourquoi, avec `--ordered`, `--max-rules` vaut 25 par défaut (au lieu de
+200) : le groupe abélien s'arrête après 0,1 s ; avec 200 règles, il prendrait bien plus d'une minute. Le
+test de joignabilité close est coûteux (environ 1,5 s pour un monoïde commutatif) : pour de petits buts,
+la recherche sans `--ordered` est plus rapide (0,05 s) ; `--ordered` est rentable quand le but est gros
+(sommes de 7 termes ou plus, que la recherche ne trouve pas dans sa limite) ou quand on veut un « non »
+définitif.
 
 **Exemples.**
 
