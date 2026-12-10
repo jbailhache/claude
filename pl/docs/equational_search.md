@@ -70,6 +70,14 @@ first; rewriting is used only if it fails.
 into a convergent rewriting system (Knuth-Bendix completion, see the option `--complete` in section 5):
 each goal is then decided by computing the normal forms of `l` and `r`.
 
+**Speed.** The directions are indexed by the head symbol and the number of arguments of their source:
+at each position, only the directions that can match are tried. A term without lambda is already in
+normal form and is not reduced again. In narrowing, the unification follows the bindings only where it
+needs them, and after a step only the parts of the values that the step changed are checked again. The
+results (proofs, numbers of terms, answers) are the same as without these improvements, 2 to 3.5 times
+faster: `mul a b = mul b a` reaches its limit of 20000 terms in 1.1 s (3.2 s before), a sum of 7 terms
+is proved in 0.5 s (1.7 s), 2000 narrowing states of `inv ?x = a` take 3.8 s (8.7 s).
+
 **Display.** Terms with lambdas are displayed in the notation of the kernel, with De Bruijn indices:
 `[ … ]` is a lambda, `*` is the variable of the nearest lambda, `'*` the variable of the next one, and
 so on. For example `^y ^w (mul (inv y) (mul y w))` is displayed `[[mul (inv '*) (mul '* *)]]`.
@@ -204,7 +212,7 @@ python3 equational_search.py ../tests/scripts/groupe.prf "inv e" "e"
 python3 equational_search.py ../tests/scripts/groupe.prf "inv (mul a b)" "mul (inv b) (inv a)"
 ```
 
-The last one takes 9 steps (747 terms explored, 0.13 s):
+The last one takes 9 steps (747 terms explored, 0.09 s):
 
 ```
   inv (mul a b)
@@ -625,7 +633,7 @@ abelian groups it makes the rules `x (y (inv x)) -> y`, `x (y (z (inv x))) -> y 
 (equal normal forms still give a proof, otherwise the search goes on with the proved rules and
 equations). This is why, with `--ordered`, `--max-rules` is 25 by default (instead of 200): the
 abelian group stops after 0.1 s; with 200 rules, it would take far more than a minute. The ground
-joinability test is costly (a commutative monoid takes about 1.5 s): for small goals, the search
+joinability test is costly (a commutative monoid takes about 1.2 s): for small goals, the search
 without `--ordered` is faster (0.05 s); `--ordered` pays when the goal is large (sums of 7 terms or
 more, which the search does not find within its limit) or when a definitive "no" is wanted.
 

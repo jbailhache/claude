@@ -71,6 +71,15 @@ essayé d'abord ; la réécriture n'est utilisée qu'en cas d'échec.
 en un système de réécriture convergent (complétion de Knuth-Bendix, voir l'option `--complete` à la
 section 5) : chaque but est alors décidé en calculant les formes normales de `l` et de `r`.
 
+**Vitesse.** Les sens sont indexés par le symbole de tête et le nombre d'arguments de leur source : à
+chaque position, seuls les sens qui peuvent filtrer sont essayés. Un terme sans lambda est déjà en forme
+normale et n'est pas réduit à nouveau. En surréduction, l'unification ne suit les liaisons que là où elle
+en a besoin, et après une étape seules les parties des valeurs que l'étape a changées sont revérifiées.
+Les résultats (preuves, nombres de termes, réponses) sont les mêmes que sans ces améliorations, 2 à 3,5
+fois plus vite : `mul a b = mul b a` atteint sa limite de 20000 termes en 1,1 s (3,2 s avant), une somme
+de 7 termes est démontrée en 0,5 s (1,7 s), 2000 états de surréduction de `inv ?x = a` prennent 3,8 s
+(8,7 s).
+
 **Affichage.** Les termes avec des lambdas sont affichés dans la notation du noyau, avec des indices
 de De Bruijn : `[ … ]` est une lambda, `*` est la variable de la lambda la plus proche, `'*` celle de
 la suivante, et ainsi de suite. Par exemple, `^y ^w (mul (inv y) (mul y w))` s'affiche
@@ -208,7 +217,7 @@ python3 equational_search.py ../tests/scripts/groupe.prf "inv e" "e"
 python3 equational_search.py ../tests/scripts/groupe.prf "inv (mul a b)" "mul (inv b) (inv a)"
 ```
 
-La dernière demande 9 étapes (747 termes explorés, 0,13 s) :
+La dernière demande 9 étapes (747 termes explorés, 0,09 s) :
 
 ```
   inv (mul a b)
@@ -636,7 +645,7 @@ pour les groupes abéliens, elle crée sans fin les règles `x (y (inv x)) -> y`
 … (des formes normales égales donnent quand même une preuve, sinon la recherche continue avec les règles et
 équations démontrées). C'est pourquoi, avec `--ordered`, `--max-rules` vaut 25 par défaut (au lieu de
 200) : le groupe abélien s'arrête après 0,1 s ; avec 200 règles, il prendrait bien plus d'une minute. Le
-test de joignabilité close est coûteux (environ 1,5 s pour un monoïde commutatif) : pour de petits buts,
+test de joignabilité close est coûteux (environ 1,2 s pour un monoïde commutatif) : pour de petits buts,
 la recherche sans `--ordered` est plus rapide (0,05 s) ; `--ordered` est rentable quand le but est gros
 (sommes de 7 termes ou plus, que la recherche ne trouve pas dans sa limite) ou quand on veut un « non »
 définitif.

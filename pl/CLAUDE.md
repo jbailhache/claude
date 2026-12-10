@@ -155,8 +155,8 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   (priorité + 19) : les buts sans expansion gardent les mêmes preuves et les mêmes nombres de termes.
   `--breadth` : en largeur niveau par niveau (la plus petite frontière), niveau fini à la rencontre :
   chaîne la plus courte, mais coûteuse avec expansions. `inv (inv a) = a` 97 termes, `inv e = e` 8,
-  `inv (mul a b) = mul (inv b) (inv a)` 9 étapes, 747 termes, 0,13 s (avec un coût expansif de 1 :
-  25934 termes ; `--breadth` : pas trouvé en 200000) ; `mul a b = mul b a` : limite de 20000 termes, 2,8 s.
+  `inv (mul a b) = mul (inv b) (inv a)` 9 étapes, 747 termes, 0,09 s (avec un coût expansif de 1 :
+  25934 termes ; `--breadth` : pas trouvé en 200000) ; `mul a b = mul b a` : limite de 20000 termes, 1,1 s.
   Option inconnue refusée. Si `r` est `[*]`, chaînage arrière d'abord. « no proof found » n'est jamais
   définitif. `--complete` (amélioration 2, classe `Completion`, aussi impliquée par `--precedence S1,S2,…`
   et `--max-rules N`, 200 par défaut ; paires critiques bornées par `--max`) : complétion de Knuth-Bendix des
@@ -187,7 +187,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   preuve donnée pour `[*]`. `--answers N` (10 par défaut) ; limite 2000 états sauf `--max`. Liste jamais
   donnée pour complète. `mul ?x a = e --complete` : `x = inv a` ; `mul ?x ?y = e` : `x = inv _1, y = _1` ;
   Peano `add ?x ?y = suc (suc zero)` : 3 réponses. Limite : réponses égales seulement modulo les équations
-  non écartées ; `inv ?x = a` sans fin (8 s pour 2000 états).
+  non écartées ; `inv ?x = a` sans fin (3,8 s pour 2000 états).
   `--ordered` (amélioration 5, implique `--complete`) : complétion ordonnée (unfailing) ; équation non
   orientable (commutativité) gardée (`comp.equations`, lemme démontré), utilisée dans les deux sens sur les
   instances décroissantes pour la LPO (`pas`, réécriture ordonnée) et dans les paires critiques (paires
@@ -198,7 +198,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   formes normales (« non » définitif), sauf équation aux deux côtés de variables différentes (`douteux`).
   Surréduction : équations = étapes dans les deux sens, normalisation et élagage par les règles seules.
   Cache de la LPO (`cache_lpo`), `vars_fs`/`decompose_c` mis en cache. Monoïde commutatif
-  (`tests/scripts/monoide_commutatif.prf`) : 3 règles + 3 équations, 1,5 s ; groupe abélien
+  (`tests/scripts/monoide_commutatif.prf`) : 3 règles + 3 équations, 1,2 s ; groupe abélien
   (`groupe_abelien.prf`) : ne termine pas (`x (y (inv x)) -> y`, … ; 40 règles 3,4 s, 80 règles 56 s),
   d'où `--max-rules` à 25 par défaut avec `--ordered` (`MAX_REGLES_ORDONNEE`, 0,1 s ; 200 sinon). Petits
   buts : recherche seule 0,05 s, `--ordered` 1,4 s (coût fixe) ; sommes de 7 termes et plus : seul `--ordered`
@@ -214,6 +214,16 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   utilisés (`--no-expand`) ou valeurs essayées (`candidats`), définitions qui ne sont pas des équations.
   Bibliothèque : un script écrit par `--write` (ou `--dump`) se relit tel quel (lemmes = équations par
   `concl`) ; testé (`bibliotheque` : `kb_ecrit.prf`, `kb3` réutilisé).
+  Amélioration 7 (vitesse, mêmes sorties, 2 à 3,5 fois plus vite) : `IndexSens` (sens par signature de la
+  source, ordre d'origine gardé : mêmes voisins dans le même ordre ; sources de tête non symbolique essayées
+  partout) ; terme sans lambda (`contient_l`) : pas de `nf_beta`/`nf`, il est sa propre clé, taille déduite
+  de celle de t (`voisins` la renvoie) ; `filtre` ne teste `libre_sous` que sous un lieur (k > 0) ;
+  `unifie_po` avec `deref`/`apparait` (avant : `applique` à chaque niveau, quadratique) ; surréduction :
+  `red_nouveau` ne revérifie que les sous-termes contenant une variable nouvellement liée, instance construite
+  de bas en haut. Un cache de réductibilité n'aidait pas (variables renommées à chaque étape). `mul a b = mul
+  b a` 20000 termes 3,2 → 1,1 s ; somme de 7 termes 1,7 → 0,5 s ; `plus a b = plus a c` 8,5 → 2,5 s ;
+  `inv ?x = a --complete` 2000 états 8,7 → 3,8 s ; complétion ordonnée 1,4 → 1,2 s (reste : LPO du test de
+  joignabilité close, cache vidé à chaque ordre des variables).
   Exemples `tests/scripts/groupe.prf`, `combinateurs.prf` ; 43 cas dans
   `tests/expected/equational_search/` (+ 4 scripts écrits) (`lambda` :
   pas avec `pl-v12`, qui ne calcule pas la conclusion d'une instance d'axiome sous deux lambdas). Guide
