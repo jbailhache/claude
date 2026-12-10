@@ -1,0 +1,14 @@
+axioms:
+  equations (5): assoc, neutre_g, neutre_d, inv_g, inv_d
+    expansive (4): neutre_g, neutre_d, inv_g, inv_d
+    also read as clauses by the chainings (4): neutre_g, neutre_d, inv_g, inv_d
+goal: inv (mul a b) = mul (inv b) (inv a): equational, closed
+plan:
+  1. python3 equational_search.py ../tests/scripts/groupe.prf "inv (mul a b)" "mul (inv b) (inv a)" --max 2000
+     (small goal: best-first rewriting search)
+  2. python3 equational_search.py ../tests/scripts/groupe.prf "inv (mul a b)" "mul (inv b) (inv a)" --complete
+     (first-order equations: completion, then search with the proved rules)
+  3. python3 equational_search.py ../tests/scripts/groupe.prf "inv (mul a b)" "mul (inv b) (inv a)" --ordered
+     (if the completion fails: ordered completion)
+the plan stops at the first proof or at a definitive "no"
+exit code: 0

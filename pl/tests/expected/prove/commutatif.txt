@@ -1,0 +1,13 @@
+axioms:
+  equations (3): assoc, com, zero_g
+    permutative (1): com
+    expansive (1): zero_g
+    also read as clauses by the chainings (1): zero_g
+goal: plus a b = plus b a: equational, closed
+plan:
+  1. python3 equational_search.py ../tests/scripts/monoide_commutatif.prf "plus a b" "plus b a" --max 2000
+     (small goal: best-first rewriting search)
+  2. python3 equational_search.py ../tests/scripts/monoide_commutatif.prf "plus a b" "plus b a" --ordered
+     (permutative equations (com): ordered completion, then search with the proved rules)
+the plan stops at the first proof or at a definitive "no"
+exit code: 0

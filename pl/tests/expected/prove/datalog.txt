@@ -1,0 +1,11 @@
+axioms:
+  Horn clauses (12): f1, f2, f3, f4, f5, f6, f7, gp, anc1, anc2, anc3, cous
+goal: ancestor allan ?x = [*]: relational (r = [*]), variables ?x
+relevant clauses: no function symbol (Datalog)
+plan:
+  1. python3 backward_chaining.py famille.prf "ancestor allan ?x"
+     (no function symbol: the tabling terminates, its "no" is definitive)
+  2. python3 forward_chaining.py famille.prf "ancestor allan ?x"
+     (if the backward chaining reaches its limit)
+the plan stops at the first proof or at a definitive "no"
+exit code: 0

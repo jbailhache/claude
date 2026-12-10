@@ -304,6 +304,25 @@ else echo "FAIL equational_search ecrit (script écrit)"; fail=1; fi
 python3 "$ROOT/tests/scripts/recherche_preuve.py" "$BIN" > "$TMP/api" 2>&1
 if cmp -s "$TMP/api" "$ROOT/tests/expected/recherche_preuve/api.txt"; then echo "ok   recherche_preuve api"
 else echo "FAIL recherche_preuve api"; fail=1; fi
+# Choix de la méthode et des options (python/prove.py, étape 2 : analyse et plan, --plan)
+pv () { # nom script l [r] [options...] : sortie et code comparés à tests/expected/prove/<nom>.txt
+  nom=$1; shift
+  python3 prove.py "$@" > "$TMP/pv" 2>&1
+  echo "exit code: $?" >> "$TMP/pv"
+  if cmp -s "$TMP/pv" "$ROOT/tests/expected/prove/$nom.txt"; then echo "ok   prove $nom"; else echo "FAIL prove $nom"; fail=1; fi
+}
+pv datalog          famille.prf "ancestor allan ?x" --plan
+pv safe_logic       ../scripts/safe_logic.prf "imp p1 p1" --plan
+pv valeur           ../scripts/safe_logic.prf "imp (imp (imp p1 bot) bot) p1" top --plan
+pv gardees          ../scripts/clauses.prf "thm (imp p1 p1)" --plan
+pv peano            "../tests/scripts/peano.prf" "plus ?a ?b (s (s zero))" --plan
+pv groupe           "../tests/scripts/groupe.prf" "inv (mul a b)" "mul (inv b) (inv a)" --plan
+pv surreduction     "../tests/scripts/groupe.prf" "mul ?x a" "e" --plan
+pv seulement_eqs    "../tests/scripts/groupe.prf" "mul a b" --plan
+pv commutatif       "../tests/scripts/monoide_commutatif.prf" "plus a b" "plus b a" --plan
+pv melange          "../tests/scripts/combinateurs.prf" "f a" --plan
+pv sans_plan        famille.prf "grandparent allan charles"
+pv option_inconnue  famille.prf "grandparent allan charles" --planx
 # Exemples avec la règle RPA de scripts/safe_logic.prf (tests/rpa_tests.sh), avec la version testée
 sh "$ROOT/tests/rpa_tests.sh" "$VER" > "$TMP/rpa" 2>&1 || fail=1
 grep -v "^RPA tests with" "$TMP/rpa" | sed -e 's/^ok   /ok   rpa /' -e 's/^FAIL /FAIL rpa /'

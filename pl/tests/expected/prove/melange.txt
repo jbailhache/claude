@@ -1,0 +1,18 @@
+axioms:
+  Horn clauses (1): eq2
+  equations (5): ks, ss, add0, adds, eq1
+    not first-order (1): ss
+    expansive (2): ks, add0
+    also read as clauses by the chainings (2): add0, eq1
+goal: f a = [*]: relational (r = [*]), closed
+relevant clauses: no function symbol (Datalog)
+plan:
+  1. python3 backward_chaining.py ../tests/scripts/combinateurs.prf "f a"
+     (no function symbol: the tabling terminates)
+  2. python3 forward_chaining.py ../tests/scripts/combinateurs.prf "f a"
+     (if the backward chaining reaches its limit)
+  3. python3 equational_search.py ../tests/scripts/combinateurs.prf "f a" "[*]"
+     (equations among the axioms: rewriting)
+a "no" of the chainings does not end the plan: they do not use the equations
+the plan stops at the first proof or at a definitive "no"
+exit code: 0

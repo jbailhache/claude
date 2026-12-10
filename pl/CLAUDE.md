@@ -240,6 +240,21 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   est lu par le chaînage arrière comme une clause (`^x x` est `[*]`). Test : `tests/scripts/recherche_preuve.py`
   (attendu `tests/expected/recherche_preuve/api.txt`, ligne `ok   recherche_preuve api`) ; section « Calling
   the search from Python » / « Appeler la recherche depuis Python » des trois guides.
+  `prove.py` (étape 2 : analyse et plan ; l'étape 3 exécutera le plan) : `python3 prove.py FICHIER.prf "l"
+  ["r"] --plan` (sans `--plan` : plan affiché puis code 2). Classe `Analyse` : axiomes classés (Horn, gardées,
+  de valeur, à prémisse variable, équations : pas du premier ordre, permutatives comme la commutativité,
+  expansives, aussi lues comme clauses ; autres définitions comme `& I [*].`) ; clause de valeur seulement si
+  `V` est une marque absente de tout autre terme (`top`), sinon équation (`mul (inv x) x = e` : `e` est dans
+  `mul e x = x`) ; but relationnel (`r` = `[*]` ou une marque) ou équationnel. Clauses pertinentes
+  (`fc.regles`, sur les vraies clauses) : symboles de fonction, prémisses variables, argument le plus
+  profond N, constantes absentes du but (`safe_logic` `imp p1 p1` : `bot, p2, p3`, comme l'option donnée à la
+  main). Plan (`plan`) : Datalog → chaînage arrière puis avant ; sinon `--term-depth N, N+1, N+2` avec
+  `--exclude` puis sans (`--max 20000`), puis avant `--magic` ; équations → `equational_search.py` (un « non »
+  des chaînages ne termine pas le plan, `decisif`) ; but équationnel : `--max 2000`, `--complete` (ou
+  `--ordered` si permutative), `--ordered` ; variables : surréduction. Mesures pour l'étape 3 : `--max` ne
+  borne pas le temps (`safe_logic` `imp p1 p1` profondeur 3 sans `--exclude` : 33 s, échec) ; `clauses.prf`
+  profondeur 4 : échec en 3,6 s, profondeur 5 : preuve en 0,06 s. 12 cas (`pv`, attendus dans
+  `tests/expected/prove/`). Guide : `docs/prove.md`, `docs/prove_fr.md`.
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
   (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` / `pl-v15` (ajoute un test de `-p`). Sorties
   attendues dans `tests/expected/`, remplacées par `tests/expected/<version>/` quand il existe (`pl-v15`

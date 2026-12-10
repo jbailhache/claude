@@ -1,0 +1,26 @@
+axioms:
+  Horn clauses (6): prop1, prop2, prop3, propbot, propimp, MP
+  guarded clauses (2): AK, AS
+  value clauses (1): RPA
+  clauses with a variable premise (1): MP
+  other definitions (not used) (1): I
+goal: imp p1 p1 = [*]: relational (r = [*]), closed
+relevant clauses: function symbols imp; variable premises; deepest argument 3
+constants absent from the goal: bot, p2, p3
+plan:
+  1. python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 3 --max 20000 --exclude bot,p2,p3
+     (terms bounded, constants absent from the goal excluded)
+  2. python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 4 --max 20000 --exclude bot,p2,p3
+     (terms bounded, constants absent from the goal excluded)
+  3. python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 5 --max 20000 --exclude bot,p2,p3
+     (terms bounded, constants absent from the goal excluded)
+  4. python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 3 --max 20000
+     (terms bounded)
+  5. python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 4 --max 20000
+     (terms bounded)
+  6. python3 backward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 5 --max 20000
+     (terms bounded)
+  7. python3 forward_chaining.py ../scripts/safe_logic.prf "imp p1 p1" --term-depth 5 --magic
+     (goal-directed saturation, larger limit)
+the plan stops at the first proof or at a definitive "no"
+exit code: 0
