@@ -1,0 +1,68 @@
+# Löb's theorem written for proof search (python/backward_chaining.py, forward_chaining.py, prove.py)
+# Same theorem as lob.prf (The Cartoon Guide to Löb's Theorem), but only axioms: the proof is
+# found by the search, then checked again by faith and pl.
+# Differences with lob.prf:
+# - Modus ponens and necessitation are clauses (p and x in function position are premises):
+#   MP: imp p q, p |- q ; A1: x |- nec x
+#   (lob.prf writes them imp [*] = [*] and nec [*] = [*], which the chainings cannot use).
+# - B1 and B2, derived from AK and AS in lob.prf (steps 6 and 7), are given as rules;
+#   AI, AK, AS are left out (they only enlarge the search space).
+# - Löb's sentence L = nec L -> C is given as two implications LS1, LS2 (the chainings do not
+#   rewrite with equations).
+# - No unknown "_" (not supported by faith).
+# Search:
+#   cd python
+#   python3 forward_chaining.py ../scripts/axioms_lob_search.prf "C" --term-depth 4 --magic   (about 5 s)
+#   python3 backward_chaining.py ../scripts/axioms_lob_search.prf "C" --term-depth 4          (about 25 s, long proof)
+#   python3 prove.py ../scripts/axioms_lob_search.prf "C"   (attempt 6, --term-depth 4 --magic, about 27 s)
+#
+# ------------------------------------------------------------------------------------------------
+#
+# Théorème de Löb écrit pour la recherche de preuve (python/backward_chaining.py,
+# forward_chaining.py, prove.py). Même théorème que lob.prf, mais seulement les axiomes : la
+# preuve est trouvée par la recherche puis revérifiée par faith et pl.
+# Différences avec lob.prf :
+# - modus ponens et nécessitation sont des clauses (p et x en position de fonction sont des
+#   prémisses) : MP : imp p q, p |- q ; A1 : x |- nec x (lob.prf les écrit imp [*] = [*] et
+#   nec [*] = [*], que les chaînages ne savent pas utiliser) ;
+# - B1 et B2, dérivées de AK et AS dans lob.prf (étapes 6 et 7), sont données comme règles ;
+#   AI, AK, AS sont omis (ils ne font qu'agrandir l'espace de recherche) ;
+# - la phrase de Löb L = nec L -> C est donnée par deux implications LS1, LS2 (les chaînages ne
+#   réécrivent pas avec des équations) ;
+# - pas d'inconnue « _ » (non traitée par faith).
+# Recherche : voir les commandes ci-dessus (chaînage avant --magic : environ 5 s ; arrière :
+# environ 25 s, preuve longue ; prove.py : essai 6, environ 27 s).
+
+# Modus ponens: imp p q, p |- q
+& MP ^p ^q (imp p q (p q) = [*]).
+
+# p -> p
+& AI ^p (imp p p = [*]).
+
+# p -> q -> p
+& AK ^p ^q (imp p (imp q p) = [*]).
+
+# (p -> q -> r) -> (p -> q) -> (p -> r)
+& AS ^p ^q ^r (imp (imp p (imp q r)) (imp (imp p q) (imp p r)) = [*]).
+
+# A1 (necessitation): x |- nec x
+& A1 ^x (x (nec x) = [*]).
+
+# A2: |- nec x -> nec (nec x)
+& A2 ^x (imp (nec x) (nec (nec x)) = [*]).
+
+# A3: |- nec (p -> q) -> (nec p -> nec q)
+& A3 ^p ^q (imp (nec (imp p q)) (imp (nec p) (nec q)) = [*]).
+
+# B1: a -> b, b -> c |- a -> c
+# & B1 ^a ^b ^c (imp a b (imp b c (imp a c)) = [*]).
+
+# B2: a -> b, a -> (b -> c) |- a -> c
+# & B2 ^a ^b ^c (imp a b (imp a (imp b c) (imp a c)) = [*]).
+
+# Löb's sentence: L <-> (nec L -> C)
+& LS1 (imp L (imp (nec L) C) = [*]).
+& LS2 (imp (imp (nec L) C) L = [*]).
+
+# Löb's hypothesis: nec C -> C
+& HYP (imp (nec C) C = [*]).
