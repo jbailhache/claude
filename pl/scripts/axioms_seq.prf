@@ -13,6 +13,15 @@
 # Löb's axiom are theorems: seq nil (cons F nil). The negation of A is imp A bot. An axiom T of a theory
 # (HYP of lob.prf) is put in the context with nec T: in GL, A follows from T iff T, nec T |- A.
 # Atoms: p, q, r, C; another atom needs its clause bx (like Bx5 ... Bx8) for the rule GL.
+# Notation: nil is the empty list, cons x l the list l preceded by x (cons A (cons B nil) = [A, B]).
+# seq G D is the sequent G |- D: hypotheses G on the left, conclusions D on the right;
+# A1, ..., An |- B1, ..., Bm means (A1 and ... and An) -> (B1 or ... or Bm), and |- F means that F is a
+# theorem. imp A B is A -> B, nec A is []A ("A is provable"), bot is false, imp A bot is not A.
+# Examples:
+#   seq nil (cons (imp (nec (imp p q)) (imp (nec p) (nec q))) nil)
+#     is |- [](p -> q) -> ([]p -> []q) (axiom K, A3 of lob.prf);
+#   seq (cons (imp (nec C) C) (cons (nec (imp (nec C) C)) nil)) (cons C nil)
+#     is []C -> C, []([]C -> C) |- C (Löb's theorem).
 # Search (from python/):
 #   python3 backward_chaining.py ../scripts/axioms_seq.prf "seq nil (cons (imp p p) nil)" --term-depth 5
 #
@@ -29,6 +38,15 @@
 # négation de A est imp A bot. Un axiome T d'une théorie (HYP de lob.prf) est mis dans le contexte
 # avec nec T : dans GL, A se déduit de T si et seulement si T, nec T |- A.
 # Atomes : p, q, r, C ; un autre atome demande sa clause bx (comme Bx5 ... Bx8) pour la règle GL.
+# Notation : nil est la liste vide, cons x l la liste l précédée de x (cons A (cons B nil) = [A, B]).
+# seq G D est le séquent G |- D : hypothèses G à gauche, conclusions D à droite ;
+# A1, ..., An |- B1, ..., Bm signifie (A1 et ... et An) -> (B1 ou ... ou Bm), et |- F que F est un
+# théorème. imp A B est A -> B, nec A est []A (« A est démontrable »), bot est le faux, imp A bot est
+# non A. Exemples :
+#   seq nil (cons (imp (nec (imp p q)) (imp (nec p) (nec q))) nil)
+#     est |- [](p -> q) -> ([]p -> []q) (axiome K, A3 de lob.prf) ;
+#   seq (cons (imp (nec C) C) (cons (nec (imp (nec C) C)) nil)) (cons C nil)
+#     est []C -> C, []([]C -> C) |- C (théorème de Löb).
 
 # Membership in a list
 & M1 ^a ^g (mem a (cons a g) = [*]).
