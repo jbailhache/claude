@@ -1,0 +1,75 @@
+# Classical propositional logic written as a sequent calculus: only rules, no axiom schema.
+# Connectives: imp (implication), and, or, not, bot (false). Calculus G3c (multiple conclusions): each
+# rule removes the formula it decomposes (sel), so the premises are smaller than the conclusion and the
+# backward search always ends; without cut (no modus ponens), every formula of a proof is a subformula
+# of the goal. Same notation as axioms_seq.prf, without the modal logic (nec, GL).
+# Notation: nil is the empty list, cons x l the list l preceded by x (cons A (cons B nil) = [A, B]).
+# seq G D is the sequent G |- D: hypotheses G on the left, conclusions D on the right;
+# A1, ..., An |- B1, ..., Bm means (A1 and ... and An) -> (B1 or ... or Bm), and |- F means that F is a
+# theorem. Example: seq nil (cons (or p (not p)) nil) is |- p or not p (excluded middle).
+# Rules (G' is G without the decomposed formula, D' is D without it):
+# - Ax: A in G and A in D |- (G |- D); BotL: bot in G |- (G |- D);
+# - ImpL: (G' |- A, D), (G', B |- D) |- (G |- D); ImpR: (G, A |- B, D') |- (G |- D);
+# - AndL: (G', A, B |- D) |- (G |- D); AndR: (G |- A, D'), (G |- B, D') |- (G |- D);
+# - OrL: (G', A |- D), (G', B |- D) |- (G |- D); OrR: (G |- A, B, D') |- (G |- D);
+# - NotL: (G' |- A, D) |- (G |- D); NotR: (G, A |- D') |- (G |- D).
+# Any atom can be used (no declaration). Search (from python/):
+#   python3 backward_chaining.py ../scripts/axioms_seq_classical.prf "seq nil (cons (or p (not p)) nil)" --term-depth 5
+# Give a large enough --term-depth (depth of the goal seq ... plus 1): too small, the search does not
+# fail fast but generalizes the deeper calls and slows down (De Morgan: depth 5 over 120 s, 6 0.08 s).
+#
+# ------------------------------------------------------------------------------------------------
+#
+# Logique propositionnelle classique écrite en calcul des séquents : uniquement des règles, aucun
+# schéma d'axiome. Connecteurs : imp (implication), and, or, not, bot (le faux). Calcul G3c (plusieurs
+# conclusions) : chaque règle retire la formule qu'elle décompose (sel), les prémisses sont plus petites
+# que la conclusion et la recherche arrière termine toujours ; sans coupure (pas de modus ponens), toute
+# formule d'une preuve est une sous-formule du but. Même notation que axioms_seq.prf, sans la logique
+# modale (nec, GL).
+# Notation : nil est la liste vide, cons x l la liste l précédée de x (cons A (cons B nil) = [A, B]).
+# seq G D est le séquent G |- D : hypothèses G à gauche, conclusions D à droite ;
+# A1, ..., An |- B1, ..., Bm signifie (A1 et ... et An) -> (B1 ou ... ou Bm), et |- F que F est un
+# théorème. Exemple : seq nil (cons (or p (not p)) nil) est |- p ou non p (tiers exclu).
+# Règles : Ax, BotL, ImpL, ImpR, AndL, AndR, OrL, OrR, NotL, NotR (voir ci-dessus). N'importe quel
+# atome peut être employé (sans déclaration).
+# Donner un --term-depth assez grand (profondeur du but seq ... plus 1) : trop petit, la recherche
+# n'échoue pas vite mais généralise les appels plus profonds et ralentit (De Morgan : profondeur 5
+# plus de 120 s, 6 : 0,08 s).
+
+# Membership in a list
+& M1 ^a ^g (mem a (cons a g) = [*]).
+& M2 ^a ^b ^g (mem a g (mem a (cons b g)) = [*]).
+
+# sel A G G': G' is G without one occurrence of A
+& S1 ^a ^g (sel a (cons a g) g = [*]).
+& S2 ^a ^b ^g ^h (sel a g h (sel a (cons b g) (cons b h)) = [*]).
+
+# Ax: A in G and A in D |- (G |- D)
+& Ax ^a ^g ^d (mem a g (mem a d (seq g d)) = [*]).
+
+# BotL: bot in G |- (G |- D)
+& BotL ^g ^d (mem bot g (seq g d) = [*]).
+
+# ImpL: (G' |- A, D), (G', B |- D) |- (G |- D)
+& ImpL ^a ^b ^g ^h ^d (sel (imp a b) g h (seq h (cons a d) (seq (cons b h) d (seq g d))) = [*]).
+
+# ImpR: (G, A |- B, D') |- (G |- D)
+& ImpR ^a ^b ^g ^d ^e (sel (imp a b) d e (seq (cons a g) (cons b e) (seq g d)) = [*]).
+
+# AndL: (G', A, B |- D) |- (G |- D)
+& AndL ^a ^b ^g ^h ^d (sel (and a b) g h (seq (cons a (cons b h)) d (seq g d)) = [*]).
+
+# AndR: (G |- A, D'), (G |- B, D') |- (G |- D)
+& AndR ^a ^b ^g ^d ^e (sel (and a b) d e (seq g (cons a e) (seq g (cons b e) (seq g d))) = [*]).
+
+# OrL: (G', A |- D), (G', B |- D) |- (G |- D)
+& OrL ^a ^b ^g ^h ^d (sel (or a b) g h (seq (cons a h) d (seq (cons b h) d (seq g d))) = [*]).
+
+# OrR: (G |- A, B, D') |- (G |- D)
+& OrR ^a ^b ^g ^d ^e (sel (or a b) d e (seq g (cons a (cons b e)) (seq g d)) = [*]).
+
+# NotL: (G' |- A, D) |- (G |- D)
+& NotL ^a ^g ^h ^d (sel (not a) g h (seq h (cons a d) (seq g d)) = [*]).
+
+# NotR: (G, A |- D') |- (G |- D)
+& NotR ^a ^g ^d ^e (sel (not a) d e (seq (cons a g) e (seq g d)) = [*]).

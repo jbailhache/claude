@@ -88,6 +88,12 @@ bc seq_non          $Q "seq nil (cons (imp (imp p q) q) nil)" --term-depth 5
 bc seq_lob          $Q "seq nil (cons (imp (nec (imp (nec p) p)) (nec p)) nil)" --term-depth 6
 bc seq_t_non        $Q "seq nil (cons (imp (nec p) p) nil)" --term-depth 5
 bc seq_hyp          $Q "seq (cons (imp (nec C) C) (cons (nec (imp (nec C) C)) nil)) (cons C nil)" --term-depth 6
+# Logique classique seule, avec and, or, not (scripts/axioms_seq_classical.prf)
+Q=../scripts/axioms_seq_classical.prf
+bc seqc_tiers       $Q "seq nil (cons (or p (not p)) nil)" --term-depth 4
+bc seqc_demorgan    $Q "seq nil (cons (imp (not (and p q)) (or (not p) (not q))) nil)" --term-depth 6
+bc seqc_distrib     $Q "seq nil (cons (imp (and p (or q r)) (or (and p q) (and p r))) nil)" --term-depth 5
+bc seqc_non         $Q "seq nil (cons (imp (or p q) (and p q)) nil)" --term-depth 5
 bc non_nat          "$T/axioms_nat.prf" "nat foo"
 bc limite           "$T/axioms_fonction_infinie.prf" "p zero" --max 200
 bc id_ancestor      axioms_famille.prf "ancestor allan eve" --id

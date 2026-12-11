@@ -1,0 +1,4 @@
+proof (depth 4, 1 passes): $($(S1 (or p (not p)) nil) ($($($(S1 (not p) nil) (sel (not p) (cons p (cons (not p) nil)) (cons p nil)) ; S2 (not p) p (cons (not p) nil) nil) ($($(M1 p nil) ($(M1 p nil) (seq (cons p nil) (cons p nil))) ; Ax p (cons p nil) (cons p nil)) (seq nil (cons p (cons (not p) nil)))) ; NotR p nil (cons p (cons (not p) nil)) (cons p nil)) (seq nil (cons (or p (not p)) nil))) ; OrR p (not p) nil (cons (or p (not p)) nil) nil)
+faith check: ok
+pl check: ok
+exit code: 0

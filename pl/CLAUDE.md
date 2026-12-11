@@ -74,7 +74,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `imp p1 p1 --term-depth 4 --exclude p2,p3,bot --shortest` 0,64 s → 0,22 s, `imp ?p ?p` 0,61 s → 0,21 s,
   RPA `?p` profondeur 3 4,4 s → 2,1 s ; recherche de la première preuve un peu plus lente (saturation en plus,
   jusqu'à 1,6 s si elle atteint la limite). `--why` : appel consulté sans fait `no fact (forward saturation)`.
-  Testé par `tests/run_tests.sh` (81 cas, attendus dans `tests/expected/backward_chaining/`, scripts `axioms_famille.prf` et `tests/scripts/`).
+  Testé par `tests/run_tests.sh` (85 cas, attendus dans `tests/expected/backward_chaining/`, scripts `axioms_famille.prf` et `tests/scripts/`).
   Guide d'utilisation : `docs/backward_chaining.md` (anglais) et `docs/backward_chaining_fr.md` (français).
   `forward_chaining.py` : chaînage avant (approche 2) ; mêmes clauses, buts, preuves et options que
   `backward_chaining.py` sauf `--id` (`--pl`, `--trace`, `--max N` faits, `--share`, `--shortest`, `--why`,
@@ -364,6 +364,13 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   en Horn). Limite : théorie de `lob.prf` en hypothèses (LS1, LS2, HYP et leurs `nec`, 6 formules) : rien
   en 300 s à la profondeur 8 (les listes augmentent la profondeur des termes, et leurs permutations
   multiplient les appels). `prove.py` : Peirce essai 1, K essai 3. 6 cas `bc seq_*`.
+  `scripts/axioms_seq_classical.prf` (demande de l'auteur) : même calcul pour la logique classique seule,
+  avec `and`, `or`, `not` (règles AndL/R, OrL/R, NotL/R), atomes quelconques (pas de `bx`). Tiers exclu,
+  double négation, Peirce, De Morgan (trois sens essayés), distributivité, contraposée, AS, `p et non p
+  -> q` démontrés (0,05 à 0,13 s) ; `or p q`, `(p -> q) -> (q -> p)`, `(p ou q) -> (p et q)`, `not (imp p q)` :
+  « non » définitif. `--term-depth` trop petit = lent, pas un échec rapide (appels généralisés) : De Morgan
+  profondeur 5 plus de 120 s, 6 : 0,08 s ; `prove.py` : essai 4 (`--term-depth 6`, après 30 s de limites).
+  4 cas `bc seqc_*`.
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
   (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` / `pl-v15` (ajoute un test de `-p`). Sorties
   attendues dans `tests/expected/`, remplacées par `tests/expected/<version>/` quand il existe (`pl-v15`
