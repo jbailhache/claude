@@ -17,6 +17,24 @@
 #   python3 backward_chaining.py ../scripts/axioms_seq_classical.prf "seq nil (cons (or p (not p)) nil)" --term-depth 5
 # Give a large enough --term-depth (depth of the goal seq ... plus 1): too small, the search does not
 # fail fast but generalizes the deeper calls and slows down (De Morgan: depth 5 over 120 s, 6 0.08 s).
+# Examples (from python/; --pl ../src/pl-v15 also checks with pl):
+#   excluded middle:
+#     python3 backward_chaining.py ../scripts/axioms_seq_classical.prf "seq nil (cons (or p (not p)) nil)" --term-depth 4
+#   Peirce's law:
+#     python3 backward_chaining.py ../scripts/axioms_seq_classical.prf "seq nil (cons (imp (imp (imp p q) p) p) nil)" --term-depth 5
+#   De Morgan:
+#     python3 backward_chaining.py ../scripts/axioms_seq_classical.prf "seq nil (cons (imp (not (and p q)) (or (not p) (not q))) nil)" --term-depth 6
+#   distributivity:
+#     python3 backward_chaining.py ../scripts/axioms_seq_classical.prf "seq nil (cons (imp (and p (or q r)) (or (and p q) (and p r))) nil)" --term-depth 6
+#   contraposition:
+#     python3 backward_chaining.py ../scripts/axioms_seq_classical.prf "seq nil (cons (imp (imp (not q) (not p)) (imp p q)) nil)" --term-depth 6
+#   with hypotheses: p -> q, q -> r, p |- r:
+#     python3 backward_chaining.py ../scripts/axioms_seq_classical.prf "seq (cons (imp p q) (cons (imp q r) (cons p nil))) (cons r nil)" --term-depth 6
+#   a non-theorem, (p or q) -> (p and q): definitive no, exit code 1:
+#     python3 backward_chaining.py ../scripts/axioms_seq_classical.prf "seq nil (cons (imp (or p q) (and p q)) nil)" --term-depth 6
+#   prove.py chooses the depth (slower: attempts too shallow wait for the 10 s limit):
+#     python3 prove.py ../scripts/axioms_seq_classical.prf "seq nil (cons (imp (not (or p q)) (and (not p) (not q))) nil)"
+#   --share names repeated sub-proofs, --write OUT.prf writes the script and the proof, --why explains a failure.
 #
 # ------------------------------------------------------------------------------------------------
 #
@@ -35,6 +53,24 @@
 # Donner un --term-depth assez grand (profondeur du but seq ... plus 1) : trop petit, la recherche
 # n'échoue pas vite mais généralise les appels plus profonds et ralentit (De Morgan : profondeur 5
 # plus de 120 s, 6 : 0,08 s).
+# Exemples (depuis python/ ; --pl ../src/pl-v15 vérifie aussi avec pl) :
+#   tiers exclu :
+#     python3 backward_chaining.py ../scripts/axioms_seq_classical.prf "seq nil (cons (or p (not p)) nil)" --term-depth 4
+#   loi de Peirce :
+#     python3 backward_chaining.py ../scripts/axioms_seq_classical.prf "seq nil (cons (imp (imp (imp p q) p) p) nil)" --term-depth 5
+#   De Morgan :
+#     python3 backward_chaining.py ../scripts/axioms_seq_classical.prf "seq nil (cons (imp (not (and p q)) (or (not p) (not q))) nil)" --term-depth 6
+#   distributivité :
+#     python3 backward_chaining.py ../scripts/axioms_seq_classical.prf "seq nil (cons (imp (and p (or q r)) (or (and p q) (and p r))) nil)" --term-depth 6
+#   contraposée :
+#     python3 backward_chaining.py ../scripts/axioms_seq_classical.prf "seq nil (cons (imp (imp (not q) (not p)) (imp p q)) nil)" --term-depth 6
+#   avec hypothèses : p -> q, q -> r, p |- r :
+#     python3 backward_chaining.py ../scripts/axioms_seq_classical.prf "seq (cons (imp p q) (cons (imp q r) (cons p nil))) (cons r nil)" --term-depth 6
+#   un non-théorème, (p ou q) -> (p et q) : non définitif, code de sortie 1 :
+#     python3 backward_chaining.py ../scripts/axioms_seq_classical.prf "seq nil (cons (imp (or p q) (and p q)) nil)" --term-depth 6
+#   prove.py choisit la profondeur (plus lent : les essais trop peu profonds attendent la limite de 10 s) :
+#     python3 prove.py ../scripts/axioms_seq_classical.prf "seq nil (cons (imp (not (or p q)) (and (not p) (not q))) nil)"
+#   --share nomme les sous-preuves répétées, --write SORTIE.prf écrit le script et la preuve, --why explique un échec.
 
 # Membership in a list
 & M1 ^a ^g (mem a (cons a g) = [*]).
