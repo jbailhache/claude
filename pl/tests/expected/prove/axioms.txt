@@ -2,6 +2,7 @@ arith.prf: 2 axioms, 1 expression; left out: $( axm_suc (suc zero) (suc (suc (su
   -> axioms_arith.prf
 axioms_clauses.prf: 5 axioms; nothing to remove, not copied
 axioms_lob_search.prf: 9 axioms; nothing to remove, not copied
+axioms_lob_test.prf: 10 axioms; nothing to remove, not copied
 contrad-v12.prf: 5 axioms, 1 term, 23 theorems; left out: Ac, L1, L2, L3, L4, L5, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L16, L17, L18, L19, L20, L21, T
   -> axioms_contrad-v12.prf
 contrad-v8-d.prf: 5 axioms, 1 term, 23 theorems; left out: Ac, L1, L2, L3, L4, L5, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L16, L17, L18, L19, L20, L21, T

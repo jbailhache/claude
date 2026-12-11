@@ -1,36 +1,42 @@
 # Löb's theorem written for proof search (python/backward_chaining.py, forward_chaining.py, prove.py)
-# Same theorem as lob.prf (The Cartoon Guide to Löb's Theorem), but only axioms: the proof is
-# found by the search, then checked again by faith and pl.
+# Same theorem as lob.prf (The Cartoon Guide to Löb's Theorem), but only axioms. Unlike
+# axioms_lob_search.prf, the search does not find the proof (see below).
 # Differences with lob.prf:
 # - Modus ponens and necessitation are clauses (p and x in function position are premises):
 #   MP: imp p q, p |- q ; A1: x |- nec x
 #   (lob.prf writes them imp [*] = [*] and nec [*] = [*], which the chainings cannot use).
-#   AI, AK, AS are given as rules
+#   AI, AK, AS are given as axiom schemas (instead of the rules B1, B2 of axioms_lob_search.prf,
+#   which they derive).
 # - Löb's sentence L = nec L -> C is given as two implications LS1, LS2 (the chainings do not
 #   rewrite with equations).
 # - No unknown "_" (not supported by faith).
 # Search:
 #   cd python
-#   python3 prove.py ../scripts/axioms_lob_test.prf "C"  
-# Search fails 
+#   python3 prove.py ../scripts/axioms_lob_test.prf "C"
+# Search fails: with AS, the proof needs terms of depth 6 (--term-depth 6; prove.py stops at 5),
+# and the instances of AK and AS explode (forward_chaining.py --magic at depth 5: nothing after
+# 600 s), even with B1 and B2 added.
 #
 # ------------------------------------------------------------------------------------------------
 #
 # Théorème de Löb écrit pour la recherche de preuve (python/backward_chaining.py,
-# forward_chaining.py, prove.py). Même théorème que lob.prf, mais seulement les axiomes : la
-# preuve est trouvée par la recherche puis revérifiée par faith et pl.
+# forward_chaining.py, prove.py). Même théorème que lob.prf, mais seulement les axiomes. À la
+# différence de axioms_lob_search.prf, la recherche ne trouve pas la preuve (voir ci-dessous).
 # Différences avec lob.prf :
 # - modus ponens et nécessitation sont des clauses (p et x en position de fonction sont des
 #   prémisses) : MP : imp p q, p |- q ; A1 : x |- nec x (lob.prf les écrit imp [*] = [*] et
 #   nec [*] = [*], que les chaînages ne savent pas utiliser) ;
-#   AI, AK, AS sont donnés comme règles 
+#   AI, AK, AS sont donnés comme schémas d'axiomes (au lieu des règles B1, B2 de
+#   axioms_lob_search.prf, qui s'en déduisent) ;
 # - la phrase de Löb L = nec L -> C est donnée par deux implications LS1, LS2 (les chaînages ne
 #   réécrivent pas avec des équations) ;
 # - pas d'inconnue « _ » (non traitée par faith).
-# Recherche : voir la commandes ci-dessus 
+# Recherche : voir la commande ci-dessus
 #   cd python
-#   python3 prove.py ../scripts/axioms_lob_test.prf "C"  fails
-# La recherche échoue
+#   python3 prove.py ../scripts/axioms_lob_test.prf "C"
+# La recherche échoue : avec AS, la preuve demande des termes de profondeur 6 (--term-depth 6 ;
+# prove.py s'arrête à 5), et les instances de AK et AS explosent (forward_chaining.py --magic à la
+# profondeur 5 : rien après 600 s), même en ajoutant B1 et B2.
 
 # Modus ponens: imp p q, p |- q
 & MP ^p ^q (imp p q (p q) = [*]).
