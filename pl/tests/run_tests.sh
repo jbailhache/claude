@@ -80,6 +80,14 @@ bc ancestor_gauche  "$T/axioms_famille_gauche.prf" "ancestor allan eve"
 bc non_ancestor_gauche "$T/axioms_famille_gauche.prf" "ancestor eve allan"
 bc grandparent_v9a  ../scripts/grandparent-v9a.prf "grandparent allan charles"
 bc nat              "$T/axioms_nat.prf" "nat (s (s zero))"
+# Calcul des séquents (scripts/axioms_seq.prf) : logique classique et GL, règles seulement
+Q=../scripts/axioms_seq.prf
+bc seq_as           $Q "seq nil (cons (imp (imp p (imp q r)) (imp (imp p q) (imp p r))) nil)" --term-depth 6
+bc seq_peirce       $Q "seq nil (cons (imp (imp (imp p q) p) p) nil)" --term-depth 5
+bc seq_non          $Q "seq nil (cons (imp (imp p q) q) nil)" --term-depth 5
+bc seq_lob          $Q "seq nil (cons (imp (nec (imp (nec p) p)) (nec p)) nil)" --term-depth 6
+bc seq_t_non        $Q "seq nil (cons (imp (nec p) p) nil)" --term-depth 5
+bc seq_hyp          $Q "seq (cons (imp (nec C) C) (cons (nec (imp (nec C) C)) nil)) (cons C nil)" --term-depth 6
 bc non_nat          "$T/axioms_nat.prf" "nat foo"
 bc limite           "$T/axioms_fonction_infinie.prf" "p zero" --max 200
 bc id_ancestor      axioms_famille.prf "ancestor allan eve" --id

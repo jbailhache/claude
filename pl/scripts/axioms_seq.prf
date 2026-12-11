@@ -1,0 +1,64 @@
+# Classical propositional logic (imp, bot) and the provability logic GL (nec), written as a sequent
+# calculus: only rules, no axiom schema such as AK, AS. A judgment is seq G D: from the hypotheses of
+# the list G, one of the formulas of the list D (lists nil and cons). Calculus G3c (multiple
+# conclusions): each rule removes the formula it decomposes (sel), so the premises are smaller than the
+# conclusion and backward search ends; without cut, every formula of a proof is a subformula of the
+# goal. Rules:
+# - Ax: A in G and A in D |- (G |- D); BotL: bot in G |- (G |- D);
+# - ImpR: (G, A |- B, D') |- (G |- D), D = D' with A -> B;
+# - ImpL: (G' |- A, D), (G', B |- D) |- (G |- D), G = G' with A -> B;
+# - GL (Löb rule, replaces necessitation, A2, A3 and Löb's axiom): (E, nec A |- A) |- (G |- D), with
+#   nec A in D and E = each nec B of G followed by B (bx G E).
+# Modus ponens is the cut rule, left out (it is admissible). AK, AS, double negation, Peirce's law and
+# Löb's axiom are theorems: seq nil (cons F nil). The negation of A is imp A bot. An axiom T of a theory
+# (HYP of lob.prf) is put in the context with nec T: in GL, A follows from T iff T, nec T |- A.
+# Atoms: p, q, r, C; another atom needs its clause bx (like Bx5 ... Bx8) for the rule GL.
+# Search (from python/):
+#   python3 backward_chaining.py ../scripts/axioms_seq.prf "seq nil (cons (imp p p) nil)" --term-depth 5
+#
+# ------------------------------------------------------------------------------------------------
+#
+# Logique propositionnelle classique (imp, bot) et logique de la prouvabilité GL (nec), écrites en
+# calcul des séquents : uniquement des règles, aucun schéma d'axiome comme AK, AS. Un jugement est
+# seq G D : des hypothèses de la liste G, l'une des formules de la liste D (listes nil et cons). Calcul
+# G3c (plusieurs conclusions) : chaque règle retire la formule qu'elle décompose (sel), les prémisses
+# sont plus petites que la conclusion et la recherche arrière termine ; sans coupure, toute formule
+# d'une preuve est une sous-formule du but. Règles : Ax, BotL, ImpR, ImpL, GL (règle de Löb, remplace
+# la nécessitation, A2, A3 et l'axiome de Löb). Le modus ponens est la coupure, omise (admissible).
+# AK, AS, double négation, loi de Peirce, axiome de Löb sont des théorèmes : seq nil (cons F nil). La
+# négation de A est imp A bot. Un axiome T d'une théorie (HYP de lob.prf) est mis dans le contexte
+# avec nec T : dans GL, A se déduit de T si et seulement si T, nec T |- A.
+# Atomes : p, q, r, C ; un autre atome demande sa clause bx (comme Bx5 ... Bx8) pour la règle GL.
+
+# Membership in a list
+& M1 ^a ^g (mem a (cons a g) = [*]).
+& M2 ^a ^b ^g (mem a g (mem a (cons b g)) = [*]).
+
+# sel A G G': G' is G without one occurrence of A
+& S1 ^a ^g (sel a (cons a g) g = [*]).
+& S2 ^a ^b ^g ^h (sel a g h (sel a (cons b g) (cons b h)) = [*]).
+
+# Ax: A in G and A in D |- (G |- D)
+& Ax ^a ^g ^d (mem a g (mem a d (seq g d)) = [*]).
+
+# BotL: bot in G |- (G |- D)
+& BotL ^g ^d (mem bot g (seq g d) = [*]).
+
+# ImpR: (G, A |- B, D') |- (G |- D), D = D' with A -> B
+& ImpR ^a ^b ^g ^d ^e (sel (imp a b) d e (seq (cons a g) (cons b e) (seq g d)) = [*]).
+
+# ImpL: (G' |- A, D), (G', B |- D) |- (G |- D), G = G' with A -> B
+& ImpL ^a ^b ^g ^h ^d (sel (imp a b) g h (seq h (cons a d) (seq (cons b h) d (seq g d))) = [*]).
+
+# bx G E: E = each nec B of G followed by B
+& Bx1 (bx nil nil = [*]).
+& Bx2 ^a ^g ^e (bx g e (bx (cons (nec a) g) (cons (nec a) (cons a e))) = [*]).
+& Bx3 ^a ^b ^g ^e (bx g e (bx (cons (imp a b) g) e) = [*]).
+& Bx4 ^g ^e (bx g e (bx (cons bot g) e) = [*]).
+& Bx5 ^g ^e (bx g e (bx (cons p g) e) = [*]).
+& Bx6 ^g ^e (bx g e (bx (cons q g) e) = [*]).
+& Bx7 ^g ^e (bx g e (bx (cons r g) e) = [*]).
+& Bx8 ^g ^e (bx g e (bx (cons C g) e) = [*]).
+
+# GL (Löb rule): (E, nec A |- A) |- (G |- D), with nec A in D and bx G E
+& GL ^a ^g ^d ^e (mem (nec a) d (bx g e (seq (cons (nec a) e) (cons a nil) (seq g d))) = [*]).

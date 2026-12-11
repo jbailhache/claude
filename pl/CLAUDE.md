@@ -74,7 +74,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `imp p1 p1 --term-depth 4 --exclude p2,p3,bot --shortest` 0,64 s → 0,22 s, `imp ?p ?p` 0,61 s → 0,21 s,
   RPA `?p` profondeur 3 4,4 s → 2,1 s ; recherche de la première preuve un peu plus lente (saturation en plus,
   jusqu'à 1,6 s si elle atteint la limite). `--why` : appel consulté sans fait `no fact (forward saturation)`.
-  Testé par `tests/run_tests.sh` (75 cas, attendus dans `tests/expected/backward_chaining/`, scripts `axioms_famille.prf` et `tests/scripts/`).
+  Testé par `tests/run_tests.sh` (81 cas, attendus dans `tests/expected/backward_chaining/`, scripts `axioms_famille.prf` et `tests/scripts/`).
   Guide d'utilisation : `docs/backward_chaining.md` (anglais) et `docs/backward_chaining_fr.md` (français).
   `forward_chaining.py` : chaînage avant (approche 2) ; mêmes clauses, buts, preuves et options que
   `backward_chaining.py` sauf `--id` (`--pl`, `--trace`, `--max N` faits, `--share`, `--shortest`, `--why`,
@@ -352,6 +352,18 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   (`MAX_HILBERT`, échec en 4 s sur `axioms_lob`) ; `--share` pas transmise. `axioms_ltn` `f` et
   `axioms_prop-v10` `imp p p` : essai 1 (avant : rien, essai 7). Cas `pv hilbert`, `pvr run_hilbert` ;
   `run_style_noyau` changé (essai 1 au lieu de 7).
+  `scripts/axioms_seq.prf` (demande de l'auteur : logique classique avec des règles seulement, sans schéma
+  d'axiome) : calcul des séquents G3c à plusieurs conclusions, `seq G D` (listes `nil`/`cons`), règles Ax,
+  BotL, ImpR, ImpL (formule décomposée retirée par `sel` : prémisses plus petites, la recherche termine ;
+  pas de coupure = pas de MP, sous-formules du but) et règle de Löb GL (`bx G E` : les `nec B` de G suivis
+  de B) ; théorème = `seq nil (cons F nil)`. `backward_chaining.py` : AK, AS (`--term-depth 6`, 0,14 s), double
+  négation, Peirce, `imp (imp p q) (imp (imp (imp p bot) q) q)`, axiome de Löb, A2, K (profondeur 7),
+  `nec (imp p p)` démontrés ; `imp (imp p q) q`, `p`, `imp (nec p) p` : « non » définitif ; `HYP, nec HYP |- C`
+  démontré, `HYP |- C` non. Première version à une conclusion (Id, ImpL sans retrait, réduction à
+  l'absurde) : AS sans réponse après 300 s (contextes qui grandissent, « A pas déjà dans G » inexprimable
+  en Horn). Limite : théorie de `lob.prf` en hypothèses (LS1, LS2, HYP et leurs `nec`, 6 formules) : rien
+  en 300 s à la profondeur 8 (les listes augmentent la profondeur des termes, et leurs permutations
+  multiplient les appels). `prove.py` : Peirce essai 1, K essai 3. 6 cas `bc seq_*`.
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
   (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` / `pl-v15` (ajoute un test de `-p`). Sorties
   attendues dans `tests/expected/`, remplacées par `tests/expected/<version>/` quand il existe (`pl-v15`

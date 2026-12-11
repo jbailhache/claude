@@ -1,0 +1,4 @@
+proof (depth 6, 1 passes): $($(S1 (imp (imp (imp p q) p) p) nil) ($($(S1 (imp (imp p q) p) nil) ($($(S1 (imp p q) (cons p nil)) ($($(M1 p nil) ($($(M1 p nil) (mem p (cons q (cons p nil))) ; M2 p q (cons p nil)) (seq (cons p nil) (cons q (cons p nil)))) ; Ax p (cons p nil) (cons q (cons p nil))) (seq nil (cons (imp p q) (cons p nil)))) ; ImpR p q nil (cons (imp p q) (cons p nil)) (cons p nil)) ($($(M1 p nil) ($(M1 p nil) (seq (cons p nil) (cons p nil))) ; Ax p (cons p nil) (cons p nil)) (seq (cons (imp (imp p q) p) nil) (cons p nil)))) ; ImpL (imp p q) p (cons (imp (imp p q) p) nil) nil (cons p nil)) (seq nil (cons (imp (imp (imp p q) p) p) nil))) ; ImpR (imp (imp p q) p) p nil (cons (imp (imp (imp p q) p) p) nil) nil)
+faith check: ok
+pl check: ok
+exit code: 0
