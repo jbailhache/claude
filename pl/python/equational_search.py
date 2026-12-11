@@ -1450,7 +1450,10 @@ def recherche_preuve(fichier, l_txt, r_txt, opts=None):
     axiomes = bc.lire_axiomes(texte_script)
     # axiomes qui ne sont pas des equations : pas utilises par la reecriture (sauf chainage arriere d'abord)
     res.ignores = [nom for nom, t in axiomes if en_equation(nom, t) is None]
-    l, r, noms = lire_but_eq(l_txt, r_txt)
+    try:
+        l, r, noms = lire_but_eq(l_txt, r_txt)
+    except bc.ErreurLecture as e:
+        print('error: %s (%s)' % (e, fichier)); return res.fin(2)
     if noms:
         # variables dans le but (amelioration 4) : surreduction avec les regles completees (--complete) ou
         # les sens ordinaires des equations

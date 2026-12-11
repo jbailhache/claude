@@ -1,0 +1,2 @@
+error: the goal "parent (allan" cannot be read (unbalanced parentheses?) (axioms_famille.prf)
+exit code: 2

@@ -1,0 +1,2 @@
+error: the goal "seq nil (cons ((^x (imp (x x) bot)) (^x (imp (x x) bot))) nil)" has no normal form within 500 steps (../scripts/axioms_seq_classical.prf)
+exit code: 2

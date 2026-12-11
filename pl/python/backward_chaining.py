@@ -142,6 +142,7 @@ def lire_axiomes(texte):
 # au lieu de bloquer la lecture (200000 etapes sur un terme qui grandit : sans fin en pratique).
 PAS_AXIOME = 500
 SANS_FORME_NORMALE = []   # noms des axiomes ignores pour cette raison
+PAS_BUT = 500             # meme borne pour la normalisation du but (lire_but)
 
 def nf_axiome(nom, t, normalise=nf):
     """Forme normale d'un cote de l'axiome nom, ou None (nom note dans SANS_FORME_NORMALE)."""
@@ -1038,7 +1039,10 @@ def lire_but(l_txt):
         t = parse(re.sub(r'\?([A-Za-z_][A-Za-z0-9_]*)', remplace, l_txt))
     except Exception:
         raise ErreurLecture('the goal "%s" cannot be read (unbalanced parentheses?)' % l_txt)
-    t = nf(t)
+    try:
+        t = nf(t, PAS_BUT)
+    except Exception:
+        raise ErreurLecture('the goal "%s" has no normal form within %d steps' % (l_txt, PAS_BUT))
     def conv(u):
         if u[0] == 's' and u[1].startswith('__var_'):
             return ('?', noms.index(u[1][6:]))
@@ -1260,7 +1264,10 @@ def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
             res.ignores.append(nom)
         else:
             clauses.append(c)
-    l, noms = lire_but(l_txt)
+    try:
+        l, noms = lire_but(l_txt)
+    except ErreurLecture as e:
+        print('error: %s (%s)' % (e, fichier)); return res.fin(2)
     r = nf(parse(r_txt))
     if r != IDENT and (r[0] in ('l', 'eq', 'semi', 'dol') or r not in VALS):
         print('goal not handled: the right-hand side must be [*] or the right-hand side of an axiom'

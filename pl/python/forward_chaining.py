@@ -1037,7 +1037,10 @@ def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
             res.ignores.append(nom)
         else:
             clauses.append(c)
-    l, noms = bc.lire_but(l_txt)
+    try:
+        l, noms = bc.lire_but(l_txt)
+    except bc.ErreurLecture as e:
+        print('error: %s (%s)' % (e, fichier)); return res.fin(2)
     r = nf(parse(r_txt))
     if r != IDENT and (r[0] in ('l', 'eq', 'semi', 'dol') or r not in bc.VALS):
         print('goal not handled: the right-hand side must be [*] or the right-hand side of an axiom'

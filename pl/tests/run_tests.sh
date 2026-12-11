@@ -94,6 +94,9 @@ bc seqc_tiers       $Q "seq nil (cons (or p (not p)) nil)" --term-depth 4
 bc seqc_demorgan    $Q "seq nil (cons (imp (not (and p q)) (or (not p) (not q))) nil)" --term-depth 6
 bc seqc_distrib     $Q "seq nil (cons (imp (and p (or q r)) (or (and p q) (and p r))) nil)" --term-depth 5
 bc seqc_non         $Q "seq nil (cons (imp (or p q) (and p q)) nil)" --term-depth 5
+# But sans forme normale (paradoxe de Curry) : erreur, code 2, au lieu d'une lecture sans fin
+bc seqc_curry       $Q "seq nil (cons ((^x (imp (x x) bot)) (^x (imp (x x) bot))) nil)"
+bc but_illisible    axioms_famille.prf "parent (allan"
 bc non_nat          "$T/axioms_nat.prf" "nat foo"
 bc limite           "$T/axioms_fonction_infinie.prf" "p zero" --max 200
 bc id_ancestor      axioms_famille.prf "ancestor allan eve" --id
@@ -227,6 +230,7 @@ fc why_limite       "$T/axioms_nat.prf" "nat (s (s (s zero)))" --max 3 --why
 fc why_td           ../scripts/axioms_clauses.prf "thm (imp p1 p2)" --term-depth 5 --why
 fc why_exclude      ../scripts/safe_logic.prf "imp p1 p2" --term-depth 3 --exclude p2,p3,bot --why
 fc why_magic        axioms_famille.prf "ancestor eve allan" --magic --why
+fc but_sans_forme_normale ../scripts/axioms_seq_classical.prf "seq nil (cons ((^x (imp (x x) bot)) (^x (imp (x x) bot))) nil)"
 rm -f "$TMP/ecrit.prf"
 fc ecrit            axioms_famille.prf "grandparent allan charles" --write "$TMP/ecrit.prf"
 if cmp -s "$TMP/ecrit.prf" "$ROOT/tests/expected/forward_chaining/ecrit.prf"; then echo "ok   forward_chaining ecrit (script écrit)"
@@ -307,6 +311,7 @@ eqs ord_defaut      "$T/axioms_groupe_abelien.prf" "mul a (mul b (inv a))" "b" -
 eqs why_expand      "$T/axioms_groupe.prf" "inv (inv a)" "a" --no-expand --why
 eqs why_taille      "$T/axioms_groupe.prf" "mul a (mul b (mul a b))" "e" --why --max-size 9 --max 3000
 eqs share_var       "$T/axioms_groupe.prf" "mul (mul a ?x) ?y" "b" --complete --answers 3 --share
+eqs but_sans_forme_normale ../scripts/axioms_seq_classical.prf "a" "(^x (imp (x x) bot)) (^x (imp (x x) bot))"
 rm -f "$TMP/share_ecrit.prf"
 eqs share_ecrit     "$T/axioms_monoide_commutatif.prf" "plus (plus a (plus b c)) (plus (plus d e) (plus a b))" "plus (plus b a) (plus (plus e d) (plus (plus c b) a))" --ordered --share --write "$TMP/share_ecrit.prf"
 if cmp -s "$TMP/share_ecrit.prf" "$ROOT/tests/expected/equational_search/share_ecrit.prf"; then echo "ok   equational_search share_ecrit (script écrit)"
@@ -359,6 +364,7 @@ pv pl_absent        axioms_famille.prf "grandparent allan charles" --pl ../src/p
 pv sans_forme_normale ../scripts/axioms_contrad-v12.prf "false" --plan
 pv def_illisible    ../tests/scripts/illisible.prf "q a" --plan
 pv but_illisible    axioms_famille.prf "parent (allan" --plan
+pv but_sans_forme_normale ../scripts/axioms_seq_classical.prf "seq nil (cons ((^x (imp (x x) bot)) (^x (imp (x x) bot))) nil)" --plan
 pv hilbert         ../scripts/axioms_ltn.prf "f" --plan
 # Exécution du plan (étape 3) : essais dans l'ordre, preuves revérifiées par faith et la version testée
 pvr () { # nom script l [r] [options...] : comme pv, avec --pl (chemin et nom de la version effacés)
@@ -405,6 +411,7 @@ hb famille          axioms_famille.prf "grandparent allan charles"
 hb option_inconnue  ../scripts/axioms_ltn.prf "f" --maxx
 hb def_illisible    ../tests/scripts/illisible.prf "q a"
 hb fichier_absent   ../scripts/absent.prf "f"
+hb but_sans_forme_normale ../scripts/axioms_seq_classical.prf "seq nil (cons ((^x (imp (x x) bot)) (^x (imp (x x) bot))) nil)"
 rm -f "$TMP/ecrit.prf"
 hb ecrit            ../scripts/axioms_ltn.prf "f" --write "$TMP/ecrit.prf"
 if cmp -s "$TMP/ecrit.prf" "$ROOT/tests/expected/hilbert/ecrit.prf"; then echo "ok   hilbert ecrit (script écrit)"

@@ -1,0 +1,2 @@
+error: the goal "(^x (imp (x x) bot)) (^x (imp (x x) bot))" has no normal form within 500 steps (../scripts/axioms_seq_classical.prf)
+exit code: 2
