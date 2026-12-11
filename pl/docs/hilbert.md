@@ -13,7 +13,8 @@ the useless fact `imp [*]`, so they ignore it (see [prove.md](prove.md)).
 The proofs use only the axioms of the script, in the patterns of these scripts: `L1` to `L4` of
 `ltn.prf`. Every proof is checked again by `faith.py` and, with `--pl`, by the C implementation.
 
-This is a prototype. It is not called by `prove.py`.
+This is a prototype. `prove.py` tries it first when the goal is `l = [*]` and the script has a modus
+ponens written for the kernel, with `--max 1000` ([prove.md](prove.md)).
 
 ## 1. How the axioms are read
 
@@ -39,7 +40,7 @@ A Horn clause `P (C) = [*]` is read as a schema: the formula `P (C)`, not the ru
 ## 2. Command syntax
 
 ```
-python3 hilbert.py FILE.prf "goal" [--term-depth N] [--max N] [--imp S] [--pl PATH] [--trace]
+python3 hilbert.py FILE.prf "goal" [--term-depth N] [--max N] [--imp S] [--pl PATH] [--write OUT.prf] [--trace]
 ```
 
 Run it from `python/`. Example:
@@ -57,6 +58,7 @@ found is printed as `answer: x = …`.
 | `--max N` | stops after `N` facts (default 5000). |
 | `--imp S` | the symbol `S` is the implication of modus ponens. |
 | `--pl PATH` | also checks the proof with the C implementation. |
+| `--write OUT.prf` | writes the input script followed by the goal and its proof (read again by pl with `--pl`). |
 | `--trace` | prints the facts as they are found. |
 
 Exit code: 0 proof found and checked, 1 no proof found, 2 wrong option, file or goal, 3 a check
@@ -101,7 +103,7 @@ pl-v15 check: ok
 ```
 
 This is the proof of `ltn.prf`: `Nec` applied to `T`, then modus ponens with `Lob` (`nec f`), then
-modus ponens with `T` (`f`). It takes 0.04 s. `prove.py` finds no proof of this goal.
+modus ponens with `T` (`f`). It takes 0.04 s. The other programs find no proof of this goal; `prove.py` tries `hilbert.py` first.
 
 Other examples:
 
@@ -121,4 +123,4 @@ Other examples:
 
 ## 6. Tests
 
-10 cases in `tests/run_tests.sh` (lines `ok   hilbert …`), expected outputs in `tests/expected/hilbert/`.
+11 cases in `tests/run_tests.sh` (lines `ok   hilbert …`), expected outputs in `tests/expected/hilbert/`.

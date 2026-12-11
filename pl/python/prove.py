@@ -4,6 +4,8 @@
 # The three search programs (backward_chaining.py, forward_chaining.py, equational_search.py) are imported
 # as modules: each one is called through its function recherche_preuve, which returns a bc.Resultat.
 # The search stays EXTERNAL to the kernel: every proof found is checked again by faith and, with --pl, by pl.
+# hilbert.py (Hilbert-style forward search) is tried first, with --max 1000, when the goal is l = [*]
+# and the script has a modus ponens written for the kernel (MP (imp [*] = [*]) of ltn.prf, prop-v10.prf).
 #
 # Analysis of the axioms (definitions "& name expr." of the script):
 #   - clauses (read by backward_chaining.en_clause): Horn clauses ... = [*], guarded clauses
@@ -52,6 +54,8 @@
 # recherche_preuve, qui renvoie un bc.Resultat. La recherche reste EXTERIEURE au noyau : chaque preuve
 # trouvee est reverifiee par faith et, avec --pl, par pl.
 #
+# hilbert.py (recherche a la Hilbert) essaye d'abord, avec --max 1000, si le but est l = [*] et que le
+# script a un modus ponens ecrit pour le noyau (MP (imp [*] = [*]) de ltn.prf, prop-v10.prf).
 # Analyse des axiomes : clauses (de Horn, gardees, de valeur, a premisse variable), equations L = R dont le
 # cote droit n'est pas [*] (du premier ordre ou non, permutatives comme la commutativite : aucun ordre ne
 # les oriente, completion ordonnee necessaire ; expansives), autres definitions (utilisees par aucun
@@ -83,10 +87,12 @@ from faith import parse, nf, show
 import backward_chaining as bc
 import forward_chaining as fc
 import equational_search as es
+import hilbert as hb
 
 IDENT = bc.IDENT
-PROGRAMMES = {bc: 'backward_chaining.py', fc: 'forward_chaining.py', es: 'equational_search.py'}
+PROGRAMMES = {bc: 'backward_chaining.py', fc: 'forward_chaining.py', es: 'equational_search.py', hb: 'hilbert.py'}
 PROFONDEURS = 3          # nombre de valeurs de --term-depth essayees (N0, N0 + 1, ...)
+MAX_HILBERT = 1000       # limite de hilbert.py (--max) : 4 s sur axioms_lob.prf (2000 faits : 20 s)
 MAX_PREMIERS = 20000     # limite des premiers essais (--max) : echouer vite avant d'essayer plus general
 LIMITE_TEMPS = 10        # secondes par essai (--time-limit) : --max ne borne pas le temps
 
@@ -173,6 +179,13 @@ class Analyse:
         self.vraies_clauses = [c for c in self.clauses if c[0] in vraies]
         if self.relationnel and not noms_r and self.vraies_clauses:
             self.analyse_relationnelle(bc.emballe(l, r))
+        # modus ponens ecrit pour le noyau (MP (imp [*] = [*]) de ltn.prf, prop-v10.prf), que les chainages
+        # ne peuvent pas utiliser : hilbert.py en fait une regle primitive
+        self.hilbert = None
+        if r == IDENT:
+            ax = hb.Axiomes(texte, l)
+            if ax.mp and ax.schemas:
+                self.hilbert = ax.mp
 
     def analyse_relationnelle(self, but):
         """Clauses pertinentes pour le but : symboles de fonction, premisses variables, profondeur des
@@ -219,6 +232,9 @@ def sous_fonctions(t):
 def plan(a):
     """Liste d'essais (module, options, raison), du moins couteux au plus general."""
     essais = []
+    if a.hilbert:
+        essais.append((hb, {'max': MAX_HILBERT}, 'modus ponens written for the kernel (%s): Hilbert-style'
+                       ' forward search' % a.hilbert[0]))
     if a.relationnel:
         if not a.vraies_clauses:
             pass                          # pas de clause : seulement la reecriture (ci-dessous)
@@ -271,7 +287,7 @@ def decisif(a, module):
 def ligne_commande(module, opts, fichier, a):
     """Ligne de commande equivalente a un essai."""
     parties = ['python3', PROGRAMMES[module], fichier, '"%s"' % a.l_txt]
-    if module is es or a.r_txt != '[*]':
+    if module is es or (a.r_txt != '[*]' and module is not hb):
         parties.append('"%s"' % a.r_txt)
     for cle, option in (('prof_termes', '--term-depth'), ('max', '--max')):
         if cle in opts:
@@ -283,7 +299,7 @@ def ligne_commande(module, opts, fichier, a):
             parties.append(option)
     if opts.get('complete') and not opts.get('ordered'):
         parties.append('--complete')
-    if opts.get('share'):
+    if opts.get('share') and module is not hb:      # hilbert.py : pas de --share
         parties.append('--share')
     for cle, option in (('pl', '--pl'), ('write', '--write')):
         if opts.get(cle):
@@ -306,6 +322,8 @@ def affiche_analyse(a):
     liste('  also read as clauses by the chainings', a.aussi_clauses)
     liste('other definitions (not used)', a.autres)
     liste('without a normal form within %d steps (not used)' % bc.PAS_AXIOME, a.sans_fn)
+    if a.hilbert:
+        print('  modus ponens written for the kernel: %s (%s [*] = [*]), used by hilbert.py' % a.hilbert)
     sorte = 'relational (r = %s)' % a.r_txt if a.relationnel else 'equational'
     print('goal: %s = %s: %s%s%s' % (a.l_txt, a.r_txt, sorte,
           ', variables %s' % ', '.join('?' + x for x in a.noms) if a.noms else ', closed',

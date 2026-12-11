@@ -1,0 +1,11 @@
+attempt 1/4: python3 hilbert.py ../scripts/axioms_ltn.prf "f" --max 1000 --pl PL
+  -> proof found
+schema Lob: imp (nec (imp (nec x0) x0)) (nec x0)
+schema T: imp (nec x0) x0
+modus ponens MP: from A and imp A B, conclude B (proof $(MP B ; (imp HA B ; HAB)))
+rule Nec: from x0, conclude nec x0
+proof (6 steps, 3 passes, 6 facts): $(MP f ; (imp $(MP (nec f) ; (imp $($(T f) (nec (imp (nec f) f)) ; Nec (imp (nec f) f)) (nec f) ; $(Lob f))) f ; $(T f)))
+faith check: ok
+pl check: ok
+proof found by attempt 1: python3 hilbert.py ../scripts/axioms_ltn.prf "f" --max 1000 --pl PL
+exit code: 0

@@ -25,7 +25,10 @@
 # Lob and T in ltn.prf); it unifies with every goal. The proof is built at the end only, top down, from the
 # premises recorded with each fact. Each pass tries every pair of facts (indexed by head symbol):
 # the cost grows with the square of the number of facts (2000 facts: 20 s).
-# Usage: python3 hilbert.py FILE.prf "goal" [--term-depth N] [--max N] [--imp S] [--pl PATH] [--trace]
+# --write OUT.prf: writes the input script followed by the goal and its proof (read again by --pl).
+# Called by prove.py through recherche_preuve (a bc.Resultat, as the three other programs).
+# Usage: python3 hilbert.py FILE.prf "goal" [--term-depth N] [--max N] [--imp S] [--pl PATH]
+#                           [--write OUT.prf] [--trace]
 #   example: python3 hilbert.py ../scripts/axioms_ltn.prf "f" --pl ../src/pl-v15
 # Exit code: 0 proof found and checked, 1 no proof found, 2 wrong options, file or goal, 3 a check failed.
 # ------------------------------------------------------------------------------------------------
@@ -44,6 +47,8 @@
 # fait nouveau ("no proof found" jamais definitif : une clause de Horn est lue comme une formule). Un
 # fait peut etre une formule variable x (toute formule est un theoreme : Lob et T dans ltn.prf).
 # Preuve construite a la fin seulement, de haut en bas. Cout quadratique en nombre de faits.
+# --write SORTIE.prf : script d'entree suivi du but et de sa preuve. Appele par prove.py
+# (recherche_preuve, qui renvoie un bc.Resultat comme les trois autres programmes).
 import sys, os
 import faith
 from faith import show
@@ -336,16 +341,76 @@ def texte(a, ax):
     return p
 
 # ---------------------------------------------------------------- programme
+def options_defaut():
+    """Options par defaut (les memes que sans option sur la ligne de commande)."""
+    return {'prof_termes': None, 'max': 5000, 'imp': None, 'pl': None, 'trace': False, 'write': None}
+
+def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
+    """Cherche une preuve de l = [*], affiche comme le programme et renvoie un bc.Resultat (comme les
+    trois autres programmes, pour prove.py). opts : options (celles qui manquent : par defaut ; les autres,
+    comme 'share' de prove.py, sont ignorees)."""
+    o = options_defaut()
+    o.update(opts or {})
+    opts, res = o, bc.Resultat()
+    if r_txt.strip() != '[*]':
+        print('goal not handled: only l = [*] (a formula l)'); return res.fin(2)
+    if opts['write'] and os.path.exists(opts['write']) and os.path.samefile(opts['write'], fichier):
+        print('--write: the output file must differ from the input script'); return res.fin(2)
+    try:
+        with open(fichier) as f:
+            texte_script = f.read()
+        but, noms = bc.lire_but(l_txt)
+        ax = Axiomes(texte_script, but, opts['imp'])
+    except bc.ErreurLecture as e:
+        print('error: %s (%s)' % (e, fichier)); return res.fin(2)
+    except OSError as e:
+        print('error: %s' % e); return res.fin(2)
+    res.ignores = [nom for nom, _ in ax.ignores]
+    ax.affiche()
+    if not ax.schemas:
+        res.info = 'no schema ^x... (F = [*]) among the axioms: nothing to start from'
+        print(res.info); return res.fin(1)
+    prof = max(opts['prof_termes'] or ax.profondeur, profondeur(but))
+    sat = Saturation(ax, but, prof, opts['max'], opts['trace'])
+    r, passes = sat.cherche()
+    if r is None:
+        if sat.limite:
+            res.info = 'no proof found (limit of %d facts reached, %d passes)' % (opts['max'], passes)
+        else:
+            # jamais definitif : une clause de Horn P (C) est lue comme une formule, pas comme une regle
+            res.info = ('no proof found (saturation complete: %d facts, %d passes; %d facts deeper than %d'
+                        ' discarded, %d axioms ignored)'
+                        % (len(sat.vus), passes, sat.ecartes, prof, len(ax.ignores)))
+        print(res.info); return res.fin(1)
+    k, s = r
+    l = clos(but, s)
+    commentaire = ''
+    if noms:
+        commentaire = 'answer: %s' % ', '.join('%s = %s' % (x, show(clos(('?', j), s)))
+                                               for j, x in enumerate(noms))
+        print(commentaire)
+    arbre = sat.preuve(k, l)
+    preuve = texte(arbre, ax)
+    res.info = 'proof (%d steps, %d passes, %d facts)' % (nb_etapes(arbre), passes, len(sat.vus))
+    print('%s: %s' % (res.info, preuve))
+    l_txt2 = show(l)
+    res.preuves = [(commentaire, l_txt2, '[*]', preuve)]
+    ok = bc.verifie(preuve, l, IDENT, l_txt2, '[*]', fichier, opts['pl'])
+    if ok and opts['write']:
+        ok = bc.ecrit_script(fichier, opts['write'], l_txt, res.preuves, opts['pl'], programme='hilbert.py')
+    return res.fin(0 if ok else 3)
+
 def main(argv):
-    args, opts = [], {'prof': None, 'max': 5000, 'imp': None, 'pl': None, 'trace': False}
+    args, opts = [], options_defaut()
     i = 0
     try:
         while i < len(argv):
             x = argv[i]
-            if x == '--term-depth': opts['prof'] = int(argv[i + 1]); i += 2
+            if x == '--term-depth': opts['prof_termes'] = int(argv[i + 1]); i += 2
             elif x == '--max': opts['max'] = int(argv[i + 1]); i += 2
             elif x == '--imp': opts['imp'] = argv[i + 1]; i += 2
             elif x == '--pl': opts['pl'] = argv[i + 1]; i += 2
+            elif x == '--write': opts['write'] = argv[i + 1]; i += 2
             elif x == '--trace': opts['trace'] = True; i += 1
             elif x.startswith('--'):
                 print('unknown option: %s' % x); return 2
@@ -355,42 +420,8 @@ def main(argv):
         print('option %s: value missing or wrong' % argv[i]); return 2
     if len(args) != 2:
         print('usage: python3 hilbert.py FILE.prf "goal" [--term-depth N] [--max N] [--imp S]'
-              ' [--pl PATH_TO_PL] [--trace]'); return 2
-    fichier, but_txt = args
-    try:
-        with open(fichier) as f:
-            texte_script = f.read()
-        but, noms = bc.lire_but(but_txt)
-        ax = Axiomes(texte_script, but, opts['imp'])
-    except bc.ErreurLecture as e:
-        print('error: %s (%s)' % (e, fichier)); return 2
-    except OSError as e:
-        print('error: %s' % e); return 2
-    ax.affiche()
-    if not ax.schemas:
-        print('no schema ^x... (F = [*]) among the axioms: nothing to start from'); return 1
-    prof = max(opts['prof'] or ax.profondeur, profondeur(but))
-    sat = Saturation(ax, but, prof, opts['max'], opts['trace'])
-    r, passes = sat.cherche()
-    if r is None:
-        if sat.limite:
-            print('no proof found (limit of %d facts reached, %d passes)' % (opts['max'], passes))
-        else:
-            # jamais definitif : une clause de Horn P (C) est lue comme une formule, pas comme une regle
-            print('no proof found (saturation complete: %d facts, %d passes; %d facts deeper than %d'
-                  ' discarded, %d axioms ignored)'
-                  % (len(sat.vus), passes, sat.ecartes, prof, len(ax.ignores)))
-        return 1
-    k, s = r
-    l = clos(but, s)
-    if noms:
-        print('answer: %s' % ', '.join('%s = %s' % (x, show(clos(('?', j), s))) for j, x in enumerate(noms)))
-    arbre = sat.preuve(k, l)
-    preuve = texte(arbre, ax)
-    print('proof (%d steps, %d passes, %d facts): %s' % (nb_etapes(arbre), passes, len(sat.vus), preuve))
-    l_txt = show(l)
-    ok = bc.verifie(preuve, l, IDENT, l_txt, '[*]', fichier, opts['pl'])
-    return 0 if ok else 3
+              ' [--pl PATH_TO_PL] [--write OUT.prf] [--trace]'); return 2
+    return recherche_preuve(args[0], args[1], '[*]', opts).code
 
 if __name__ == '__main__':
     sys.exit(main(sys.argv[1:]))

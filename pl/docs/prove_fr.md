@@ -4,7 +4,7 @@
 recherche utiliser — `backward_chaining.py`, `forward_chaining.py`, `equational_search.py` — et avec quelles
 options. Il est écrit par étapes :
 
-1. les trois programmes peuvent être appelés depuis Python (`recherche_preuve`, voir la section « Appeler la
+1. les trois programmes (et `hilbert.py`, ajouté ensuite) peuvent être appelés depuis Python (`recherche_preuve`, voir la section « Appeler la
    recherche depuis Python » de leurs guides) — fait ;
 2. analyse des axiomes et du but, et plan, affiché par `--plan` — fait ;
 3. exécution du plan : un essai après l'autre jusqu'à une preuve ou un « non » définitif — fait ;
@@ -52,6 +52,17 @@ l'ignorent (`axiom ignored (a lambda term such as [*] in the clause, ...)`) et, 
 par `MP` à l'envers, puis `AK`, `AS`). Avant, la réponse était un « non » définitif faux. Mieux vaut récrire
 ces axiomes en clauses pour la recherche, comme dans `scripts/axioms_lob_search.prf`
 (`MP ^p ^q (imp p q (p q) = [*])`).
+
+**`hilbert.py` pour ces axiomes.** Quand le but est `l = [*]` et que le script a un tel modus ponens
+(`S [*] = [*]`, `S` un symbole employé avec deux arguments ailleurs) et au moins un schéma, l'analyse
+affiche `modus ponens written for the kernel: MP (imp [*] = [*]), used by hilbert.py`, et le plan commence
+par `hilbert.py --max 1000` ([hilbert_fr.md](hilbert_fr.md)) : une recherche en avant à la Hilbert où le
+modus ponens est une règle primitive, avec des preuves écrites comme dans le script
+(`$(MP B ; (imp HA B ; HAB))`). `prove.py ../scripts/axioms_ltn.prf "f"` et
+`prove.py ../scripts/axioms_prop-v10.prf "imp p p"` sont démontrés à l'essai 1 (0,01 s ; sans lui, `f`
+n'était pas démontré, et `imp p p` l'était à l'essai 7 par réécriture). La limite de 1000 faits garde un
+échec court : 4 s environ sur `axioms_lob.prf`. Son « no proof found » n'est jamais définitif. `--share`
+ne lui est pas transmise.
 
 **Ne lui donner que les axiomes.** La plupart des scripts de `scripts/` contiennent à la fois les axiomes
 d'une théorie et des démonstrations de théorèmes (et des expressions à calculer). La recherche n'a besoin
@@ -215,6 +226,8 @@ dans `forward_chaining.py`). Elles disent :
 Le plan est une liste d'essais, du moins coûteux au plus général. Chaque essai est affiché avec la ligne de
 commande qui le lancerait seul, et avec sa raison.
 
+**Modus ponens écrit pour le noyau** (but `l = [*]`) : d'abord `hilbert.py --max 1000` (section 1).
+
 **But relationnel, Datalog** : `backward_chaining.py`, puis `forward_chaining.py` au cas où le premier
 atteindrait sa limite.
 
@@ -370,7 +383,8 @@ arrière) : 212 s, jusqu'à 47 s, et pas de preuve pour `axioms_lob_search.prf` 
 - Les scripts écrits pour le noyau ne sont pas toujours utilisables par la recherche, même réduits à leurs
   axiomes. `scripts/axioms_lob.prf` (théorème de Löb) écrit le modus ponens `imp [*] = [*]`, la nécessitation
   `nec [*] = [*]` et la phrase de Löb comme une équation : `prove.py axioms_lob.prf C`
-  ne trouve pas de preuve. `scripts/axioms_lob_search.prf` est le même théorème écrit pour la recherche (modus
+  ne trouve pas de preuve (`hilbert.py`, essai 1, utilise le modus ponens et la nécessitation, mais pas
+  l'équation). `scripts/axioms_lob_search.prf` est le même théorème écrit pour la recherche (modus
   ponens et nécessitation comme clauses, B1 et B2 comme règles, phrase de Löb en deux implications).
   `forward_chaining.py` démontre `C` avec `--term-depth 4 --magic` en 5 s environ, `backward_chaining.py`
   avec `--term-depth 4` en 25 s environ. `prove.py` sans option la trouve à l'essai 6 (`--term-depth 4

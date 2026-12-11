@@ -1,0 +1,20 @@
+axioms:
+  Horn clauses (3): Lob, T, Nec
+  clauses with a variable premise (1): Nec
+  equations (1): MP
+    not first-order (1): MP
+  modus ponens written for the kernel: MP (imp [*] = [*]), used by hilbert.py
+goal: f = [*]: relational (r = [*]), closed
+relevant clauses: no function symbol (Datalog)
+plan:
+  1. python3 hilbert.py ../scripts/axioms_ltn.prf "f" --max 1000
+     (modus ponens written for the kernel (MP): Hilbert-style forward search)
+  2. python3 backward_chaining.py ../scripts/axioms_ltn.prf "f"
+     (no function symbol: the tabling terminates)
+  3. python3 forward_chaining.py ../scripts/axioms_ltn.prf "f"
+     (if the backward chaining reaches its limit)
+  4. python3 equational_search.py ../scripts/axioms_ltn.prf "f" "[*]"
+     (equations among the axioms: rewriting)
+a "no" of the chainings does not end the plan: they do not use the equations
+the plan stops at the first proof or at a definitive "no"
+exit code: 0

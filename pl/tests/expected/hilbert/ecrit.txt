@@ -1,0 +1,10 @@
+schema Lob: imp (nec (imp (nec x0) x0)) (nec x0)
+schema T: imp (nec x0) x0
+modus ponens MP: from A and imp A B, conclude B (proof $(MP B ; (imp HA B ; HAB)))
+rule Nec: from x0, conclude nec x0
+proof (6 steps, 3 passes, 6 facts): $(MP f ; (imp $(MP (nec f) ; (imp $($(T f) (nec (imp (nec f) f)) ; Nec (imp (nec f) f)) (nec f) ; $(Lob f))) f ; $(T f)))
+faith check: ok
+pl check: ok
+script written: ecrit.prf (1 proof(s))
+pl check of ecrit.prf: ok
+exit code: 0

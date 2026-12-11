@@ -345,6 +345,7 @@ pv pl_absent        axioms_famille.prf "grandparent allan charles" --pl ../src/p
 pv sans_forme_normale ../scripts/axioms_contrad-v12.prf "false" --plan
 pv def_illisible    ../tests/scripts/illisible.prf "q a" --plan
 pv but_illisible    axioms_famille.prf "parent (allan" --plan
+pv hilbert         ../scripts/axioms_ltn.prf "f" --plan
 # Exécution du plan (étape 3) : essais dans l'ordre, preuves revérifiées par faith et la version testée
 pvr () { # nom script l [r] [options...] : comme pv, avec --pl (chemin et nom de la version effacés)
   nom=$1; shift
@@ -366,6 +367,7 @@ pvr run_surreduction "../tests/scripts/axioms_groupe.prf" "mul ?x a" "e"
 pvr run_melange     "../tests/scripts/axioms_combinateurs.prf" "f a"
 pvr run_constante  ../scripts/axioms_safe_logic.prf "imp ?x ?x"
 pvr run_style_noyau ../scripts/axioms_prop-v10.prf "imp p p"
+pvr run_hilbert     ../scripts/axioms_ltn.prf "f"
 pvr run_verbose     axioms_famille.prf "grandparent allan charles" --verbose
 rm -f "$TMP/prove_ecrit.prf"
 pvr run_ecrit       axioms_famille.prf "ancestor ?x charles" --share --write "$TMP/prove_ecrit.prf"
@@ -376,7 +378,7 @@ hb () { # nom script but [options...]
   nom=$1; f=$2; but=$3; shift 3
   python3 hilbert.py "$f" "$but" --pl "$BIN" "$@" > "$TMP/hb" 2>&1
   echo "exit code: $?" >> "$TMP/hb"
-  sed -e "s/^$VER check/pl check/" "$TMP/hb" > "$TMP/out"
+  sed -e "s/^$VER check/pl check/" -e "s#$TMP/##" "$TMP/hb" > "$TMP/out"
   if cmp -s "$TMP/out" "$ROOT/tests/expected/hilbert/$nom.txt"; then echo "ok   hilbert $nom"; else echo "FAIL hilbert $nom"; fail=1; fi
 }
 hb ltn_f            ../scripts/axioms_ltn.prf "f"
@@ -389,6 +391,10 @@ hb famille          axioms_famille.prf "grandparent allan charles"
 hb option_inconnue  ../scripts/axioms_ltn.prf "f" --maxx
 hb def_illisible    ../tests/scripts/illisible.prf "q a"
 hb fichier_absent   ../scripts/absent.prf "f"
+rm -f "$TMP/ecrit.prf"
+hb ecrit            ../scripts/axioms_ltn.prf "f" --write "$TMP/ecrit.prf"
+if cmp -s "$TMP/ecrit.prf" "$ROOT/tests/expected/hilbert/ecrit.prf"; then echo "ok   hilbert ecrit (script écrit)"
+else echo "FAIL hilbert ecrit (script écrit)"; fail=1; fi
 # Exemples avec la règle RPA de scripts/safe_logic.prf (tests/rpa_tests.sh), avec la version testée
 sh "$ROOT/tests/rpa_tests.sh" "$VER" > "$TMP/rpa" 2>&1 || fail=1
 grep -v "^RPA tests with" "$TMP/rpa" | sed -e 's/^ok   /ok   rpa /' -e 's/^FAIL /FAIL rpa /'

@@ -14,7 +14,8 @@ axiome : pour eux c'est le fait inutile `imp [*]`, et ils l'ignorent (voir [prov
 Les preuves n'utilisent que les axiomes du script, selon les schémas de ces scripts : `L1` à `L4` de
 `ltn.prf`. Chaque preuve est revérifiée par `faith.py` et, avec `--pl`, par l'implémentation en C.
 
-C'est un prototype. Il n'est pas appelé par `prove.py`.
+C'est un prototype. `prove.py` l'essaie en premier quand le but est `l = [*]` et que le script a un
+modus ponens écrit pour le noyau, avec `--max 1000` ([prove_fr.md](prove_fr.md)).
 
 ## 1. Lecture des axiomes
 
@@ -40,7 +41,7 @@ conclure `C` ». Pour ces scripts, utiliser `backward_chaining.py` ou `forward_c
 ## 2. Syntaxe de la commande
 
 ```
-python3 hilbert.py FICHIER.prf "but" [--term-depth N] [--max N] [--imp S] [--pl CHEMIN] [--trace]
+python3 hilbert.py FICHIER.prf "but" [--term-depth N] [--max N] [--imp S] [--pl CHEMIN] [--write SORTIE.prf] [--trace]
 ```
 
 À lancer depuis `python/`. Exemple :
@@ -58,6 +59,7 @@ première trouvée est affichée `answer: x = …`.
 | `--max N` | arrêt après `N` faits (5000 par défaut). |
 | `--imp S` | le symbole `S` est l'implication du modus ponens. |
 | `--pl CHEMIN` | vérifie aussi la preuve avec l'implémentation en C. |
+| `--write SORTIE.prf` | écrit le script d'entrée suivi du but et de sa preuve (relu par pl avec `--pl`). |
 | `--trace` | affiche les faits à mesure qu'ils sont trouvés. |
 
 Code de sortie : 0 preuve trouvée et vérifiée, 1 pas de preuve trouvée, 2 option, fichier ou but
@@ -103,7 +105,8 @@ pl-v15 check: ok
 ```
 
 C'est la preuve de `ltn.prf` : `Nec` appliquée à `T`, puis modus ponens avec `Lob` (`nec f`), puis
-modus ponens avec `T` (`f`). Elle prend 0,04 s. `prove.py` ne trouve pas de preuve de ce but.
+modus ponens avec `T` (`f`). Elle prend 0,04 s. Les autres programmes ne trouvent pas de preuve de ce but ; `prove.py` essaie
+`hilbert.py` en premier.
 
 Autres exemples :
 
@@ -123,4 +126,4 @@ Autres exemples :
 
 ## 6. Tests
 
-10 cas dans `tests/run_tests.sh` (lignes `ok   hilbert …`), attendus dans `tests/expected/hilbert/`.
+11 cas dans `tests/run_tests.sh` (lignes `ok   hilbert …`), attendus dans `tests/expected/hilbert/`.

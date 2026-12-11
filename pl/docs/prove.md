@@ -4,7 +4,7 @@
 programs to use — `backward_chaining.py`, `forward_chaining.py`, `equational_search.py` — and with which
 options. It is being written in steps:
 
-1. the three programs can be called from Python (`recherche_preuve`, see the section "Calling the search
+1. the three programs (and `hilbert.py`, added later) can be called from Python (`recherche_preuve`, see the section "Calling the search
    from Python" of their guides) — done;
 2. analysis of the axioms and of the goal, and the plan, shown by `--plan` — done;
 3. running the plan: one attempt after another until a proof or a definitive "no" — done;
@@ -52,6 +52,16 @@ an equation for `prove.py`, their "no" no longer ends the plan. The rewriting ma
 by `MP` backwards, then `AK`, `AS`). Before, the answer was a wrong definitive "no". Such axioms are best
 rewritten as clauses for the search, as in `scripts/axioms_lob_search.prf`
 (`MP ^p ^q (imp p q (p q) = [*])`).
+
+**`hilbert.py` for these axioms.** When the goal is `l = [*]` and the script has such a modus ponens
+(`S [*] = [*]`, `S` a symbol used with two arguments elsewhere) and at least one schema, the analysis
+shows `modus ponens written for the kernel: MP (imp [*] = [*]), used by hilbert.py`, and the plan starts
+with `hilbert.py --max 1000` ([hilbert.md](hilbert.md)): a Hilbert-style forward search where modus ponens
+is a primitive rule, with proofs written as in the script (`$(MP B ; (imp HA B ; HAB))`).
+`prove.py ../scripts/axioms_ltn.prf "f"` and `prove.py ../scripts/axioms_prop-v10.prf "imp p p"` are proved
+at attempt 1 (0.01 s; without it, `f` was not proved, and `imp p p` at attempt 7 by rewriting). The limit
+of 1000 facts keeps a failure short: about 4 s on `axioms_lob.prf`. Its "no proof found" is never
+definitive. `--share` is not given to it.
 
 **Give it the axioms only.** Most scripts of `scripts/` contain both the axioms of a theory and the
 proofs of theorems (and expressions to compute). The search needs the axioms only: the proofs are not
@@ -207,6 +217,8 @@ signature (head symbol, number of arguments) of the goal, then of their premises
 The plan is a list of attempts, from the cheapest to the most general. Each attempt is shown with the
 command line that would run it alone, and with the reason for it.
 
+**Modus ponens written for the kernel** (goal `l = [*]`): first `hilbert.py --max 1000` (section 1).
+
 **Relational goal, Datalog**: `backward_chaining.py`, then `forward_chaining.py` in case the former reaches
 its limit.
 
@@ -358,7 +370,8 @@ proof for `axioms_lob_search.prf`; the other results are the same.
   why the same depths are tried again without exclusion.
 - Scripts written for the kernel are not always usable by the search, even reduced to their axioms.
   `scripts/axioms_lob.prf` (Löb's theorem) writes modus ponens as `imp [*] = [*]`, necessitation as
-  `nec [*] = [*]` and Löb's sentence as an equation: `prove.py axioms_lob.prf C` finds no proof.
+  `nec [*] = [*]` and Löb's sentence as an equation: `prove.py axioms_lob.prf C` finds no proof
+  (`hilbert.py`, attempt 1, uses modus ponens and necessitation but not the equation).
   `scripts/axioms_lob_search.prf` is the same theorem written for the search (modus ponens and necessitation as
   clauses, B1 and B2 as rules, Löb's sentence as two implications). `forward_chaining.py` proves `C` with
   `--term-depth 4 --magic` in about 5 s, `backward_chaining.py` with `--term-depth 4` in about 25 s.
