@@ -1,0 +1,7 @@
+schema A1: imp P Q
+schema A2: P
+modus ponens MP: from A and imp A B, conclude B (proof $(MP B ; (imp HA B ; HAB)))
+proof (3 steps, 1 passes, 3 facts): $(MP Q ; (imp A2 Q ; A1))
+faith check: ok
+pl check: ok
+exit code: 0

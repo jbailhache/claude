@@ -1,0 +1,8 @@
+schema Lob: imp (nec (imp (nec x0) x0)) (nec x0)
+schema T: imp (nec x0) x0
+modus ponens MP: from A and imp A B, conclude B (proof $(MP B ; (imp HA B ; HAB)))
+rule Nec: from x0, conclude nec x0
+proof (4 steps, 2 passes, 4 facts): $(MP (nec f) ; (imp $($(T f) (nec (imp (nec f) f)) ; Nec (imp (nec f) f)) (nec f) ; $(Lob f)))
+faith check: ok
+pl check: ok
+exit code: 0

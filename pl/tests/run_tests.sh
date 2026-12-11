@@ -371,6 +371,24 @@ rm -f "$TMP/prove_ecrit.prf"
 pvr run_ecrit       axioms_famille.prf "ancestor ?x charles" --share --write "$TMP/prove_ecrit.prf"
 if cmp -s "$TMP/prove_ecrit.prf" "$ROOT/tests/expected/prove/run_ecrit.prf"; then echo "ok   prove run_ecrit (script écrit)"
 else echo "FAIL prove run_ecrit (script écrit)"; fail=1; fi
+# Recherche à la Hilbert (python/hilbert.py) : modus ponens primitif, preuves revérifiées par la version testée
+hb () { # nom script but [options...]
+  nom=$1; f=$2; but=$3; shift 3
+  python3 hilbert.py "$f" "$but" --pl "$BIN" "$@" > "$TMP/hb" 2>&1
+  echo "exit code: $?" >> "$TMP/hb"
+  sed -e "s/^$VER check/pl check/" "$TMP/hb" > "$TMP/out"
+  if cmp -s "$TMP/out" "$ROOT/tests/expected/hilbert/$nom.txt"; then echo "ok   hilbert $nom"; else echo "FAIL hilbert $nom"; fail=1; fi
+}
+hb ltn_f            ../scripts/axioms_ltn.prf "f"
+hb ltn_nec_f        ../scripts/axioms_ltn.prf "nec f"
+hb ltn_reponse      ../scripts/axioms_ltn.prf "nec ?x"
+hb prop_imp_p_p     ../scripts/axioms_prop-v10.prf "imp p p"
+hb mpn              ../scripts/axioms_mpn.prf "Q"
+hb lob_limite       ../scripts/axioms_lob.prf "C" --max 300
+hb famille          axioms_famille.prf "grandparent allan charles"
+hb option_inconnue  ../scripts/axioms_ltn.prf "f" --maxx
+hb def_illisible    ../tests/scripts/illisible.prf "q a"
+hb fichier_absent   ../scripts/absent.prf "f"
 # Exemples avec la règle RPA de scripts/safe_logic.prf (tests/rpa_tests.sh), avec la version testée
 sh "$ROOT/tests/rpa_tests.sh" "$VER" > "$TMP/rpa" 2>&1 || fail=1
 grep -v "^RPA tests with" "$TMP/rpa" | sed -e 's/^ok   /ok   rpa /' -e 's/^FAIL /FAIL rpa /'

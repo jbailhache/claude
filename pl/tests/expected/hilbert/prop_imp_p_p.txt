@@ -1,0 +1,7 @@
+schema AK: imp x0 (imp x1 x0)
+schema AS: imp (imp x0 (imp x1 x2)) (imp (imp x0 x1) (imp x0 x2))
+modus ponens MP: from A and imp A B, conclude B (proof $(MP B ; (imp HA B ; HAB)))
+proof (5 steps, 2 passes, 6 facts): $(MP (imp p p) ; (imp $(AK p [*]) (imp p p) ; $(MP (imp (imp p (imp [*] p)) (imp p p)) ; (imp $(AK p (imp [*] p)) (imp (imp p (imp [*] p)) (imp p p)) ; $(AS p (imp [*] p) p)))))
+faith check: ok
+pl check: ok
+exit code: 0

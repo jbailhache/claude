@@ -1,0 +1,14 @@
+schema f1: parent allan brenda
+schema f2: parent brenda charles
+schema f3: parent charles dave
+schema f4: parent dave eve
+schema f5: parent allan frank
+schema f6: parent frank gina
+schema f7: parent gina hugo
+schema gp: parent x0 x1 (parent x1 x2 (grandparent x0 x2))
+schema anc1: parent x0 x1 (ancestor x0 x1)
+schema anc2: parent x0 x1 (ancestor x1 x2 (ancestor x0 x2))
+schema anc3: ancestor x0 x1 (parent x1 x2 (ancestor x0 x2))
+schema cous: parent x4 x2 (parent x4 x3 (parent x2 x0 (parent x3 x1 (cousin x0 x1))))
+no proof found (saturation complete: 12 facts, 1 passes; 0 facts deeper than 6 discarded, 0 axioms ignored)
+exit code: 1

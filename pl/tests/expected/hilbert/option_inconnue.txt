@@ -1,0 +1,2 @@
+unknown option: --maxx
+exit code: 2

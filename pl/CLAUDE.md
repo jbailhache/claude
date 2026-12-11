@@ -333,6 +333,19 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   équation pour `prove.py`. `axioms_ltn` `nec f`, `axioms_prop-v10` `imp p p`, `axioms_mpn` `Q` : essai 1.
   La clause `^p ^q (imp p q (p q) = [*])` n'est PAS équivalente à `imp [*] = [*]` (aucune ne se déduit de
   l'autre).
+  `hilbert.py` (prototype, demande de l'auteur ; pas appelé par `prove.py`) : recherche à la Hilbert,
+  saturation en avant sur des formules (fait `A` = `A = [*]`), modus ponens primitif ; `python3 hilbert.py
+  FICHIER.prf "but" [--term-depth N] [--max N] [--imp S] [--pl …] [--trace]`. Axiomes : schémas
+  `^x… (F = [*])` sans lambda (`$(Nom t…)`) ; `S [*] = [*]` écrit pour le noyau, `S` l'implication (symbole
+  binaire ailleurs, ou `--imp S`) = modus ponens, preuve `$(MP B ; (S HA B ; HAB))` (`L3`, `L4` de `ltn.prf`) ;
+  `S` autre (`A1 (nec [*] = [*])` de `lob.prf`) = règle unaire `$(S HA ; A1)` ; `^x… (p1 (… C)) = [*]` à
+  prémisses variables liées (`Nec`) = règle, `$(H R ; Nec t…)` (`L2`) ; le reste ignoré et affiché (clause
+  de Horn lue comme une formule). Semi-naïf, index par tête, faits au renommage près (fait variable `x`
+  admis : nécessaire pour `ltn` `f`), preuve reconstruite à la fin ; « no proof found » jamais définitif.
+  `axioms_ltn` `f` : 6 étapes, 0,04 s (la preuve de `ltn.prf` ; `prove.py` échoue) ; `nec ?x`,
+  `axioms_prop-v10` `imp p p` (5 étapes), `axioms_mpn` `Q` ; `axioms_lob` `C` : rien (`LS` équation
+  ignorée ; coût quadratique : 500 faits 1,5 s, 2000 faits 20 s). 10 cas (`hb`, attendus dans
+  `tests/expected/hilbert/`). Guide : `docs/hilbert.md`, `docs/hilbert_fr.md`.
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
   (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` / `pl-v15` (ajoute un test de `-p`). Sorties
   attendues dans `tests/expected/`, remplacées par `tests/expected/<version>/` quand il existe (`pl-v15`

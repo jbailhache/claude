@@ -1,0 +1,11 @@
+schema AI: imp x0 x0
+schema AK: imp x0 (imp x1 x0)
+schema AS: imp (imp x0 (imp x1 x2)) (imp (imp x0 x1) (imp x0 x2))
+schema A2: imp (nec x0) (nec (nec x0))
+schema A3: imp (nec (imp x0 x1)) (imp (nec x0) (nec x1))
+schema HYP: imp (nec C) C
+modus ponens MP: from A and imp A B, conclude B (proof $(MP B ; (imp HA B ; HAB)))
+rule A1: from A, conclude nec A (proof $(nec HA ; A1))
+axiom ignored (not of the form ^x... (F = [*])): LS
+no proof found (limit of 300 facts reached, 6 passes)
+exit code: 1
