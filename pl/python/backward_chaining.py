@@ -1254,8 +1254,11 @@ def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
     opts, res = o, Resultat()
     if opts['write'] and os.path.exists(opts['write']) and os.path.samefile(opts['write'], fichier):
         print('--write: the output file must differ from the input script'); return res.fin(2)
-    with open(fichier) as f:
-        axiomes = lire_axiomes(f.read())
+    try:
+        with open(fichier) as f:
+            axiomes = lire_axiomes(f.read())
+    except ErreurLecture as e:
+        print('error: %s (%s)' % (e, fichier)); return res.fin(2)
     clauses = []
     for nom, t in axiomes:
         c = en_clause(nom, t)

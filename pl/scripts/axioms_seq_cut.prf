@@ -1,0 +1,78 @@
+# Sequent calculus of axioms_seq_classical.prf with a GUARDED cut: (G |- A, D), (G, A |- D) |- (G |- D)
+# only if prop A, i.e. A is a well-founded formula (built in finitely many steps from the atoms p, q and
+# bot with imp). The cut formula must also be declared by coupe A (analytic cut): with a variable cut
+# formula, the search would have to try every formula A (|- q from |- p and p |- q: nothing in 100 s).
+# The nesting of cuts is bounded by levels: seq = without cut, seq1 = one cut on seq sequents,
+# seq2 = a cut on seq1 sequents.
+# Theory: the non-logical axioms Hp (|- p) and Hpq (p |- q), in any context. Without cut, |- q is not
+# derivable (definitive no); with the cut on p (coupe p, prop p), it is.
+# Curry's sentence c = (c -> bot) (constant c, unfolding rules UnfL, UnfR, as in axioms_seq_cut_curry.prf)
+# is declared as a cut formula (coupe c), but prop c is not derivable (definitive no), so the cut on c is
+# never applied and |- bot is not derivable (definitive no), whereas axioms_seq_cut_curry.prf derives it.
+# Guarded cuts can be eliminated (Gentzen's induction on the cut formula, well founded here): in pure
+# logic they add no theorem; they are needed with non-logical axioms such as Hp, Hpq (sketch, not
+# checked in detail).
+# Examples (from python/):
+#   python3 backward_chaining.py ../scripts/axioms_seq_cut.prf "seq1 nil (cons q nil)" --term-depth 4 --pl ../src/pl-v15
+#   python3 backward_chaining.py ../scripts/axioms_seq_cut.prf "seq nil (cons q nil)" --term-depth 4
+#   python3 backward_chaining.py ../scripts/axioms_seq_cut.prf "prop c"
+#   python3 backward_chaining.py ../scripts/axioms_seq_cut.prf "seq2 nil (cons bot nil)" --term-depth 5
+#
+# ------------------------------------------------------------------------------------------------
+#
+# Calcul des séquents de axioms_seq_classical.prf avec une coupure GARDÉE : (G |- A, D), (G, A |- D) |- (G |- D)
+# seulement si prop A, c'est-à-dire si A est une formule bien fondée (construite en un nombre fini d'étapes à
+# partir des atomes p, q et bot avec imp). La formule de coupure doit aussi être déclarée par coupe A
+# (coupure analytique) : avec une formule de coupure variable, la recherche devrait essayer toutes les
+# formules A (|- q à partir de |- p et p |- q : rien en 100 s).
+# L'imbrication des coupures est bornée par des niveaux : seq = sans coupure, seq1 = une coupure sur des
+# séquents seq, seq2 = une coupure sur des séquents seq1.
+# Théorie : les axiomes non logiques Hp (|- p) et Hpq (p |- q), dans tout contexte. Sans coupure, |- q n'est
+# pas dérivable (non définitif) ; avec la coupure sur p (coupe p, prop p), il l'est.
+# La phrase de Curry c = (c -> bot) (constante c, règles de dépliage UnfL, UnfR, comme dans
+# axioms_seq_cut_curry.prf) est déclarée formule de coupure (coupe c), mais prop c n'est pas dérivable
+# (non définitif) : la coupure sur c ne s'applique jamais et |- bot n'est pas dérivable (non définitif),
+# alors que axioms_seq_cut_curry.prf le dérive.
+# Les coupures gardées s'éliminent (récurrence de Gentzen sur la formule de coupure, bien fondée ici) : en
+# logique pure elles n'ajoutent aucun théorème ; elles sont nécessaires avec des axiomes non logiques comme
+# Hp, Hpq (esquisse, non vérifiée en détail).
+
+# Calcul G3c (comme axioms_seq_classical.prf) / calcul G3c (as in axioms_seq_classical.prf)
+& M1 ^a ^g (mem a (cons a g) = [*]).
+& M2 ^a ^b ^g (mem a g (mem a (cons b g)) = [*]).
+& S1 ^a ^g (sel a (cons a g) g = [*]).
+& S2 ^a ^b ^g ^h (sel a g h (sel a (cons b g) (cons b h)) = [*]).
+& Ax ^a ^g ^d (mem a g (mem a d (seq g d)) = [*]).
+& BotL ^g ^d (mem bot g (seq g d) = [*]).
+& ImpL ^a ^b ^g ^h ^d (sel (imp a b) g h (seq h (cons a d) (seq (cons b h) d (seq g d))) = [*]).
+& ImpR ^a ^b ^g ^d ^e (sel (imp a b) d e (seq (cons a g) (cons b e) (seq g d)) = [*]).
+& AndL ^a ^b ^g ^h ^d (sel (and a b) g h (seq (cons a (cons b h)) d (seq g d)) = [*]).
+& AndR ^a ^b ^g ^d ^e (sel (and a b) d e (seq g (cons a e) (seq g (cons b e) (seq g d))) = [*]).
+& OrL ^a ^b ^g ^h ^d (sel (or a b) g h (seq (cons a h) d (seq (cons b h) d (seq g d))) = [*]).
+& OrR ^a ^b ^g ^d ^e (sel (or a b) d e (seq g (cons a (cons b e)) (seq g d)) = [*]).
+& NotL ^a ^g ^h ^d (sel (not a) g h (seq h (cons a d) (seq g d)) = [*]).
+& NotR ^a ^g ^d ^e (sel (not a) d e (seq (cons a g) e (seq g d)) = [*]).
+
+# Formules bien fondées / well-founded formulas
+& Pp (prop p = [*]).
+& Pq (prop q = [*]).
+& Pbot (prop bot = [*]).
+& Pimp ^a ^b (prop a (prop b (prop (imp a b))) = [*]).
+
+# Formules de coupure déclarées / declared cut formulas
+& Kp (coupe p = [*]).
+& Kc (coupe c = [*]).
+
+# Niveaux et coupure gardée / levels and guarded cut
+& Up1 ^g ^d (seq g d (seq1 g d) = [*]).
+& Up2 ^g ^d (seq1 g d (seq2 g d) = [*]).
+& Cut1 ^a ^g ^d (coupe a (prop a (seq g (cons a d) (seq (cons a g) d (seq1 g d)))) = [*]).
+& Cut2 ^a ^g ^d (coupe a (prop a (seq1 g (cons a d) (seq1 (cons a g) d (seq2 g d)))) = [*]).
+
+# Phrase de Curry c = (c -> bot) / Curry's sentence c = (c -> bot)
+& UnfL ^g ^h ^d (sel c g h (seq (cons (imp c bot) h) d (seq g d)) = [*]).
+& UnfR ^g ^d ^e (sel c d e (seq g (cons (imp c bot) e) (seq g d)) = [*]).
+
+# Théorie / theory: |- p et p |- q
+& Hp ^g ^d (seq g (cons p d) = [*]).
+& Hpq ^g ^d (seq (cons p g) (cons q d) = [*]).

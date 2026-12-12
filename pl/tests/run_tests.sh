@@ -97,6 +97,15 @@ bc seqc_non         $Q "seq nil (cons (imp (or p q) (and p q)) nil)" --term-dept
 # But sans forme normale (paradoxe de Curry) : erreur, code 2, au lieu d'une lecture sans fin
 bc seqc_curry       $Q "seq nil (cons ((^x (imp (x x) bot)) (^x (imp (x x) bot))) nil)"
 bc but_illisible    axioms_famille.prf "parent (allan"
+bc def_illisible    ../tests/scripts/illisible.prf "q a"
+# Coupure (scripts/axioms_seq_cut_curry.prf : non gardée, paradoxe de Curry ; axioms_seq_cut.prf : gardée par prop)
+Q=../scripts/axioms_seq_cut_curry.prf
+bc cut_curry        $Q "seq2 nil (cons bot nil)" --term-depth 5
+Q=../scripts/axioms_seq_cut.prf
+bc cut_theorie      $Q "seq1 nil (cons q nil)" --term-depth 4
+bc cut_sans         $Q "seq nil (cons q nil)" --term-depth 4
+bc cut_prop_c       $Q "prop c"
+bc cut_garde        $Q "seq2 nil (cons bot nil)" --term-depth 5
 bc non_nat          "$T/axioms_nat.prf" "nat foo"
 bc limite           "$T/axioms_fonction_infinie.prf" "p zero" --max 200
 bc id_ancestor      axioms_famille.prf "ancestor allan eve" --id
@@ -231,6 +240,7 @@ fc why_td           ../scripts/axioms_clauses.prf "thm (imp p1 p2)" --term-depth
 fc why_exclude      ../scripts/safe_logic.prf "imp p1 p2" --term-depth 3 --exclude p2,p3,bot --why
 fc why_magic        axioms_famille.prf "ancestor eve allan" --magic --why
 fc but_sans_forme_normale ../scripts/axioms_seq_classical.prf "seq nil (cons ((^x (imp (x x) bot)) (^x (imp (x x) bot))) nil)"
+fc def_illisible    ../tests/scripts/illisible.prf "q a"
 rm -f "$TMP/ecrit.prf"
 fc ecrit            axioms_famille.prf "grandparent allan charles" --write "$TMP/ecrit.prf"
 if cmp -s "$TMP/ecrit.prf" "$ROOT/tests/expected/forward_chaining/ecrit.prf"; then echo "ok   forward_chaining ecrit (script écrit)"
@@ -312,6 +322,7 @@ eqs why_expand      "$T/axioms_groupe.prf" "inv (inv a)" "a" --no-expand --why
 eqs why_taille      "$T/axioms_groupe.prf" "mul a (mul b (mul a b))" "e" --why --max-size 9 --max 3000
 eqs share_var       "$T/axioms_groupe.prf" "mul (mul a ?x) ?y" "b" --complete --answers 3 --share
 eqs but_sans_forme_normale ../scripts/axioms_seq_classical.prf "a" "(^x (imp (x x) bot)) (^x (imp (x x) bot))"
+eqs def_illisible   ../tests/scripts/illisible.prf "q a" "b"
 rm -f "$TMP/share_ecrit.prf"
 eqs share_ecrit     "$T/axioms_monoide_commutatif.prf" "plus (plus a (plus b c)) (plus (plus d e) (plus a b))" "plus (plus b a) (plus (plus e d) (plus (plus c b) a))" --ordered --share --write "$TMP/share_ecrit.prf"
 if cmp -s "$TMP/share_ecrit.prf" "$ROOT/tests/expected/equational_search/share_ecrit.prf"; then echo "ok   equational_search share_ecrit (script écrit)"

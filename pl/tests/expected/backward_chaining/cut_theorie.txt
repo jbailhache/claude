@@ -1,0 +1,4 @@
+proof (depth 2, 1 passes): $(Kp (Pp ($(Hp nil (cons q nil)) ($(Hpq nil nil) (seq1 nil (cons q nil))))) ; Cut1 p nil (cons q nil))
+faith check: ok
+pl check: ok
+exit code: 0

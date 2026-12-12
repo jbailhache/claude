@@ -1,0 +1,57 @@
+# Curry's paradox in the sequent calculus of axioms_seq_classical.prf, with an UNGUARDED cut.
+# c stands for the self-referential formula c = (c -> bot) (Curry's sentence); as a lambda term,
+# (^x (imp (x x) bot)) (^x (imp (x x) bot)), it has no normal form and cannot be given to the search,
+# so c is a constant with two unfolding rules, UnfL and UnfR: c in a sequent can be replaced by imp c bot.
+# Without cut, |- bot is not derivable (no rule applies), nor c |- bot (each rule removes the formula it
+# decomposes, so c cannot be used twice: c, c |- bot is derivable, c |- bot is not).
+# The cut rule: (G |- A, D), (G, A |- D) |- (G |- D). Here the cut formula is c only, and the nesting of
+# cuts is bounded by levels: seq = without cut, seq1 = one cut on seq sequents, seq2 = a cut on seq1
+# sequents (a cut tried at every call makes the search endless: the contexts grow).
+# With the cut on c, |- bot is derivable: the cut plays the part of contraction.
+#   c |- c, bot (Ax) and c, c |- bot (UnfL, ImpL, Ax, BotL): cut on c gives c |- bot (level 1);
+#   |- c, c, bot (UnfR, ImpR, Ax) and c |- c, bot (Ax): cut on c gives |- c, bot (level 1);
+#   |- c, bot and c |- bot: cut on c gives |- bot (level 2).
+# From python/ (proof found in 0.2 s, checked by faith and pl):
+#   python3 backward_chaining.py ../scripts/axioms_seq_cut_curry.prf "seq2 nil (cons bot nil)" --term-depth 5 --pl ../src/pl-v15
+# See axioms_seq_cut.prf: the same cut guarded by prop A (A well founded) blocks the paradox.
+#
+# ------------------------------------------------------------------------------------------------
+#
+# Paradoxe de Curry dans le calcul des séquents de axioms_seq_classical.prf, avec une coupure NON gardée.
+# c représente la formule autoréférente c = (c -> bot) (phrase de Curry) ; écrite comme terme lambda,
+# (^x (imp (x x) bot)) (^x (imp (x x) bot)), elle n'a pas de forme normale et ne peut pas être donnée à la
+# recherche : c est donc une constante avec deux règles de dépliage, UnfL et UnfR (c remplacé par imp c bot).
+# Sans coupure, |- bot n'est pas dérivable (aucune règle ne s'applique), ni c |- bot (chaque règle retire la
+# formule décomposée : c ne peut pas servir deux fois ; c, c |- bot est dérivable, c |- bot ne l'est pas).
+# Règle de coupure : (G |- A, D), (G, A |- D) |- (G |- D). Ici la formule de coupure est c seulement, et
+# l'imbrication des coupures est bornée par des niveaux : seq = sans coupure, seq1 = une coupure sur des
+# séquents seq, seq2 = une coupure sur des séquents seq1 (une coupure essayée à chaque appel rend la recherche
+# sans fin : les contextes grandissent).
+# Avec la coupure sur c, |- bot est dérivable : la coupure joue le rôle de la contraction (dérivation
+# ci-dessus). Voir axioms_seq_cut.prf : la même coupure gardée par prop A (A bien fondée) bloque le paradoxe.
+
+# Calcul G3c (comme axioms_seq_classical.prf) / calcul G3c (as in axioms_seq_classical.prf)
+& M1 ^a ^g (mem a (cons a g) = [*]).
+& M2 ^a ^b ^g (mem a g (mem a (cons b g)) = [*]).
+& S1 ^a ^g (sel a (cons a g) g = [*]).
+& S2 ^a ^b ^g ^h (sel a g h (sel a (cons b g) (cons b h)) = [*]).
+& Ax ^a ^g ^d (mem a g (mem a d (seq g d)) = [*]).
+& BotL ^g ^d (mem bot g (seq g d) = [*]).
+& ImpL ^a ^b ^g ^h ^d (sel (imp a b) g h (seq h (cons a d) (seq (cons b h) d (seq g d))) = [*]).
+& ImpR ^a ^b ^g ^d ^e (sel (imp a b) d e (seq (cons a g) (cons b e) (seq g d)) = [*]).
+& AndL ^a ^b ^g ^h ^d (sel (and a b) g h (seq (cons a (cons b h)) d (seq g d)) = [*]).
+& AndR ^a ^b ^g ^d ^e (sel (and a b) d e (seq g (cons a e) (seq g (cons b e) (seq g d))) = [*]).
+& OrL ^a ^b ^g ^h ^d (sel (or a b) g h (seq (cons a h) d (seq (cons b h) d (seq g d))) = [*]).
+& OrR ^a ^b ^g ^d ^e (sel (or a b) d e (seq g (cons a (cons b e)) (seq g d)) = [*]).
+& NotL ^a ^g ^h ^d (sel (not a) g h (seq h (cons a d) (seq g d)) = [*]).
+& NotR ^a ^g ^d ^e (sel (not a) d e (seq (cons a g) e (seq g d)) = [*]).
+
+# Dépliage de c = (c -> bot) / unfolding of c = (c -> bot)
+& UnfL ^g ^h ^d (sel c g h (seq (cons (imp c bot) h) d (seq g d)) = [*]).
+& UnfR ^g ^d ^e (sel c d e (seq g (cons (imp c bot) e) (seq g d)) = [*]).
+
+# Niveaux et coupure non gardée sur c / levels and unguarded cut on c
+& Up1 ^g ^d (seq g d (seq1 g d) = [*]).
+& Up2 ^g ^d (seq1 g d (seq2 g d) = [*]).
+& Cut1 ^g ^d (seq g (cons c d) (seq (cons c g) d (seq1 g d)) = [*]).
+& Cut2 ^g ^d (seq1 g (cons c d) (seq1 (cons c g) d (seq2 g d)) = [*]).

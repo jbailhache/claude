@@ -74,7 +74,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `imp p1 p1 --term-depth 4 --exclude p2,p3,bot --shortest` 0,64 s → 0,22 s, `imp ?p ?p` 0,61 s → 0,21 s,
   RPA `?p` profondeur 3 4,4 s → 2,1 s ; recherche de la première preuve un peu plus lente (saturation en plus,
   jusqu'à 1,6 s si elle atteint la limite). `--why` : appel consulté sans fait `no fact (forward saturation)`.
-  Testé par `tests/run_tests.sh` (87 cas, attendus dans `tests/expected/backward_chaining/`, scripts `axioms_famille.prf` et `tests/scripts/`).
+  Testé par `tests/run_tests.sh` (93 cas, attendus dans `tests/expected/backward_chaining/`, scripts `axioms_famille.prf` et `tests/scripts/`).
   Guide d'utilisation : `docs/backward_chaining.md` (anglais) et `docs/backward_chaining_fr.md` (français).
   `forward_chaining.py` : chaînage avant (approche 2) ; mêmes clauses, buts, preuves et options que
   `backward_chaining.py` sauf `--id` (`--pl`, `--trace`, `--max N` faits, `--share`, `--shortest`, `--why`,
@@ -136,7 +136,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   sans collision avec le script. Vérifié par faith ; avec `--pl`, fichier relu par pl suivi (copie seulement)
   d'un contrôle par fait (fait avec variables : instance sur les symboles `v0`… et `$(factN v0 …)`, car pl-v12
   eta-réduit à tort `^v0 (plus zero v0 v0)`). `axioms_clauses.prf` `thm (imp p1 p1)` profondeur 5 : 723 faits, 3 s avec `--pl`.
-  46 cas dans `tests/expected/forward_chaining/` (+ script écrit, 4 fichiers de faits `dump_*.prf`). Exemples :
+  47 cas dans `tests/expected/forward_chaining/` (+ script écrit, 4 fichiers de faits `dump_*.prf`). Exemples :
   `sh tests/forward_chaining_tests.sh [pl-v1x]` (`pl-v15` par défaut ; 23 exemples et le script écrit, attendus
   dans `tests/expected/forward_chaining_examples/` ; aussi lancé par `tests/run_tests.sh` avec la version testée,
   lignes `ok   forward_chaining_tests …`). Guide d'utilisation (syntaxe, exemples, chaque option : syntaxe, quand
@@ -224,7 +224,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   b a` 20000 termes 3,2 → 1,1 s ; somme de 7 termes 1,7 → 0,5 s ; `plus a b = plus a c` 8,5 → 2,5 s ;
   `inv ?x = a --complete` 2000 états 8,7 → 3,8 s ; complétion ordonnée 1,4 → 1,2 s (reste : LPO du test de
   joignabilité close, cache vidé à chaque ordre des variables).
-  Exemples `tests/scripts/axioms_groupe.prf`, `axioms_combinateurs.prf` ; 44 cas dans
+  Exemples `tests/scripts/axioms_groupe.prf`, `axioms_combinateurs.prf` ; 45 cas dans
   `tests/expected/equational_search/` (+ 4 scripts écrits) (`lambda` :
   pas avec `pl-v12`, qui ne calcule pas la conclusion d'une instance d'axiome sous deux lambdas). Guide
   d'utilisation : `docs/equational_search.md` (anglais) et `docs/equational_search_fr.md` (français).
@@ -377,6 +377,18 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `backward_chaining.py`, `forward_chaining.py` et `equational_search.py` finissaient par une trace Python, code 1,
   aussi pour un but aux parenthèses déséquilibrées). Cas `bc seqc_curry`, `bc but_illisible`, et
   `but_sans_forme_normale` pour `fc`, `eqs`, `pv`, `hb`.
+  Définition illisible (parenthèses déséquilibrées) : `bc.ErreurLecture` de `lire_axiomes` interceptée aussi dans
+  `recherche_preuve` des trois programmes (avant : trace Python, code 1) ; cas `def_illisible` pour `bc`, `fc`, `eqs`.
+  Coupure (demande de l'auteur) : `scripts/axioms_seq_cut_curry.prf` : calcul de `axioms_seq_classical.prf`,
+  phrase de Curry `c = (c -> bot)` en constante avec règles de dépliage UnfL/UnfR (le terme lambda n'a pas de
+  forme normale), coupure NON gardée sur `c`, imbrication bornée par niveaux (`seq` sans coupure, `seq1`, `seq2` ;
+  coupure essayée à chaque appel : recherche sans fin) ; `seq2 nil (cons bot nil)` démontré (0,2 s, la coupure
+  remplace la contraction : `c, c |- bot` dérivable, `c |- bot` non sans coupure). `scripts/axioms_seq_cut.prf` :
+  coupure gardée par `prop A` (formule bien fondée : `p`, `q`, `bot`, `imp`) et déclarée par `coupe A` (coupure
+  analytique : avec une formule de coupure variable, `|- q` de `|- p`, `p |- q` : rien en 100 s) ; axiomes de
+  théorie `Hp`, `Hpq` : `seq1 nil (cons q nil)` démontré, `seq` sans coupure : non ; `coupe c` déclarée mais
+  `prop c` : non, donc `seq2 nil (cons bot nil)` : non définitif. Élimination des coupures gardées (récurrence sur la
+  formule de coupure) : esquisse, non vérifiée. 5 cas `bc cut_*`.
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
   (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` / `pl-v15` (ajoute un test de `-p`). Sorties
   attendues dans `tests/expected/`, remplacées par `tests/expected/<version>/` quand il existe (`pl-v15`

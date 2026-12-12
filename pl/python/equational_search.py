@@ -1447,7 +1447,10 @@ def recherche_preuve(fichier, l_txt, r_txt, opts=None):
         print('--write: the output file must differ from the input script'); return res.fin(2)
     with open(fichier) as f:
         texte_script = f.read()
-    axiomes = bc.lire_axiomes(texte_script)
+    try:
+        axiomes = bc.lire_axiomes(texte_script)
+    except bc.ErreurLecture as e:
+        print('error: %s (%s)' % (e, fichier)); return res.fin(2)
     # axiomes qui ne sont pas des equations : pas utilises par la reecriture (sauf chainage arriere d'abord)
     res.ignores = [nom for nom, t in axiomes if en_equation(nom, t) is None]
     try:

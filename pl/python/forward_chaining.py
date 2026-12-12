@@ -1027,8 +1027,11 @@ def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
         print('--write: the output file must differ from the input script'); return res.fin(2)
     if opts['dump'] and os.path.exists(opts['dump']) and os.path.samefile(opts['dump'], fichier):
         print('--dump: the output file must differ from the input script'); return res.fin(2)
-    with open(fichier) as f:
-        axiomes = bc.lire_axiomes(f.read())
+    try:
+        with open(fichier) as f:
+            axiomes = bc.lire_axiomes(f.read())
+    except bc.ErreurLecture as e:
+        print('error: %s (%s)' % (e, fichier)); return res.fin(2)
     clauses = []
     for nom, t in axiomes:
         c = bc.en_clause(nom, t)

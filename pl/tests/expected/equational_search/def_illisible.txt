@@ -1,0 +1,2 @@
+error: definition B cannot be read (unbalanced parentheses?): ^x (q x (p = [*]) (../tests/scripts/illisible.prf)
+exit code: 2
