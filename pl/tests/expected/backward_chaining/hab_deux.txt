@@ -1,0 +1,10 @@
+answer 1: chk nil (lam (lam (var z))) (arr p (arr p p))   (M = lam (lam (var z)))
+proof (depth 5): $($($($($(Nth1 p (cons p nil)) (syn (cons p (cons p nil)) (var z) p) ; SVar (cons p (cons p nil)) z p) (chk (cons p (cons p nil)) (var z) p) ; CSyn (cons p (cons p nil)) (var z) p) (chk (cons p nil) (lam (var z)) (arr p p)) ; CLam (cons p nil) (var z) p p) (chk nil (lam (lam (var z))) (arr p (arr p p))) ; CLam nil (lam (var z)) p (arr p p))
+faith check: ok
+pl check: ok
+answer 2: chk nil (lam (lam (var (s z)))) (arr p (arr p p))   (M = lam (lam (var (s z))))
+proof (depth 6): $($($($($($(Nth1 p nil) (nth (cons p (cons p nil)) (s z) p) ; Nth2 p p (cons p nil) z) (syn (cons p (cons p nil)) (var (s z)) p) ; SVar (cons p (cons p nil)) (s z) p) (chk (cons p (cons p nil)) (var (s z)) p) ; CSyn (cons p (cons p nil)) (var (s z)) p) (chk (cons p nil) (lam (var (s z))) (arr p p)) ; CLam (cons p nil) (var (s z)) p p) (chk nil (lam (lam (var (s z)))) (arr p (arr p p))) ; CLam nil (lam (var (s z))) p (arr p p))
+faith check: ok
+pl check: ok
+2 answer(s), full list (tabling complete: 1977 calls, 11 answers, 2 passes)
+exit code: 0

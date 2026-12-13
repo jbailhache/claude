@@ -125,6 +125,19 @@ bc ens_russell      $Q "seq nil (cons (in R R) nil)" --term-depth 6
 bc ens_prop_russell $Q "prop (in R R)"
 bc ens_coupe_gardee $Q "seq2 nil (cons bot nil)" --term-depth 6
 bc ens_coupe_libre  $Q "useq2 nil (cons bot nil)" --term-depth 6
+# Lambda-calcul simplement typé (scripts/axioms_types.prf) : typage, inférence, recherche de termes normaux
+Q=../scripts/axioms_types.prf
+bc typ_id           $Q "type nil (lam (var z)) (arr p p)" --term-depth 5
+bc typ_k            $Q "type nil (lam (lam (var (s z)))) ?T" --term-depth 5
+bc typ_s            $Q "type nil (lam (lam (lam (app (app (var (s (s z))) (var z)) (app (var (s z)) (var z)))))) ?T" --term-depth 6
+bc typ_delta        $Q "type nil (lam (app (var z) (var z))) ?T" --term-depth 6
+bc typ_plus         $Q "type nil (lam (lam (iter (var (s z)) (var z) (lam (succ (var z)))))) ?T" --term-depth 7
+bc typ_erreur       $Q "type nil (succ (lam (var z))) ?T" --term-depth 5
+bc hab_k            $Q "chk nil ?M (arr p (arr q p))" --term-depth 5
+bc hab_prod         $Q "chk nil ?M (arr (prod p q) (prod q p))" --term-depth 5
+bc hab_deux         $Q "chk nil ?M (arr p (arr p p))" --term-depth 5
+bc hab_peirce       $Q "chk nil ?M (arr (arr (arr p q) p) p)" --term-depth 5
+bc chk_s            $Q "chk nil (lam (lam (lam (app (app (var (s (s z))) (var z)) (app (var (s z)) (var z)))))) (arr (arr p (arr q r)) (arr (arr p q) (arr p r)))" --term-depth 9
 bc non_nat          "$T/axioms_nat.prf" "nat foo"
 bc limite           "$T/axioms_fonction_infinie.prf" "p zero" --max 200
 bc id_ancestor      axioms_famille.prf "ancestor allan eve" --id

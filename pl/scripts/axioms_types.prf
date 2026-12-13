@@ -1,0 +1,125 @@
+# Simply typed lambda calculus (with products, sums, unit, empty type and natural numbers), as Horn clauses.
+# Object terms are first-order data with de Bruijn indices: var n (n = z, s z, s (s z), ...: the n-th
+# enclosing lam), lam m, app m n, pair m n, fst m, snd m, inl m, inr m, case m n p (n and p bind one
+# variable), unit, abort m, zero, succ m, iter m n p (p applied m times to n). Names cannot be used: the
+# search would unify two different bound names. Types: arr a b (a -> b), prod a b, sum a b, top, bot, nat,
+# and any atom (p, q, r). A context G is a list of types (nil, cons a g): the type of var n is its n-th
+# element.
+# Two sets of rules:
+# - type G M A: typing of any term (Curry style: lam carries no type). For type checking (M and A given)
+#   and type inference (A = ?T: the answer is the principal type, its type variables written _1, _2...).
+# - chk G M A and syn G M A: bidirectional typing of normal terms only (syn: variables and eliminations,
+#   whose type is read from the context; chk: introductions, checked against the given type). For proof
+#   search through Curry-Howard: a normal term M of type A is a proof of the formula A in intuitionistic
+#   logic (arr = implication, prod = and, sum = or, bot = false); every inhabited type has a normal
+#   term, so "0 answers, full list" means the formula is not provable. With type instead of chk, the
+#   search for a term explodes (app, fst, snd introduce unknown types): nothing in 40 s for p -> p.
+# Limits: finding a term of type S, (p -> q -> r) -> (p -> q) -> p -> r, needs --term-depth 9 and reaches
+# the limit (2,000,000 calls in 110 s; forward_chaining.py --magic: 100,000 facts + demands); the term
+# itself is checked at once (last example). No recursion
+# beyond primitive iteration; no polymorphism, no dependent types.
+# Examples (from python/; --pl ../src/pl-v15 also checks with pl; each answer in less than 0.5 s):
+#   type checking, identity: lam x. x : p -> p:
+#     python3 backward_chaining.py ../scripts/axioms_types.prf "type nil (lam (var z)) (arr p p)" --term-depth 5
+#   type inference (principal type), K = lam x. lam y. x:
+#     python3 backward_chaining.py ../scripts/axioms_types.prf "type nil (lam (lam (var (s z)))) ?T" --term-depth 5
+#   type inference, S = lam x. lam y. lam z. x z (y z):
+#     python3 backward_chaining.py ../scripts/axioms_types.prf "type nil (lam (lam (lam (app (app (var (s (s z))) (var z)) (app (var (s z)) (var z)))))) ?T" --term-depth 6
+#   lam x. x x has no type (0 answers, full list):
+#     python3 backward_chaining.py ../scripts/axioms_types.prf "type nil (lam (app (var z) (var z))) ?T" --term-depth 6
+#   a program: addition by iteration, lam m. lam n. iter m n succ : nat -> nat -> nat:
+#     python3 backward_chaining.py ../scripts/axioms_types.prf "type nil (lam (lam (iter (var (s z)) (var z) (lam (succ (var z)))))) ?T" --term-depth 7
+#   a type error, succ (lam x. x): 0 answers:
+#     python3 backward_chaining.py ../scripts/axioms_types.prf "type nil (succ (lam (var z))) ?T" --term-depth 5
+#   proof search = finding a normal term of a type (Curry-Howard): p -> q -> p:
+#     python3 backward_chaining.py ../scripts/axioms_types.prf "chk nil ?M (arr p (arr q p))" --term-depth 5
+#   p and q -> q and p:
+#     python3 backward_chaining.py ../scripts/axioms_types.prf "chk nil ?M (arr (prod p q) (prod q p))" --term-depth 5
+#   all the normal terms of p -> p -> p (2 answers, full list):
+#     python3 backward_chaining.py ../scripts/axioms_types.prf "chk nil ?M (arr p (arr p p))" --term-depth 5
+#   Peirce's law has no term (0 answers, full list): it is not intuitionistic:
+#     python3 backward_chaining.py ../scripts/axioms_types.prf "chk nil ?M (arr (arr (arr p q) p) p)" --term-depth 5
+#   checking the normal term S against its type:
+#     python3 backward_chaining.py ../scripts/axioms_types.prf "chk nil (lam (lam (lam (app (app (var (s (s z))) (var z)) (app (var (s z)) (var z)))))) (arr (arr p (arr q r)) (arr (arr p q) (arr p r)))" --term-depth 9
+#
+# ------------------------------------------------------------------------------------------------
+#
+# Lambda-calcul simplement typé (avec produits, sommes, unité, type vide et entiers naturels), en clauses de
+# Horn. Les termes objets sont des données du premier ordre avec indices de De Bruijn : var n (n = z, s z,
+# s (s z), ... : le n-ième lam englobant), lam m, app m n, pair m n, fst m, snd m, inl m, inr m, case m n p
+# (n et p lient une variable), unit, abort m, zero, succ m, iter m n p (p appliqué m fois à n). Pas de noms :
+# la recherche unifierait deux noms liés différents. Types : arr a b (a -> b), prod a b, sum a b, top, bot,
+# nat, et n'importe quel atome (p, q, r). Un contexte G est une liste de types : le type de var n est son
+# n-ième élément.
+# Deux jeux de règles :
+# - type G M A : typage de n'importe quel terme (à la Curry : lam ne porte pas de type). Pour la
+#   vérification (M et A donnés) et l'inférence (A = ?T : la réponse est le type principal, variables de
+#   type écrites _1, _2...).
+# - chk G M A et syn G M A : typage bidirectionnel des termes normaux seulement (syn : variables et
+#   éliminations, dont le type se lit dans le contexte ; chk : introductions, vérifiées contre le type donné).
+#   Pour la recherche de preuve par Curry-Howard : un terme normal M de type A est une preuve de la formule A
+#   en logique intuitionniste (arr = implication, prod = et, sum = ou, bot = faux) ; tout type habité a un
+#   terme normal, donc « 0 answers, full list » signifie que la formule n'est pas démontrable. Avec type au
+#   lieu de chk, la recherche d'un terme explose (app, fst, snd introduisent des types inconnus) : rien en
+#   40 s pour p -> p.
+# Limites : trouver un terme de type S, (p -> q -> r) -> (p -> q) -> p -> r, demande --term-depth 9 et atteint
+# la limite (2 000 000 appels en 110 s ; forward_chaining.py --magic : 100 000 faits + demandes) ; le terme
+# lui-même est vérifié aussitôt (dernier exemple). Pas de récursion au-delà de l'itération primitive, pas de
+# polymorphisme, pas de types dépendants.
+# Exemples (depuis python/ ; --pl ../src/pl-v15 vérifie aussi avec pl ; chaque réponse en moins de 0,5 s) :
+#   vérification de type, identité : lam x. x : p -> p :
+#     python3 backward_chaining.py ../scripts/axioms_types.prf "type nil (lam (var z)) (arr p p)" --term-depth 5
+#   inférence de type (type principal), K = lam x. lam y. x :
+#     python3 backward_chaining.py ../scripts/axioms_types.prf "type nil (lam (lam (var (s z)))) ?T" --term-depth 5
+#   inférence de type, S = lam x. lam y. lam z. x z (y z) :
+#     python3 backward_chaining.py ../scripts/axioms_types.prf "type nil (lam (lam (lam (app (app (var (s (s z))) (var z)) (app (var (s z)) (var z)))))) ?T" --term-depth 6
+#   lam x. x x n'a pas de type (0 réponse, liste complète) :
+#     python3 backward_chaining.py ../scripts/axioms_types.prf "type nil (lam (app (var z) (var z))) ?T" --term-depth 6
+#   un programme : addition par itération, lam m. lam n. iter m n succ : nat -> nat -> nat :
+#     python3 backward_chaining.py ../scripts/axioms_types.prf "type nil (lam (lam (iter (var (s z)) (var z) (lam (succ (var z)))))) ?T" --term-depth 7
+#   une erreur de type, succ (lam x. x) : 0 réponse :
+#     python3 backward_chaining.py ../scripts/axioms_types.prf "type nil (succ (lam (var z))) ?T" --term-depth 5
+#   recherche de preuve = trouver un terme normal d'un type (Curry-Howard) : p -> q -> p :
+#     python3 backward_chaining.py ../scripts/axioms_types.prf "chk nil ?M (arr p (arr q p))" --term-depth 5
+#   p et q -> q et p :
+#     python3 backward_chaining.py ../scripts/axioms_types.prf "chk nil ?M (arr (prod p q) (prod q p))" --term-depth 5
+#   tous les termes normaux de p -> p -> p (2 réponses, liste complète) :
+#     python3 backward_chaining.py ../scripts/axioms_types.prf "chk nil ?M (arr p (arr p p))" --term-depth 5
+#   la loi de Peirce n'a pas de terme (0 réponse, liste complète) : elle n'est pas intuitionniste :
+#     python3 backward_chaining.py ../scripts/axioms_types.prf "chk nil ?M (arr (arr (arr p q) p) p)" --term-depth 5
+#   vérification du terme normal S contre son type :
+#     python3 backward_chaining.py ../scripts/axioms_types.prf "chk nil (lam (lam (lam (app (app (var (s (s z))) (var z)) (app (var (s z)) (var z)))))) (arr (arr p (arr q r)) (arr (arr p q) (arr p r)))" --term-depth 9
+
+# Contexte : nth G n A, le n-ième type de G est A / context: nth G n A, the n-th type of G is A
+& Nth1 ^a ^g (nth (cons a g) z a = [*]).
+& Nth2 ^a ^b ^g ^n (nth g n a (nth (cons b g) (s n) a) = [*]).
+
+# Typage de tous les termes / typing of all terms
+& Var ^g ^n ^a (nth g n a (type g (var n) a) = [*]).
+& Abs ^g ^m ^a ^b (type (cons a g) m b (type g (lam m) (arr a b)) = [*]).
+& App ^g ^m ^n ^a ^b (type g m (arr a b) (type g n a (type g (app m n) b)) = [*]).
+& Pair ^g ^m ^n ^a ^b (type g m a (type g n b (type g (pair m n) (prod a b))) = [*]).
+& Fst ^g ^m ^a ^b (type g m (prod a b) (type g (fst m) a) = [*]).
+& Snd ^g ^m ^a ^b (type g m (prod a b) (type g (snd m) b) = [*]).
+& Inl ^g ^m ^a ^b (type g m a (type g (inl m) (sum a b)) = [*]).
+& Inr ^g ^m ^a ^b (type g m b (type g (inr m) (sum a b)) = [*]).
+& Case ^g ^m ^n ^p ^a ^b ^c (type g m (sum a b) (type (cons a g) n c (type (cons b g) p c (type g (case m n p) c))) = [*]).
+& Unit ^g (type g unit top = [*]).
+& Abort ^g ^m ^a (type g m bot (type g (abort m) a) = [*]).
+& Zero ^g (type g zero nat = [*]).
+& Succ ^g ^m (type g m nat (type g (succ m) nat) = [*]).
+& Iter ^g ^m ^n ^p ^a (type g m nat (type g n a (type g p (arr a a) (type g (iter m n p) a))) = [*]).
+
+# Typage bidirectionnel des termes normaux / bidirectional typing of normal terms
+& SVar ^g ^n ^a (nth g n a (syn g (var n) a) = [*]).
+& SApp ^g ^m ^n ^a ^b (syn g m (arr a b) (chk g n a (syn g (app m n) b)) = [*]).
+& SFst ^g ^m ^a ^b (syn g m (prod a b) (syn g (fst m) a) = [*]).
+& SSnd ^g ^m ^a ^b (syn g m (prod a b) (syn g (snd m) b) = [*]).
+& CLam ^g ^m ^a ^b (chk (cons a g) m b (chk g (lam m) (arr a b)) = [*]).
+& CPair ^g ^m ^n ^a ^b (chk g m a (chk g n b (chk g (pair m n) (prod a b))) = [*]).
+& CInl ^g ^m ^a ^b (chk g m a (chk g (inl m) (sum a b)) = [*]).
+& CInr ^g ^m ^a ^b (chk g m b (chk g (inr m) (sum a b)) = [*]).
+& CCase ^g ^m ^n ^p ^a ^b ^c (syn g m (sum a b) (chk (cons a g) n c (chk (cons b g) p c (chk g (case m n p) c))) = [*]).
+& CAbort ^g ^m ^c (syn g m bot (chk g (abort m) c) = [*]).
+& CUnit ^g (chk g unit top = [*]).
+& CSyn ^g ^m ^a (syn g m a (chk g m a) = [*]).

@@ -1,0 +1,6 @@
+answer 1: chk nil (lam (lam (var (s z)))) (arr p (arr q p))   (M = lam (lam (var (s z))))
+proof (depth 6): $($($($($($(Nth1 p nil) (nth (cons q (cons p nil)) (s z) p) ; Nth2 p q (cons p nil) z) (syn (cons q (cons p nil)) (var (s z)) p) ; SVar (cons q (cons p nil)) (s z) p) (chk (cons q (cons p nil)) (var (s z)) p) ; CSyn (cons q (cons p nil)) (var (s z)) p) (chk (cons p nil) (lam (var (s z))) (arr q p)) ; CLam (cons p nil) (var (s z)) q p) (chk nil (lam (lam (var (s z)))) (arr p (arr q p))) ; CLam nil (lam (var (s z))) p (arr q p))
+faith check: ok
+pl check: ok
+1 answer(s), full list (tabling complete: 1977 calls, 6 answers, 2 passes)
+exit code: 0

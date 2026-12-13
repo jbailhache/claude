@@ -74,7 +74,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `imp p1 p1 --term-depth 4 --exclude p2,p3,bot --shortest` 0,64 s → 0,22 s, `imp ?p ?p` 0,61 s → 0,21 s,
   RPA `?p` profondeur 3 4,4 s → 2,1 s ; recherche de la première preuve un peu plus lente (saturation en plus,
   jusqu'à 1,6 s si elle atteint la limite). `--why` : appel consulté sans fait `no fact (forward saturation)`.
-  Testé par `tests/run_tests.sh` (108 cas, attendus dans `tests/expected/backward_chaining/`, scripts `axioms_famille.prf` et `tests/scripts/`).
+  Testé par `tests/run_tests.sh` (119 cas, attendus dans `tests/expected/backward_chaining/`, scripts `axioms_famille.prf` et `tests/scripts/`).
   Guide d'utilisation : `docs/backward_chaining.md` (anglais) et `docs/backward_chaining_fr.md` (français).
   `forward_chaining.py` : chaînage avant (approche 2) ; mêmes clauses, buts, preuves et options que
   `backward_chaining.py` sauf `--id` (`--pl`, `--trace`, `--max N` faits, `--share`, `--shortest`, `--why`,
@@ -409,6 +409,17 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   40 s), distributivité, `diff`, vide, tiers exclu ; « non » définitif : `union` inclus dans `inter`, `|- R dans R`,
   `|- non (R dans R)`, `prop (in R R)`, `|- bot` avec coupure gardée ; coupure non gardée : `|- bot` (paradoxe de
   Russell, preuve vérifiée par faith, pl-v15, pl-v12). 8 cas `bc ens_*`.
+  `scripts/axioms_types.prf` (demande de l'auteur) : lambda-calcul simplement typé (`arr`, `prod`, `sum`, `top`,
+  `bot`, `nat`) ; termes objets au premier ordre avec indices de De Bruijn (`var z`, `var (s z)`, `lam m`, `app m n`,
+  `pair`, `fst`, `snd`, `inl`, `inr`, `case`, `unit`, `abort`, `zero`, `succ`, `iter`) : avec des noms, la recherche
+  unifierait deux noms liés différents ; contexte = liste de types (`nth`). `type G M A` (tous les termes, à la
+  Curry) : vérification et inférence (`?T` : type principal, `_1`, `_2`), `lam x. x x` et `succ (lam x. x)` sans type
+  (liste complète). `chk`/`syn` (typage bidirectionnel des termes normaux) : recherche de terme = recherche de preuve
+  (Curry-Howard) ; K, `p et q -> q et p`, les 2 termes normaux de `p -> p -> p` trouvés (≤ 0,5 s) ; Peirce : 0
+  réponse, liste complète. Avec `type`, la recherche d'un terme explose (rien en 40 s pour `p -> p`). Limites :
+  un terme de type S demande la profondeur 9 et atteint la limite (2 000 000 appels, 110 s ; `--magic` : 100 000) ;
+  `p ou q -> q ou p` 5,3 s, `non p -> p -> q` profondeur 7 13 s ; le terme S est vérifié aussitôt par `chk`.
+  11 cas `bc typ_*`, `hab_*`, `chk_s`.
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
   (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` / `pl-v15` (ajoute un test de `-p`). Sorties
   attendues dans `tests/expected/`, remplacées par `tests/expected/<version>/` quand il existe (`pl-v15`

@@ -1,0 +1,7 @@
+answer 1: type nil (lam (lam (var (s z)))) (arr _1 (arr _2 _1))   (T = arr _1 (arr _2 _1))
+(_1, _2: any value; proof given for [*])
+proof (depth 5): $($($($($(Nth1 [*] nil) (nth (cons [*] (cons [*] nil)) (s z) [*]) ; Nth2 [*] [*] (cons [*] nil) z) (type (cons [*] (cons [*] nil)) (var (s z)) [*]) ; Var (cons [*] (cons [*] nil)) (s z) [*]) (type (cons [*] nil) (lam (var (s z))) (arr [*] [*])) ; Abs (cons [*] nil) (var (s z)) [*] [*]) (type nil (lam (lam (var (s z)))) (arr [*] (arr [*] [*]))) ; Abs nil (lam (var (s z))) [*] (arr [*] [*]))
+faith check: ok
+pl check: ok
+1 answer(s), full list (tabling complete: 5 calls, 5 answers, 2 passes)
+exit code: 0

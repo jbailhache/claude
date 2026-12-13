@@ -1,0 +1,4 @@
+proof (depth 3, 1 passes): $($($(Nth1 p nil) (type (cons p nil) (var z) p) ; Var (cons p nil) z p) (type nil (lam (var z)) (arr p p)) ; Abs nil (var z) p p)
+faith check: ok
+pl check: ok
+exit code: 0

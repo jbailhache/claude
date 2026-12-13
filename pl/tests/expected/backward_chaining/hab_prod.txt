@@ -1,0 +1,6 @@
+answer 1: chk nil (lam (pair (snd (var z)) (fst (var z)))) (arr (prod p q) (prod q p))   (M = lam (pair (snd (var z)) (fst (var z))))
+proof (depth 6): $($($($($($(Nth1 (prod p q) nil) (syn (cons (prod p q) nil) (var z) (prod p q)) ; SVar (cons (prod p q) nil) z (prod p q)) (syn (cons (prod p q) nil) (snd (var z)) q) ; SSnd (cons (prod p q) nil) (var z) p q) (chk (cons (prod p q) nil) (snd (var z)) q) ; CSyn (cons (prod p q) nil) (snd (var z)) q) ($($($($(Nth1 (prod p q) nil) (syn (cons (prod p q) nil) (var z) (prod p q)) ; SVar (cons (prod p q) nil) z (prod p q)) (syn (cons (prod p q) nil) (fst (var z)) p) ; SFst (cons (prod p q) nil) (var z) p q) (chk (cons (prod p q) nil) (fst (var z)) p) ; CSyn (cons (prod p q) nil) (fst (var z)) p) (chk (cons (prod p q) nil) (pair (snd (var z)) (fst (var z))) (prod q p))) ; CPair (cons (prod p q) nil) (snd (var z)) (fst (var z)) q p) (chk nil (lam (pair (snd (var z)) (fst (var z)))) (arr (prod p q) (prod q p))) ; CLam nil (pair (snd (var z)) (fst (var z))) (prod p q) (prod q p))
+faith check: ok
+pl check: ok
+1 answer(s), full list (tabling complete: 1736 calls, 10 answers, 2 passes)
+exit code: 0
