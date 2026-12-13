@@ -1,0 +1,4 @@
+proof (depth 5, 1 passes): $($($(S1 (imp (or p (imp p bot)) bot) nil) ($($($(S1 (imp (imp p bot) bot) nil) (sel (imp (imp p bot) bot) (cons (imp p bot) (cons (imp (imp p bot) bot) nil)) (cons (imp p bot) nil)) ; S2 (imp (imp p bot) bot) (imp p bot) (cons (imp (imp p bot) bot) nil) nil) ($(M1 (imp p bot) nil) ($($(M1 bot (cons (imp p bot) nil)) (seq (cons bot (cons (imp p bot) nil)) bot) ; Ax bot (cons bot (cons (imp p bot) nil))) (seq (cons (imp p bot) (cons (imp (imp p bot) bot) nil)) bot))) ; ImpLMp (imp p bot) bot (cons (imp p bot) (cons (imp (imp p bot) bot) nil)) (cons (imp p bot) nil) bot) (seq (cons (imp (or p (imp p bot)) bot) nil) bot)) ; ImpLOr p (imp p bot) bot (cons (imp (or p (imp p bot)) bot) nil) nil bot) (seq nil (imp (imp (or p (imp p bot)) bot) bot)) ; ImpR (imp (or p (imp p bot)) bot) bot nil)
+faith check: ok
+pl check: ok
+exit code: 0

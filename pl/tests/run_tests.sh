@@ -106,6 +106,15 @@ bc cut_theorie      $Q "seq1 nil (cons q nil)" --term-depth 4
 bc cut_sans         $Q "seq nil (cons q nil)" --term-depth 4
 bc cut_prop_c       $Q "prop c"
 bc cut_garde        $Q "seq2 nil (cons bot nil)" --term-depth 5
+# Logique intuitionniste, G4ip de Dyckhoff (scripts/axioms_seq_intuitionistic.prf) : une seule conclusion
+Q=../scripts/axioms_seq_intuitionistic.prf
+bc ipc_as           $Q "seq nil (imp (imp p (imp q r)) (imp (imp p q) (imp p r)))" --term-depth 6
+bc ipc_nn_tiers     $Q "seq nil (imp (imp (or p (imp p bot)) bot) bot)" --term-depth 6
+bc ipc_demorgan     $Q "seq nil (imp (imp (or p q) bot) (and (imp p bot) (imp q bot)))" --term-depth 6
+bc ipc_hyp          $Q "seq (cons (or p q) (cons (imp p r) (cons (imp q r) nil))) r" --term-depth 6
+bc ipc_tiers        $Q "seq nil (or p (imp p bot))" --term-depth 6
+bc ipc_peirce       $Q "seq nil (imp (imp (imp p q) p) p)" --term-depth 6
+bc ipc_dummett      $Q "seq nil (or (imp p q) (imp q p))" --term-depth 6
 bc non_nat          "$T/axioms_nat.prf" "nat foo"
 bc limite           "$T/axioms_fonction_infinie.prf" "p zero" --max 200
 bc id_ancestor      axioms_famille.prf "ancestor allan eve" --id

@@ -74,7 +74,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `imp p1 p1 --term-depth 4 --exclude p2,p3,bot --shortest` 0,64 s → 0,22 s, `imp ?p ?p` 0,61 s → 0,21 s,
   RPA `?p` profondeur 3 4,4 s → 2,1 s ; recherche de la première preuve un peu plus lente (saturation en plus,
   jusqu'à 1,6 s si elle atteint la limite). `--why` : appel consulté sans fait `no fact (forward saturation)`.
-  Testé par `tests/run_tests.sh` (93 cas, attendus dans `tests/expected/backward_chaining/`, scripts `axioms_famille.prf` et `tests/scripts/`).
+  Testé par `tests/run_tests.sh` (100 cas, attendus dans `tests/expected/backward_chaining/`, scripts `axioms_famille.prf` et `tests/scripts/`).
   Guide d'utilisation : `docs/backward_chaining.md` (anglais) et `docs/backward_chaining_fr.md` (français).
   `forward_chaining.py` : chaînage avant (approche 2) ; mêmes clauses, buts, preuves et options que
   `backward_chaining.py` sauf `--id` (`--pl`, `--trace`, `--max N` faits, `--share`, `--shortest`, `--why`,
@@ -389,6 +389,15 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   théorie `Hp`, `Hpq` : `seq1 nil (cons q nil)` démontré, `seq` sans coupure : non ; `coupe c` déclarée mais
   `prop c` : non, donc `seq2 nil (cons bot nil)` : non définitif. Élimination des coupures gardées (récurrence sur la
   formule de coupure) : esquisse, non vérifiée. 5 cas `bc cut_*`.
+  `scripts/axioms_seq_intuitionistic.prf` (demande de l'auteur) : logique intuitionniste, G4ip de Dyckhoff (LJT,
+  1992) ; `seq G C` à UNE conclusion (formule, pas liste), `|- F` = `seq nil F` ; `imp`, `and`, `or`, `bot` (non A =
+  `imp A bot`) ; implication à gauche selon l'antécédent (ImpLMp : modus ponens, A quelconque dans le contexte, Dyckhoff
+  le veut atomique ; ImpLBot, ImpLAnd, ImpLOr, ImpLImp) ; formule décomposée retirée, pas de contraction ni de contrôle
+  de boucle. `--term-depth 6` : AK, AS, `p -> non non p`, non non (tiers exclu), contraposée, triple négation, De
+  Morgan (non (p ou q) -> …), distributivité, non non Peirce, hypothèses démontrés (≤ 0,08 s) ; tiers exclu,
+  double négation, Peirce, contraposée inverse, De Morgan (non (p et q) -> non p ou non q), Dummett : « non »
+  définitif (tous démontrés par `axioms_seq_classical.prf`). `prove.py` : De Morgan essai 2 (10 s), Dummett « non »
+  à l'essai 1. 7 cas `bc ipc_*`.
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
   (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` / `pl-v15` (ajoute un test de `-p`). Sorties
   attendues dans `tests/expected/`, remplacées par `tests/expected/<version>/` quand il existe (`pl-v15`

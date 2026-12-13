@@ -1,0 +1,108 @@
+# Intuitionistic propositional logic written as a sequent calculus: Dyckhoff's G4ip (also called LJT,
+# "Contraction-free sequent calculi for intuitionistic logic", 1992). Only rules, no axiom schema.
+# Connectives: imp (implication), and, or, bot (false); not A is written imp A bot.
+# Notation: nil is the empty list, cons x l the list l preceded by x. seq G C is the sequent G |- C:
+# hypotheses G (a list), ONE conclusion C (a formula, not a list: this is what makes the logic
+# intuitionistic; axioms_seq_classical.prf has a list of conclusions). |- F is written seq nil F.
+# Rules (G' is G without the decomposed formula):
+# - Ax: A in G |- (G |- A); BotL: bot in G |- (G |- C);
+# - AndR: (G |- A), (G |- B) |- (G |- A and B); AndL: (G', A, B |- C) |- (G |- C);
+# - OrR1: (G |- A) |- (G |- A or B); OrR2: (G |- B) |- (G |- A or B);
+#   OrL: (G', A |- C), (G', B |- C) |- (G |- C);
+# - ImpR: (G, A |- B) |- (G |- A -> B);
+# - implication on the left, A -> D in G, by the form of A (this is what G4ip adds to LJ):
+#   ImpLMp: A in G' and (G', D |- C) |- (G |- C) (modus ponens; Dyckhoff asks A atomic, any A is also sound);
+#   ImpLBot: A = bot: (G' |- C) |- (G |- C);
+#   ImpLAnd: A = A1 and A2: (G', A1 -> (A2 -> D) |- C) |- (G |- C);
+#   ImpLOr: A = A1 or A2: (G', A1 -> D, A2 -> D |- C) |- (G |- C);
+#   ImpLImp: A = A1 -> A2: (G', A2 -> D |- A1 -> A2), (G', D |- C) |- (G |- C).
+# Each rule removes the formula it decomposes (sel) and its premises are smaller for Dyckhoff's weight:
+# no contraction, no loop check, and the backward search always ends. With a large enough --term-depth
+# (6 for the examples: too small, the search does not fail fast but slows down), "no proof (tabling
+# complete ...)" is a definitive no: the formula is not an intuitionistic theorem.
+# Examples (from python/; --pl ../src/pl-v15 also checks with pl; all answers in less than 0.1 s):
+#   S axiom (AS):
+#     python3 backward_chaining.py ../scripts/axioms_seq_intuitionistic.prf "seq nil (imp (imp p (imp q r)) (imp (imp p q) (imp p r)))" --term-depth 6
+#   double negation of the excluded middle, not not (p or not p):
+#     python3 backward_chaining.py ../scripts/axioms_seq_intuitionistic.prf "seq nil (imp (imp (or p (imp p bot)) bot) bot)" --term-depth 6
+#   De Morgan, not (p or q) -> (not p and not q):
+#     python3 backward_chaining.py ../scripts/axioms_seq_intuitionistic.prf "seq nil (imp (imp (or p q) bot) (and (imp p bot) (imp q bot)))" --term-depth 6
+#   with hypotheses: p or q, p -> r, q -> r |- r:
+#     python3 backward_chaining.py ../scripts/axioms_seq_intuitionistic.prf "seq (cons (or p q) (cons (imp p r) (cons (imp q r) nil))) r" --term-depth 6
+#   classical theorems that are not intuitionistic (definitive no, exit code 1):
+#     excluded middle:   python3 backward_chaining.py ../scripts/axioms_seq_intuitionistic.prf "seq nil (or p (imp p bot))" --term-depth 6
+#     double negation:   python3 backward_chaining.py ../scripts/axioms_seq_intuitionistic.prf "seq nil (imp (imp (imp p bot) bot) p)" --term-depth 6
+#     Peirce's law:      python3 backward_chaining.py ../scripts/axioms_seq_intuitionistic.prf "seq nil (imp (imp (imp p q) p) p)" --term-depth 6
+#     De Morgan, not (p and q) -> (not p or not q):
+#                        python3 backward_chaining.py ../scripts/axioms_seq_intuitionistic.prf "seq nil (imp (imp (and p q) bot) (or (imp p bot) (imp q bot)))" --term-depth 6
+#     (p -> q) or (q -> p) (Dummett):
+#                        python3 backward_chaining.py ../scripts/axioms_seq_intuitionistic.prf "seq nil (or (imp p q) (imp q p))" --term-depth 6
+#   (all of them are proved by axioms_seq_classical.prf, written there seq nil (cons F nil)).
+#   prove.py chooses the depth: python3 prove.py ../scripts/axioms_seq_intuitionistic.prf "seq nil (or (imp p q) (imp q p))"
+#
+# ------------------------------------------------------------------------------------------------
+#
+# Logique propositionnelle intuitionniste écrite en calcul des séquents : G4ip de Dyckhoff (aussi appelé
+# LJT, « Contraction-free sequent calculi for intuitionistic logic », 1992). Uniquement des règles, aucun
+# schéma d'axiome. Connecteurs : imp (implication), and, or, bot (le faux) ; non A s'écrit imp A bot.
+# Notation : nil est la liste vide, cons x l la liste l précédée de x. seq G C est le séquent G |- C :
+# hypothèses G (une liste), UNE conclusion C (une formule, pas une liste : c'est ce qui rend la logique
+# intuitionniste ; axioms_seq_classical.prf a une liste de conclusions). |- F s'écrit seq nil F.
+# Règles : voir ci-dessus (G' est G privée de la formule décomposée) ; l'implication à gauche A -> D est
+# traitée selon la forme de A (c'est l'apport de G4ip par rapport à LJ) ; ImpLMp : Dyckhoff demande A
+# atomique, n'importe quel A est aussi correct.
+# Chaque règle retire la formule qu'elle décompose (sel) et ses prémisses sont plus petites pour le poids
+# de Dyckhoff : pas de contraction, pas de contrôle de boucle, la recherche arrière termine toujours. Avec
+# un --term-depth assez grand (6 pour les exemples : trop petit, la recherche n'échoue pas vite mais
+# ralentit), « no proof (tabling complete ...) » est un non définitif : la formule n'est pas un théorème
+# intuitionniste.
+# Exemples (depuis python/ ; --pl ../src/pl-v15 vérifie aussi avec pl ; chaque réponse en moins de 0,1 s) :
+#   axiome S (AS) :
+#     python3 backward_chaining.py ../scripts/axioms_seq_intuitionistic.prf "seq nil (imp (imp p (imp q r)) (imp (imp p q) (imp p r)))" --term-depth 6
+#   double négation du tiers exclu, non non (p ou non p) :
+#     python3 backward_chaining.py ../scripts/axioms_seq_intuitionistic.prf "seq nil (imp (imp (or p (imp p bot)) bot) bot)" --term-depth 6
+#   De Morgan, non (p ou q) -> (non p et non q) :
+#     python3 backward_chaining.py ../scripts/axioms_seq_intuitionistic.prf "seq nil (imp (imp (or p q) bot) (and (imp p bot) (imp q bot)))" --term-depth 6
+#   avec hypothèses : p ou q, p -> r, q -> r |- r :
+#     python3 backward_chaining.py ../scripts/axioms_seq_intuitionistic.prf "seq (cons (or p q) (cons (imp p r) (cons (imp q r) nil))) r" --term-depth 6
+#   théorèmes classiques non intuitionnistes (non définitif, code de sortie 1) :
+#     tiers exclu :      python3 backward_chaining.py ../scripts/axioms_seq_intuitionistic.prf "seq nil (or p (imp p bot))" --term-depth 6
+#     double négation :  python3 backward_chaining.py ../scripts/axioms_seq_intuitionistic.prf "seq nil (imp (imp (imp p bot) bot) p)" --term-depth 6
+#     loi de Peirce :    python3 backward_chaining.py ../scripts/axioms_seq_intuitionistic.prf "seq nil (imp (imp (imp p q) p) p)" --term-depth 6
+#     De Morgan, non (p et q) -> (non p ou non q) :
+#                        python3 backward_chaining.py ../scripts/axioms_seq_intuitionistic.prf "seq nil (imp (imp (and p q) bot) (or (imp p bot) (imp q bot)))" --term-depth 6
+#     (p -> q) ou (q -> p) (Dummett) :
+#                        python3 backward_chaining.py ../scripts/axioms_seq_intuitionistic.prf "seq nil (or (imp p q) (imp q p))" --term-depth 6
+#   (tous démontrés par axioms_seq_classical.prf, où ils s'écrivent seq nil (cons F nil)).
+#   prove.py choisit la profondeur : python3 prove.py ../scripts/axioms_seq_intuitionistic.prf "seq nil (or (imp p q) (imp q p))"
+
+# Membership in a list / appartenance à une liste
+& M1 ^a ^g (mem a (cons a g) = [*]).
+& M2 ^a ^b ^g (mem a g (mem a (cons b g)) = [*]).
+
+# sel A G G': G' is G without one occurrence of A / G' est G privée d'une occurrence de A
+& S1 ^a ^g (sel a (cons a g) g = [*]).
+& S2 ^a ^b ^g ^h (sel a g h (sel a (cons b g) (cons b h)) = [*]).
+
+# Axiom and bot / axiome et faux
+& Ax ^a ^g (mem a g (seq g a) = [*]).
+& BotL ^g ^c (mem bot g (seq g c) = [*]).
+
+# Conjunction / conjonction
+& AndR ^a ^b ^g (seq g a (seq g b (seq g (and a b))) = [*]).
+& AndL ^a ^b ^g ^h ^c (sel (and a b) g h (seq (cons a (cons b h)) c (seq g c)) = [*]).
+
+# Disjunction / disjonction
+& OrR1 ^a ^b ^g (seq g a (seq g (or a b)) = [*]).
+& OrR2 ^a ^b ^g (seq g b (seq g (or a b)) = [*]).
+& OrL ^a ^b ^g ^h ^c (sel (or a b) g h (seq (cons a h) c (seq (cons b h) c (seq g c))) = [*]).
+
+# Implication on the right / implication à droite
+& ImpR ^a ^b ^g (seq (cons a g) b (seq g (imp a b)) = [*]).
+
+# Implication on the left, by the form of the antecedent / implication à gauche, selon l'antécédent
+& ImpLMp ^a ^b ^g ^h ^c (sel (imp a b) g h (mem a h (seq (cons b h) c (seq g c))) = [*]).
+& ImpLBot ^b ^g ^h ^c (sel (imp bot b) g h (seq h c (seq g c)) = [*]).
+& ImpLAnd ^a ^b ^d ^g ^h ^c (sel (imp (and a b) d) g h (seq (cons (imp a (imp b d)) h) c (seq g c)) = [*]).
+& ImpLOr ^a ^b ^d ^g ^h ^c (sel (imp (or a b) d) g h (seq (cons (imp a d) (cons (imp b d) h)) c (seq g c)) = [*]).
+& ImpLImp ^a ^b ^d ^g ^h ^c (sel (imp (imp a b) d) g h (seq (cons (imp b d) h) (imp a b) (seq (cons d h) c (seq g c))) = [*]).
