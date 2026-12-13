@@ -115,6 +115,16 @@ bc ipc_hyp          $Q "seq (cons (or p q) (cons (imp p r) (cons (imp q r) nil))
 bc ipc_tiers        $Q "seq nil (or p (imp p bot))" --term-depth 6
 bc ipc_peirce       $Q "seq nil (imp (imp (imp p q) p) p)" --term-depth 6
 bc ipc_dummett      $Q "seq nil (or (imp p q) (imp q p))" --term-depth 6
+# Théorie naïve des ensembles gardée (scripts/axioms_sets.prf) : compréhension, prop, Russell
+Q=../scripts/axioms_sets.prf
+bc ens_inter_comm   $Q "seq nil (cons (imp (in a (inter A B)) (in a (inter B A))) nil)" --term-depth 6
+bc ens_demorgan     $Q "seq nil (cons (imp (in a (compl (union A B))) (in a (inter (compl A) (compl B)))) nil)" --term-depth 7
+bc ens_distrib      $Q "seq nil (cons (imp (in a (inter A (union B C))) (in a (union (inter A B) (inter A C)))) nil)" --term-depth 6
+bc ens_non          $Q "seq nil (cons (imp (in a (union A B)) (in a (inter A B))) nil)" --term-depth 6
+bc ens_russell      $Q "seq nil (cons (in R R) nil)" --term-depth 6
+bc ens_prop_russell $Q "prop (in R R)"
+bc ens_coupe_gardee $Q "seq2 nil (cons bot nil)" --term-depth 6
+bc ens_coupe_libre  $Q "useq2 nil (cons bot nil)" --term-depth 6
 bc non_nat          "$T/axioms_nat.prf" "nat foo"
 bc limite           "$T/axioms_fonction_infinie.prf" "p zero" --max 200
 bc id_ancestor      axioms_famille.prf "ancestor allan eve" --id

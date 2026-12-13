@@ -1,0 +1,138 @@
+# Naive set theory with guards (limited version: no quantifiers). Unrestricted comprehension, made safe by
+# restricting the dangerous rule (cut) to propositions, i.e. formulas certified by prop (as in D+T and
+# safe_logic.prf, and as in illative combinatory logic or Aczel's Frege structures).
+# Logic: the classical sequent calculus G3c of axioms_seq_classical.prf (seq G D, lists nil/cons; imp, and,
+# or, not, bot). Membership: in t S (t is an element of S).
+# Comprehension, first order: for each set constructor, def (in t S) F says that t is in S iff F:
+#   inter s u (t in s and t in u), union s u, compl s (not t in s), diff s u, empty (bot), and Russell's
+#   set R = {x | not (x in x)}: def (in t R) (not (in t t)).
+# The rules UnfL and UnfR unfold in t S into F on the left and on the right of a sequent.
+# Written with lambdas (in t (set p) iff p t, p = ^x ...) comprehension would be beta-reduction, but the
+# search does not beta-reduce the calls after unification (prop (p t) stays an unreduced application): hence
+# this first-order encoding, one def clause per kind of set.
+# Propositions: prop (in t A), prop (in t B) for the base sets A and B, bot, and closure under not, imp,
+# and, or and unfolding (Pdef: prop F gives prop (in t S)). prop (in R R) would need prop (not (in R R)),
+# so prop (in R R) again: it is never derivable.
+# Cut: (G |- X, D), (G, X |- D) |- (G |- D), with the cut formula declared by coupe X (here coupe (in R R)),
+# nesting bounded by levels (seq without cut, seq1, seq2). Guarded version (Cut1, Cut2): also prop X.
+# Unguarded version for comparison (UCut1, UCut2, levels useq1, useq2): Russell's paradox.
+# Without cut, |- R in R and |- not (R in R) are both underivable (the backward search comes back to the
+# same sequent): no paradox, but no excluded middle used on R either. With the unguarded cut on R in R,
+# |- bot is derivable: R in R, R in R |- and |- R in R, R in R without cut, then cuts (the cut plays the
+# part of contraction, as for Curry in axioms_seq_cut_curry.prf).
+# Elements: a is an arbitrary element (no axiom about it), so a theorem about a holds for every element;
+# without quantifiers, inclusion S included in T is written imp (in a S) (in a T).
+# Examples (from python/; --pl ../src/pl-v15 also checks with pl; each answer in less than 0.3 s):
+#   A inter B included in B inter A (for an arbitrary element a):
+#     python3 backward_chaining.py ../scripts/axioms_sets.prf "seq nil (cons (imp (in a (inter A B)) (in a (inter B A))) nil)" --term-depth 6
+#   De Morgan for sets:
+#     python3 backward_chaining.py ../scripts/axioms_sets.prf "seq nil (cons (imp (in a (compl (union A B))) (in a (inter (compl A) (compl B)))) nil)" --term-depth 7
+#   distributivity:
+#     python3 backward_chaining.py ../scripts/axioms_sets.prf "seq nil (cons (imp (in a (inter A (union B C))) (in a (union (inter A B) (inter A C)))) nil)" --term-depth 6
+#   not a theorem, A union B included in A inter B (definitive no):
+#     python3 backward_chaining.py ../scripts/axioms_sets.prf "seq nil (cons (imp (in a (union A B)) (in a (inter A B))) nil)" --term-depth 6
+#   Russell: R in R, and not (R in R): both definitive no:
+#     python3 backward_chaining.py ../scripts/axioms_sets.prf "seq nil (cons (in R R) nil)" --term-depth 6
+#   R in R is not a proposition (definitive no); a in A inter (compl B) is one:
+#     python3 backward_chaining.py ../scripts/axioms_sets.prf "prop (in R R)"
+#   guarded cut: |- bot not derivable (definitive no):
+#     python3 backward_chaining.py ../scripts/axioms_sets.prf "seq2 nil (cons bot nil)" --term-depth 6
+#   UNGUARDED cut on R in R: |- bot is derived (Russell's paradox):
+#     python3 backward_chaining.py ../scripts/axioms_sets.prf "useq2 nil (cons bot nil)" --term-depth 6 --pl ../src/pl-v15
+# Give --term-depth 6 or 7: too small, the search does not fail fast but slows down (De Morgan at 6: no answer
+# in 40 s, at 7: 0.13 s).
+#
+# ------------------------------------------------------------------------------------------------
+#
+# Théorie naïve des ensembles gardée (version limitée : sans quantificateurs). Compréhension sans restriction,
+# rendue sûre en restreignant la règle dangereuse (la coupure) aux propositions, c'est-à-dire aux formules
+# certifiées par prop (comme dans D+T et safe_logic.prf, et comme dans la logique combinatoire illative ou
+# les structures de Frege d'Aczel).
+# Logique : le calcul des séquents classique G3c de axioms_seq_classical.prf. Appartenance : in t S.
+# Compréhension, au premier ordre : pour chaque constructeur d'ensemble, def (in t S) F dit que t est dans S
+# ssi F (inter, union, compl, diff, empty, et l'ensemble de Russell R = {x | non (x dans x)}). Les règles
+# UnfL et UnfR déplient in t S en F à gauche et à droite d'un séquent.
+# Écrite avec des lambdas (in t (set p) ssi p t), la compréhension serait une bêta-réduction, mais la
+# recherche ne bêta-réduit pas les appels après unification : d'où ce codage au premier ordre, une clause
+# def par sorte d'ensemble.
+# Propositions : prop (in t A), prop (in t B) pour les ensembles de base A et B, bot, et clôture par not,
+# imp, and, or et dépliage. prop (in R R) demanderait prop (not (in R R)), donc à nouveau prop (in R R) :
+# jamais dérivable.
+# Coupure déclarée par coupe X, imbrication bornée par des niveaux ; version gardée (Cut1, Cut2 : prop X en
+# plus) et version NON gardée pour comparer (UCut1, UCut2, niveaux useq1, useq2) : paradoxe de Russell.
+# Sans coupure, ni |- R dans R ni |- non (R dans R) ne sont dérivables. Avec la coupure non gardée sur
+# R dans R, |- bot est dérivable (la coupure joue le rôle de la contraction, comme pour Curry).
+# Éléments : a est un élément quelconque (aucun axiome sur a) ; sans quantificateurs, S inclus dans T
+# s'écrit imp (in a S) (in a T).
+# Exemples (depuis python/ ; --pl ../src/pl-v15 vérifie aussi avec pl ; chaque réponse en moins de 0,3 s) :
+#   A inter B inclus dans B inter A (pour un élément a quelconque) :
+#     python3 backward_chaining.py ../scripts/axioms_sets.prf "seq nil (cons (imp (in a (inter A B)) (in a (inter B A))) nil)" --term-depth 6
+#   De Morgan pour les ensembles :
+#     python3 backward_chaining.py ../scripts/axioms_sets.prf "seq nil (cons (imp (in a (compl (union A B))) (in a (inter (compl A) (compl B)))) nil)" --term-depth 7
+#   distributivité :
+#     python3 backward_chaining.py ../scripts/axioms_sets.prf "seq nil (cons (imp (in a (inter A (union B C))) (in a (union (inter A B) (inter A C)))) nil)" --term-depth 6
+#   non-théorème, A union B inclus dans A inter B (non définitif) :
+#     python3 backward_chaining.py ../scripts/axioms_sets.prf "seq nil (cons (imp (in a (union A B)) (in a (inter A B))) nil)" --term-depth 6
+#   Russell : R dans R, et non (R dans R) : non définitif pour les deux :
+#     python3 backward_chaining.py ../scripts/axioms_sets.prf "seq nil (cons (in R R) nil)" --term-depth 6
+#   R dans R n'est pas une proposition (non définitif) ; a dans A inter (compl B) en est une :
+#     python3 backward_chaining.py ../scripts/axioms_sets.prf "prop (in R R)"
+#   coupure gardée : |- bot non dérivable (non définitif) :
+#     python3 backward_chaining.py ../scripts/axioms_sets.prf "seq2 nil (cons bot nil)" --term-depth 6
+#   coupure NON gardée sur R dans R : |- bot est dérivé (paradoxe de Russell) :
+#     python3 backward_chaining.py ../scripts/axioms_sets.prf "useq2 nil (cons bot nil)" --term-depth 6 --pl ../src/pl-v15
+# Donner --term-depth 6 ou 7 : trop petit, la recherche n'échoue pas vite mais ralentit (De Morgan à 6 :
+# rien en 40 s, à 7 : 0,13 s).
+
+# Calcul G3c (comme axioms_seq_classical.prf) / calcul G3c (as in axioms_seq_classical.prf)
+& M1 ^a ^g (mem a (cons a g) = [*]).
+& M2 ^a ^b ^g (mem a g (mem a (cons b g)) = [*]).
+& S1 ^a ^g (sel a (cons a g) g = [*]).
+& S2 ^a ^b ^g ^h (sel a g h (sel a (cons b g) (cons b h)) = [*]).
+& Ax ^a ^g ^d (mem a g (mem a d (seq g d)) = [*]).
+& BotL ^g ^d (mem bot g (seq g d) = [*]).
+& ImpL ^a ^b ^g ^h ^d (sel (imp a b) g h (seq h (cons a d) (seq (cons b h) d (seq g d))) = [*]).
+& ImpR ^a ^b ^g ^d ^e (sel (imp a b) d e (seq (cons a g) (cons b e) (seq g d)) = [*]).
+& AndL ^a ^b ^g ^h ^d (sel (and a b) g h (seq (cons a (cons b h)) d (seq g d)) = [*]).
+& AndR ^a ^b ^g ^d ^e (sel (and a b) d e (seq g (cons a e) (seq g (cons b e) (seq g d))) = [*]).
+& OrL ^a ^b ^g ^h ^d (sel (or a b) g h (seq (cons a h) d (seq (cons b h) d (seq g d))) = [*]).
+& OrR ^a ^b ^g ^d ^e (sel (or a b) d e (seq g (cons a (cons b e)) (seq g d)) = [*]).
+& NotL ^a ^g ^h ^d (sel (not a) g h (seq h (cons a d) (seq g d)) = [*]).
+& NotR ^a ^g ^d ^e (sel (not a) d e (seq (cons a g) e (seq g d)) = [*]).
+
+# Compréhension : def (in t S) F, t est dans S ssi F / comprehension: t is in S iff F
+& Dinter ^t ^s ^u (def (in t (inter s u)) (and (in t s) (in t u)) = [*]).
+& Dunion ^t ^s ^u (def (in t (union s u)) (or (in t s) (in t u)) = [*]).
+& Dcompl ^t ^s (def (in t (compl s)) (not (in t s)) = [*]).
+& Ddiff ^t ^s ^u (def (in t (diff s u)) (and (in t s) (not (in t u))) = [*]).
+& Dempty ^t (def (in t empty) bot = [*]).
+& Drussell ^t (def (in t R) (not (in t t)) = [*]).
+
+# Dépliage à gauche et à droite / unfolding on the left and on the right
+& UnfL ^x ^y ^g ^h ^d (sel x g h (def x y (seq (cons y h) d (seq g d))) = [*]).
+& UnfR ^x ^y ^g ^d ^e (sel x d e (def x y (seq g (cons y e) (seq g d))) = [*]).
+
+# Propositions (formules bien fondées) / propositions (well-founded formulas)
+& PA ^t (prop (in t A) = [*]).
+& PB ^t (prop (in t B) = [*]).
+& Pbot (prop bot = [*]).
+& Pnot ^a (prop a (prop (not a)) = [*]).
+& Pimp ^a ^b (prop a (prop b (prop (imp a b))) = [*]).
+& Pand ^a ^b (prop a (prop b (prop (and a b))) = [*]).
+& Por ^a ^b (prop a (prop b (prop (or a b))) = [*]).
+& Pdef ^x ^y (def x y (prop y (prop x)) = [*]).
+
+# Formules de coupure déclarées / declared cut formulas
+& KR (coupe (in R R) = [*]).
+
+# Coupure gardée par prop (niveaux seq1, seq2) / cut guarded by prop (levels seq1, seq2)
+& Up1 ^g ^d (seq g d (seq1 g d) = [*]).
+& Up2 ^g ^d (seq1 g d (seq2 g d) = [*]).
+& Cut1 ^a ^g ^d (coupe a (prop a (seq g (cons a d) (seq (cons a g) d (seq1 g d)))) = [*]).
+& Cut2 ^a ^g ^d (coupe a (prop a (seq1 g (cons a d) (seq1 (cons a g) d (seq2 g d)))) = [*]).
+
+# Coupure NON gardée, pour comparer (niveaux useq1, useq2) / UNGUARDED cut, to compare
+& UUp1 ^g ^d (seq g d (useq1 g d) = [*]).
+& UUp2 ^g ^d (useq1 g d (useq2 g d) = [*]).
+& UCut1 ^a ^g ^d (coupe a (seq g (cons a d) (seq (cons a g) d (useq1 g d))) = [*]).
+& UCut2 ^a ^g ^d (coupe a (useq1 g (cons a d) (useq1 (cons a g) d (useq2 g d))) = [*]).

@@ -74,7 +74,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `imp p1 p1 --term-depth 4 --exclude p2,p3,bot --shortest` 0,64 s → 0,22 s, `imp ?p ?p` 0,61 s → 0,21 s,
   RPA `?p` profondeur 3 4,4 s → 2,1 s ; recherche de la première preuve un peu plus lente (saturation en plus,
   jusqu'à 1,6 s si elle atteint la limite). `--why` : appel consulté sans fait `no fact (forward saturation)`.
-  Testé par `tests/run_tests.sh` (100 cas, attendus dans `tests/expected/backward_chaining/`, scripts `axioms_famille.prf` et `tests/scripts/`).
+  Testé par `tests/run_tests.sh` (108 cas, attendus dans `tests/expected/backward_chaining/`, scripts `axioms_famille.prf` et `tests/scripts/`).
   Guide d'utilisation : `docs/backward_chaining.md` (anglais) et `docs/backward_chaining_fr.md` (français).
   `forward_chaining.py` : chaînage avant (approche 2) ; mêmes clauses, buts, preuves et options que
   `backward_chaining.py` sauf `--id` (`--pl`, `--trace`, `--max N` faits, `--share`, `--shortest`, `--why`,
@@ -398,6 +398,17 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   double négation, Peirce, contraposée inverse, De Morgan (non (p et q) -> non p ou non q), Dummett : « non »
   définitif (tous démontrés par `axioms_seq_classical.prf`). `prove.py` : De Morgan essai 2 (10 s), Dummett « non »
   à l'essai 1. 7 cas `bc ipc_*`.
+  `scripts/axioms_sets.prf` (demande de l'auteur : théorie naïve des ensembles gardée, version limitée sans
+  quantificateurs) : calcul G3c de `axioms_seq_classical.prf`, appartenance `in t S`, compréhension au premier ordre
+  `def (in t S) F` par constructeur (`inter`, `union`, `compl`, `diff`, `empty`, ensemble de Russell `R` :
+  `def (in t R) (not (in t t))`), dépliage UnfL/UnfR ; `prop` (ensembles de base `A`, `B`, connecteurs, dépliage
+  `Pdef`) ; coupure déclarée (`coupe (in R R)`) à niveaux, gardée par `prop` (`seq1`, `seq2`) ou NON gardée
+  (`useq1`, `useq2`). Compréhension avec lambdas (`in t (set p)` ssi `p t`) impossible : la recherche ne
+  bêta-réduit pas les appels après unification (`prop (p t)` reste une application). Démontrés : inclusions
+  (`imp (in a S) (in a T)`, `a` élément quelconque) commutativité de `inter`, De Morgan (profondeur 7 ; 6 : rien en
+  40 s), distributivité, `diff`, vide, tiers exclu ; « non » définitif : `union` inclus dans `inter`, `|- R dans R`,
+  `|- non (R dans R)`, `prop (in R R)`, `|- bot` avec coupure gardée ; coupure non gardée : `|- bot` (paradoxe de
+  Russell, preuve vérifiée par faith, pl-v15, pl-v12). 8 cas `bc ens_*`.
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
   (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` / `pl-v15` (ajoute un test de `-p`). Sorties
   attendues dans `tests/expected/`, remplacées par `tests/expected/<version>/` quand il existe (`pl-v15`
