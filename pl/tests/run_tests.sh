@@ -125,6 +125,21 @@ bc ens_russell      $Q "seq nil (cons (in R R) nil)" --term-depth 6
 bc ens_prop_russell $Q "prop (in R R)"
 bc ens_coupe_gardee $Q "seq2 nil (cons bot nil)" --term-depth 6
 bc ens_coupe_libre  $Q "useq2 nil (cons bot nil)" --term-depth 6
+# Théorie des ensembles gardée avec quantificateurs (scripts/axioms_sets_quant.prf) : de Bruijn, témoins, candidates
+Q=../scripts/axioms_sets_quant.prf
+X='(all (and (imp (in (v z) (set (not (in (v z) (v z))))) (not (in (v z) (v z)))) (imp (not (in (v z) (v z))) (in (v z) (set (not (in (v z) (v z))))))))'
+bc ensq_inter_incl  $Q "seq nil (cons (all (imp (in (v z) (inter A B)) (in (v z) A))) nil)" --term-depth 9
+bc ensq_compr       $Q "seq nil (cons (all (imp (in (v z) (set (and (in (v z) A) (in (v z) B)))) (in (v z) B))) nil)" --term-depth 11
+bc ensq_all_and     $Q "seq nil (cons (imp (all (and (in (v z) A) (in (v z) B))) (and (all (in (v z) A)) (all (in (v z) B)))) nil)" --term-depth 9
+bc ensq_neg_ex      $Q "seq nil (cons (imp (not (ex (in (v z) A))) (all (not (in (v z) A)))) nil)" --term-depth 10
+bc ensq_vide        $Q "seq nil (cons (not (ex (in (v z) empty))) nil)" --term-depth 8
+bc ensq_non         $Q "seq nil (cons (imp (ex (in (v z) A)) (all (in (v z) A))) nil)" --term-depth 8
+bc ensq_russell_thm $Q "seq nil (cons (not (ex (all (and (imp (in (v z) (v (s z))) (not (in (v z) (v z)))) (imp (not (in (v z) (v z))) (in (v z) (v (s z)))))))) nil)" --term-depth 14
+bc ensq_x           $Q "seq nil (cons $X nil)" --term-depth 14
+bc ensq_non_x       $Q "seq nil (cons (not $X) nil)" --term-depth 14
+bc ensq_pr_x        $Q "pr $X"
+bc ensq_coupe_gardee $Q "seq2 nil (cons bot nil)" --term-depth 14
+bc ensq_coupe_libre $Q "useq2 nil (cons bot nil)" --term-depth 14
 # Lambda-calcul simplement typé (scripts/axioms_types.prf) : typage, inférence, recherche de termes normaux
 Q=../scripts/axioms_types.prf
 bc typ_id           $Q "type nil (lam (var z)) (arr p p)" --term-depth 5

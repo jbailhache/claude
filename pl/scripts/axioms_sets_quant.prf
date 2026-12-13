@@ -1,0 +1,251 @@
+# Naive set theory with guards and quantifiers. Extends axioms_sets.prf with all and ex, and comprehension
+# over any formula: set f is {x | f}, so Russell's set is R = set (not (in (v z) (v z))).
+# Logic: the classical sequent calculus G3c of axioms_seq_classical.prf (seq G D, lists nil/cons; imp, and,
+# or, not, bot), plus all f and ex f. Membership: in t S.
+# Bound variables are de Bruijn indices v z, v (s z), ...: the search does not beta-reduce the calls after
+# unification, so formulas are first-order data and instantiation is the explicit substitution
+# sub n t F F' (F' is F with t for the index n; lt m n compares indices).
+# Comprehension: def (in t (set f)) F' with F' = f with t for v z (Dset), and def clauses for inter, union,
+# compl and empty; UnfL and UnfR unfold in t S on the left and on the right.
+# Quantifiers (the decomposed formula is removed, as for the other rules: each quantifier is used once):
+#   AllR, ExL: the eigenvariable is a Hilbert epsilon-style witness term, ce f (a counterexample to all f)
+#     and wi f (a witness of ex f); the term contains f, so it is fresh for the sequent (sound classically).
+#   AllL, ExR: the instance t is a candidate, cand G D t: a closed term (cl z t) argument of in in the
+#     sequent (ocl, oc), or a declared element (elem a, elem b). All calls stay ground; with a free t the
+#     search explodes.
+# Propositions: pr F (F may contain free indices, taken as elements): in t S with S a safe set (pset: A, B,
+# C, empty, inter, union, compl of safe sets, and set f with pr f), bot, and closure under the connectives
+# and the quantifiers. Membership in a variable set (in x (v n)) is never a proposition: quantifying over
+# sets is not.
+# Cut, as in axioms_sets.prf: declared cut formula coupe X (here X, the comprehension axiom for R:
+# all x (x in R iff not x in x)), levels seq, seq1, seq2; guarded (Cut1, Cut2: also pr X) and UNGUARDED for
+# comparison (UCut1, UCut2, levels useq1, useq2).
+# Without cut, X and not X are BOTH derivable (each quantifier is used once, with the candidate R), but not
+# bot: the cut is the step that combines them. With the unguarded cut on X, |- bot is derivable (Russell's
+# paradox); with the guarded cut it is not, because pr X is not derivable (in (v z) (v z) is membership in
+# a variable set).
+# Limits: no contraction on quantifiers (a formula that needs two instances of the same all is out of
+# reach); candidates are only the closed terms of the sequent and a, b.
+# Give --term-depth about the depth of the goal plus 3 to 5: too small, the search does not fail fast but
+# slows down (neg_ex below at 8: no answer in 60 s, at 10: 0.1 s).
+# Examples (from python/; --pl ../src/pl-v15 also checks with pl):
+#   every element of A inter B is in A:
+#     python3 backward_chaining.py ../scripts/axioms_sets_quant.prf "seq nil (cons (all (imp (in (v z) (inter A B)) (in (v z) A))) nil)" --term-depth 9
+#   comprehension, every element of {x | x in A and x in B} is in B:
+#     python3 backward_chaining.py ../scripts/axioms_sets_quant.prf "seq nil (cons (all (imp (in (v z) (set (and (in (v z) A) (in (v z) B)))) (in (v z) B))) nil)" --term-depth 11
+#   all distributes over and:
+#     python3 backward_chaining.py ../scripts/axioms_sets_quant.prf "seq nil (cons (imp (all (and (in (v z) A) (in (v z) B))) (and (all (in (v z) A)) (all (in (v z) B)))) nil)" --term-depth 9
+#   not ex x in A gives all x not x in A:
+#     python3 backward_chaining.py ../scripts/axioms_sets_quant.prf "seq nil (cons (imp (not (ex (in (v z) A))) (all (not (in (v z) A)))) nil)" --term-depth 10
+#   the empty set has no element:
+#     python3 backward_chaining.py ../scripts/axioms_sets_quant.prf "seq nil (cons (not (ex (in (v z) empty))) nil)" --term-depth 8
+#   transitivity of inclusion (about 8 s):
+#     python3 backward_chaining.py ../scripts/axioms_sets_quant.prf "seq nil (cons (imp (all (imp (in (v z) A) (in (v z) B))) (imp (all (imp (in (v z) B) (in (v z) C))) (all (imp (in (v z) A) (in (v z) C))))) nil)" --term-depth 9
+#   not a theorem, ex x in A implies all x in A (definitive no):
+#     python3 backward_chaining.py ../scripts/axioms_sets_quant.prf "seq nil (cons (imp (ex (in (v z) A)) (all (in (v z) A))) nil)" --term-depth 8
+#   Russell's theorem, no set y with all x (x in y iff not x in x):
+#     python3 backward_chaining.py ../scripts/axioms_sets_quant.prf "seq nil (cons (not (ex (all (and (imp (in (v z) (v (s z))) (not (in (v z) (v z)))) (imp (not (in (v z) (v z))) (in (v z) (v (s z)))))))) nil)" --term-depth 14
+#   X (comprehension for R) is derivable, and not X too, without cut (replace X by its formula, see KR):
+#     python3 backward_chaining.py ../scripts/axioms_sets_quant.prf "seq nil (cons X nil)" --term-depth 14
+#   X is not a proposition (definitive no):
+#     python3 backward_chaining.py ../scripts/axioms_sets_quant.prf "pr X"
+#   guarded cut: |- bot not derivable (definitive no):
+#     python3 backward_chaining.py ../scripts/axioms_sets_quant.prf "seq2 nil (cons bot nil)" --term-depth 14
+#   UNGUARDED cut on X: |- bot is derived (Russell's paradox):
+#     python3 backward_chaining.py ../scripts/axioms_sets_quant.prf "useq2 nil (cons bot nil)" --term-depth 14 --pl ../src/pl-v15
+# with X = (all (and (imp (in (v z) (set (not (in (v z) (v z))))) (not (in (v z) (v z)))) (imp (not (in (v z) (v z))) (in (v z) (set (not (in (v z) (v z))))))))
+#
+# ------------------------------------------------------------------------------------------------
+#
+# Théorie naïve des ensembles gardée, avec quantificateurs. Étend axioms_sets.prf avec all et ex, et la
+# compréhension sur toute formule : set f est {x | f}, donc l'ensemble de Russell est
+# R = set (not (in (v z) (v z))).
+# Logique : le calcul des séquents classique G3c de axioms_seq_classical.prf, plus all f et ex f.
+# Les variables liées sont des indices de de Bruijn v z, v (s z), ... : la recherche ne bêta-réduit pas les
+# appels après unification, donc les formules sont des données du premier ordre et l'instanciation est la
+# substitution explicite sub n t F F' (F' est F avec t à la place de l'indice n ; lt m n compare les indices).
+# Compréhension : def (in t (set f)) F' avec F' = f avec t à la place de v z (Dset), et des clauses def pour
+# inter, union, compl et empty ; UnfL et UnfR déplient in t S à gauche et à droite.
+# Quantificateurs (la formule décomposée est retirée, comme pour les autres règles : chaque quantificateur
+# sert une fois) :
+#   AllR, ExL : la variable propre est un terme témoin à la Hilbert (epsilon), ce f (contre-exemple de
+#     all f) et wi f (témoin de ex f) ; le terme contient f, il est donc frais pour le séquent (correct en
+#     logique classique).
+#   AllL, ExR : l'instance t est une candidate, cand G D t : un terme clos (cl z t) argument de in dans le
+#     séquent (ocl, oc), ou un élément déclaré (elem a, elem b). Tous les appels restent clos ; avec un t
+#     libre la recherche explose.
+# Propositions : pr F (F peut contenir des indices libres, pris pour des éléments) : in t S avec S un
+# ensemble sûr (pset : A, B, C, empty, inter, union, compl d'ensembles sûrs, et set f avec pr f), bot, et
+# clôture par les connecteurs et les quantificateurs. L'appartenance à un ensemble variable (in x (v n))
+# n'est jamais une proposition : quantifier sur les ensembles ne l'est pas.
+# Coupure, comme dans axioms_sets.prf : formule de coupure déclarée coupe X (ici X, l'axiome de
+# compréhension pour R : pour tout x (x dans R ssi non x dans x)), niveaux seq, seq1, seq2 ; gardée (Cut1,
+# Cut2 : pr X en plus) et NON gardée pour comparer (UCut1, UCut2, niveaux useq1, useq2).
+# Sans coupure, X et non X sont TOUS DEUX dérivables (chaque quantificateur sert une fois, avec la candidate
+# R), mais pas bot : c'est la coupure qui les combine. Avec la coupure non gardée sur X, |- bot est
+# dérivable (paradoxe de Russell) ; avec la coupure gardée il ne l'est pas, car pr X n'est pas dérivable
+# (in (v z) (v z) est l'appartenance à un ensemble variable).
+# Limites : pas de contraction sur les quantificateurs (une formule qui demande deux instances du même all
+# est hors d'atteinte) ; les candidates sont seulement les termes clos du séquent et a, b.
+# Donner --term-depth environ la profondeur du but plus 3 à 5 : trop petit, la recherche n'échoue pas vite
+# mais ralentit (neg_ex ci-dessous à 8 : rien en 60 s, à 10 : 0,1 s).
+# Exemples (depuis python/ ; --pl ../src/pl-v15 vérifie aussi avec pl) :
+#   tout élément de A inter B est dans A :
+#     python3 backward_chaining.py ../scripts/axioms_sets_quant.prf "seq nil (cons (all (imp (in (v z) (inter A B)) (in (v z) A))) nil)" --term-depth 9
+#   compréhension, tout élément de {x | x dans A et x dans B} est dans B :
+#     python3 backward_chaining.py ../scripts/axioms_sets_quant.prf "seq nil (cons (all (imp (in (v z) (set (and (in (v z) A) (in (v z) B)))) (in (v z) B))) nil)" --term-depth 11
+#   all se distribue sur and :
+#     python3 backward_chaining.py ../scripts/axioms_sets_quant.prf "seq nil (cons (imp (all (and (in (v z) A) (in (v z) B))) (and (all (in (v z) A)) (all (in (v z) B)))) nil)" --term-depth 9
+#   non (il existe x dans A) donne pour tout x non x dans A :
+#     python3 backward_chaining.py ../scripts/axioms_sets_quant.prf "seq nil (cons (imp (not (ex (in (v z) A))) (all (not (in (v z) A)))) nil)" --term-depth 10
+#   l'ensemble vide n'a pas d'élément :
+#     python3 backward_chaining.py ../scripts/axioms_sets_quant.prf "seq nil (cons (not (ex (in (v z) empty))) nil)" --term-depth 8
+#   transitivité de l'inclusion (environ 8 s) :
+#     python3 backward_chaining.py ../scripts/axioms_sets_quant.prf "seq nil (cons (imp (all (imp (in (v z) A) (in (v z) B))) (imp (all (imp (in (v z) B) (in (v z) C))) (all (imp (in (v z) A) (in (v z) C))))) nil)" --term-depth 9
+#   non-théorème, il existe x dans A implique tout x dans A (non définitif) :
+#     python3 backward_chaining.py ../scripts/axioms_sets_quant.prf "seq nil (cons (imp (ex (in (v z) A)) (all (in (v z) A))) nil)" --term-depth 8
+#   théorème de Russell, aucun ensemble y tel que pour tout x (x dans y ssi non x dans x) :
+#     python3 backward_chaining.py ../scripts/axioms_sets_quant.prf "seq nil (cons (not (ex (all (and (imp (in (v z) (v (s z))) (not (in (v z) (v z)))) (imp (not (in (v z) (v z))) (in (v z) (v (s z)))))))) nil)" --term-depth 14
+#   X (compréhension pour R) est dérivable, et non X aussi, sans coupure (remplacer X par sa formule, voir KR) :
+#     python3 backward_chaining.py ../scripts/axioms_sets_quant.prf "seq nil (cons X nil)" --term-depth 14
+#   X n'est pas une proposition (non définitif) :
+#     python3 backward_chaining.py ../scripts/axioms_sets_quant.prf "pr X"
+#   coupure gardée : |- bot non dérivable (non définitif) :
+#     python3 backward_chaining.py ../scripts/axioms_sets_quant.prf "seq2 nil (cons bot nil)" --term-depth 14
+#   coupure NON gardée sur X : |- bot est dérivé (paradoxe de Russell) :
+#     python3 backward_chaining.py ../scripts/axioms_sets_quant.prf "useq2 nil (cons bot nil)" --term-depth 14 --pl ../src/pl-v15
+# avec X = (all (and (imp (in (v z) (set (not (in (v z) (v z))))) (not (in (v z) (v z)))) (imp (not (in (v z) (v z))) (in (v z) (set (not (in (v z) (v z))))))))
+
+# Calcul G3c (comme axioms_seq_classical.prf) / G3c calculus (as in axioms_seq_classical.prf)
+& M1 ^a ^g (mem a (cons a g) = [*]).
+& M2 ^a ^b ^g (mem a g (mem a (cons b g)) = [*]).
+& S1 ^a ^g (sel a (cons a g) g = [*]).
+& S2 ^a ^b ^g ^h (sel a g h (sel a (cons b g) (cons b h)) = [*]).
+& Ax ^a ^g ^d (mem a g (mem a d (seq g d)) = [*]).
+& BotL ^g ^d (mem bot g (seq g d) = [*]).
+& ImpL ^a ^b ^g ^h ^d (sel (imp a b) g h (seq h (cons a d) (seq (cons b h) d (seq g d))) = [*]).
+& ImpR ^a ^b ^g ^d ^e (sel (imp a b) d e (seq (cons a g) (cons b e) (seq g d)) = [*]).
+& AndL ^a ^b ^g ^h ^d (sel (and a b) g h (seq (cons a (cons b h)) d (seq g d)) = [*]).
+& AndR ^a ^b ^g ^d ^e (sel (and a b) d e (seq g (cons a e) (seq g (cons b e) (seq g d))) = [*]).
+& OrL ^a ^b ^g ^h ^d (sel (or a b) g h (seq (cons a h) d (seq (cons b h) d (seq g d))) = [*]).
+& OrR ^a ^b ^g ^d ^e (sel (or a b) d e (seq g (cons a (cons b e)) (seq g d)) = [*]).
+& NotL ^a ^g ^h ^d (sel (not a) g h (seq h (cons a d) (seq g d)) = [*]).
+& NotR ^a ^g ^d ^e (sel (not a) d e (seq (cons a g) e (seq g d)) = [*]).
+
+# Constantes / constants
+& Ca (cst a = [*]).
+& Cb (cst b = [*]).
+& CA (cst A = [*]).
+& CB (cst B = [*]).
+& CC (cst C = [*]).
+& Cempty (cst empty = [*]).
+& Cbot (cst bot = [*]).
+
+# Indices : lt m n / indices
+& Lt1 ^n (lt z (s n) = [*]).
+& Lt2 ^m ^n (lt m n (lt (s m) (s n)) = [*]).
+
+# Substitution : sub n t F F', F' = F avec t à la place de l'indice n / substitution
+& SubC ^n ^t ^c (cst c (sub n t c c) = [*]).
+& SubV ^n ^t (sub n t (v n) t = [*]).
+& SubW ^n ^t ^m (lt m n (sub n t (v m) (v m)) = [*]).
+& SubIn ^n ^t ^x ^y ^x2 ^y2 (sub n t x x2 (sub n t y y2 (sub n t (in x y) (in x2 y2))) = [*]).
+& SubAnd ^n ^t ^x ^y ^x2 ^y2 (sub n t x x2 (sub n t y y2 (sub n t (and x y) (and x2 y2))) = [*]).
+& SubOr ^n ^t ^x ^y ^x2 ^y2 (sub n t x x2 (sub n t y y2 (sub n t (or x y) (or x2 y2))) = [*]).
+& SubImp ^n ^t ^x ^y ^x2 ^y2 (sub n t x x2 (sub n t y y2 (sub n t (imp x y) (imp x2 y2))) = [*]).
+& SubInter ^n ^t ^x ^y ^x2 ^y2 (sub n t x x2 (sub n t y y2 (sub n t (inter x y) (inter x2 y2))) = [*]).
+& SubUnion ^n ^t ^x ^y ^x2 ^y2 (sub n t x x2 (sub n t y y2 (sub n t (union x y) (union x2 y2))) = [*]).
+& SubNot ^n ^t ^x ^x2 (sub n t x x2 (sub n t (not x) (not x2)) = [*]).
+& SubCompl ^n ^t ^x ^x2 (sub n t x x2 (sub n t (compl x) (compl x2)) = [*]).
+& SubAll ^n ^t ^f ^f2 (sub (s n) t f f2 (sub n t (all f) (all f2)) = [*]).
+& SubEx ^n ^t ^f ^f2 (sub (s n) t f f2 (sub n t (ex f) (ex f2)) = [*]).
+& SubSet ^n ^t ^f ^f2 (sub (s n) t f f2 (sub n t (set f) (set f2)) = [*]).
+& SubCe ^n ^t ^f ^f2 (sub (s n) t f f2 (sub n t (ce f) (ce f2)) = [*]).
+& SubWi ^n ^t ^f ^f2 (sub (s n) t f f2 (sub n t (wi f) (wi f2)) = [*]).
+
+# Compréhension / comprehension
+& Dset ^t ^f ^g (sub z t f g (def (in t (set f)) g) = [*]).
+& Dinter ^t ^x ^y (def (in t (inter x y)) (and (in t x) (in t y)) = [*]).
+& Dunion ^t ^x ^y (def (in t (union x y)) (or (in t x) (in t y)) = [*]).
+& Dcompl ^t ^x (def (in t (compl x)) (not (in t x)) = [*]).
+& Dempty ^t (def (in t empty) bot = [*]).
+& UnfL ^x ^y ^g ^h ^d (sel x g h (def x y (seq (cons y h) d (seq g d))) = [*]).
+& UnfR ^x ^y ^g ^d ^e (sel x d e (def x y (seq g (cons y e) (seq g d))) = [*]).
+
+# Quantificateurs / quantifiers
+& AllR ^f ^k ^g ^d ^e (sel (all f) d e (sub z (ce f) f k (seq g (cons k e) (seq g d))) = [*]).
+& ExL ^f ^k ^g ^h ^d (sel (ex f) g h (sub z (wi f) f k (seq (cons k h) d (seq g d))) = [*]).
+& AllL ^f ^t ^k ^g ^h ^d (sel (all f) g h (cand g d t (sub z t f k (seq (cons k h) d (seq g d)))) = [*]).
+& ExR ^f ^t ^k ^g ^d ^e (sel (ex f) d e (cand g d t (sub z t f k (seq g (cons k e) (seq g d)))) = [*]).
+
+# Instances candidates : termes clos du séquent et éléments déclarés / candidate instances
+& Ea (elem a = [*]).
+& Eb (elem b = [*]).
+& Cand1 ^t ^g ^d (ocl t g (cl z t (cand g d t)) = [*]).
+& Cand2 ^t ^g ^d (ocl t d (cl z t (cand g d t)) = [*]).
+& Cand3 ^t ^g ^d (elem t (cand g d t) = [*]).
+& Ocl1 ^t ^f ^g (oc t f (ocl t (cons f g)) = [*]).
+& Ocl2 ^t ^f ^g (ocl t g (ocl t (cons f g)) = [*]).
+# oc t F : t est un argument de in dans F / t is an argument of in in F
+& OcIn1 ^t ^y (oc t (in t y) = [*]).
+& OcIn2 ^x ^t (oc t (in x t) = [*]).
+& OcInS ^t ^x ^f (oc t f (oc t (in x (set f))) = [*]).
+& OcAnd1 ^t ^f ^g (oc t f (oc t (and f g)) = [*]).
+& OcAnd2 ^t ^f ^g (oc t g (oc t (and f g)) = [*]).
+& OcOr1 ^t ^f ^g (oc t f (oc t (or f g)) = [*]).
+& OcOr2 ^t ^f ^g (oc t g (oc t (or f g)) = [*]).
+& OcImp1 ^t ^f ^g (oc t f (oc t (imp f g)) = [*]).
+& OcImp2 ^t ^f ^g (oc t g (oc t (imp f g)) = [*]).
+& OcNot ^t ^f (oc t f (oc t (not f)) = [*]).
+& OcAll ^t ^f (oc t f (oc t (all f)) = [*]).
+& OcEx ^t ^f (oc t f (oc t (ex f)) = [*]).
+# cl n t : t n'a pas d'indice libre >= n / t has no free index >= n
+& ClC ^n ^c (cst c (cl n c) = [*]).
+& ClV ^n ^m (lt m n (cl n (v m)) = [*]).
+& ClIn ^n ^x ^y (cl n x (cl n y (cl n (in x y))) = [*]).
+& ClAnd ^n ^x ^y (cl n x (cl n y (cl n (and x y))) = [*]).
+& ClOr ^n ^x ^y (cl n x (cl n y (cl n (or x y))) = [*]).
+& ClImp ^n ^x ^y (cl n x (cl n y (cl n (imp x y))) = [*]).
+& ClInter ^n ^x ^y (cl n x (cl n y (cl n (inter x y))) = [*]).
+& ClUnion ^n ^x ^y (cl n x (cl n y (cl n (union x y))) = [*]).
+& ClNot ^n ^x (cl n x (cl n (not x)) = [*]).
+& ClCompl ^n ^x (cl n x (cl n (compl x)) = [*]).
+& ClAll ^n ^f (cl (s n) f (cl n (all f)) = [*]).
+& ClEx ^n ^f (cl (s n) f (cl n (ex f)) = [*]).
+& ClSet ^n ^f (cl (s n) f (cl n (set f)) = [*]).
+& ClCe ^n ^f (cl (s n) f (cl n (ce f)) = [*]).
+& ClWi ^n ^f (cl (s n) f (cl n (wi f)) = [*]).
+
+
+# Propositions : pr F (F peut contenir des indices libres, pris pour des éléments) / propositions
+& PrIn ^t ^x (pset x (pr (in t x)) = [*]).
+& PrBot (pr bot = [*]).
+& PrNot ^f (pr f (pr (not f)) = [*]).
+& PrAnd ^f ^g (pr f (pr g (pr (and f g))) = [*]).
+& PrOr ^f ^g (pr f (pr g (pr (or f g))) = [*]).
+& PrImp ^f ^g (pr f (pr g (pr (imp f g))) = [*]).
+& PrAll ^f (pr f (pr (all f)) = [*]).
+& PrEx ^f (pr f (pr (ex f)) = [*]).
+# Ensembles sûrs / safe sets
+& PsA (pset A = [*]).
+& PsB (pset B = [*]).
+& PsC (pset C = [*]).
+& PsEmpty (pset empty = [*]).
+& PsInter ^x ^y (pset x (pset y (pset (inter x y))) = [*]).
+& PsUnion ^x ^y (pset x (pset y (pset (union x y))) = [*]).
+& PsCompl ^x (pset x (pset (compl x)) = [*]).
+& PsSet ^f (pr f (pset (set f)) = [*]).
+
+# Formule de coupure déclarée : la compréhension pour l'ensemble de Russell / declared cut formula
+& KR (coupe (all (and (imp (in (v z) (set (not (in (v z) (v z))))) (not (in (v z) (v z)))) (imp (not (in (v z) (v z))) (in (v z) (set (not (in (v z) (v z)))))))) = [*]).
+
+# Coupure gardée par pr / cut guarded by pr
+& Up1 ^g ^d (seq g d (seq1 g d) = [*]).
+& Up2 ^g ^d (seq1 g d (seq2 g d) = [*]).
+& Cut1 ^a ^g ^d (coupe a (pr a (seq g (cons a d) (seq (cons a g) d (seq1 g d)))) = [*]).
+& Cut2 ^a ^g ^d (coupe a (pr a (seq1 g (cons a d) (seq1 (cons a g) d (seq2 g d)))) = [*]).
+# Coupure NON gardée / unguarded cut
+& UUp1 ^g ^d (seq g d (useq1 g d) = [*]).
+& UUp2 ^g ^d (useq1 g d (useq2 g d) = [*]).
+& UCut1 ^a ^g ^d (coupe a (seq g (cons a d) (seq (cons a g) d (useq1 g d))) = [*]).
+& UCut2 ^a ^g ^d (coupe a (useq1 g (cons a d) (useq1 (cons a g) d (useq2 g d))) = [*]).

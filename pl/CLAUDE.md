@@ -74,7 +74,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `imp p1 p1 --term-depth 4 --exclude p2,p3,bot --shortest` 0,64 s → 0,22 s, `imp ?p ?p` 0,61 s → 0,21 s,
   RPA `?p` profondeur 3 4,4 s → 2,1 s ; recherche de la première preuve un peu plus lente (saturation en plus,
   jusqu'à 1,6 s si elle atteint la limite). `--why` : appel consulté sans fait `no fact (forward saturation)`.
-  Testé par `tests/run_tests.sh` (119 cas, attendus dans `tests/expected/backward_chaining/`, scripts `axioms_famille.prf` et `tests/scripts/`).
+  Testé par `tests/run_tests.sh` (131 cas, attendus dans `tests/expected/backward_chaining/`, scripts `axioms_famille.prf` et `tests/scripts/`).
   Guide d'utilisation : `docs/backward_chaining.md` (anglais) et `docs/backward_chaining_fr.md` (français).
   `forward_chaining.py` : chaînage avant (approche 2) ; mêmes clauses, buts, preuves et options que
   `backward_chaining.py` sauf `--id` (`--pl`, `--trace`, `--max N` faits, `--share`, `--shortest`, `--why`,
@@ -420,6 +420,18 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   un terme de type S demande la profondeur 9 et atteint la limite (2 000 000 appels, 110 s ; `--magic` : 100 000) ;
   `p ou q -> q ou p` 5,3 s, `non p -> p -> q` profondeur 7 13 s ; le terme S est vérifié aussitôt par `chk`.
   11 cas `bc typ_*`, `hab_*`, `chk_s`.
+  `scripts/axioms_sets_quant.prf` (demande de l'auteur : théorie des ensembles gardée avec quantificateurs) : G3c
+  plus `all f`, `ex f` et la compréhension sur toute formule (`set f`, Russell `R = set (not (in (v z) (v z)))`) ;
+  variables liées en indices de De Bruijn, instanciation par la substitution explicite `sub n t F F'` (`Dset`).
+  AllR/ExL : variable propre = terme témoin à la epsilon de Hilbert (`ce f`, `wi f`) ; AllL/ExR : instance parmi les
+  candidates `cand` (termes clos du séquent arguments de `in`, filtrés par `cl z t`, ou `elem a`, `elem b`) : appels
+  toujours clos, un `t` libre faisait exploser la recherche. Formule décomposée retirée : chaque quantificateur sert
+  une fois (pas de contraction). `pr` (ensembles sûrs `pset`) ; l'appartenance à un ensemble variable n'est jamais
+  une proposition. Coupure déclarée `coupe X` (X = compréhension pour R), gardée par `pr` ou NON gardée. Démontrés
+  (≤ 0,8 s) : inclusions, compréhension, `all` sur `and`, `non ex -> all non` (profondeur 10 ; 8 : rien en 60 s),
+  vide, théorème de Russell (profondeur 14), et `|- X` ET `|- non X` sans coupure ; transitivité de l'inclusion
+  8,5 s (hors tests) ; « non » définitif : `ex -> all`, `pr X`, `|- bot` avec coupure gardée ; coupure non gardée :
+  `|- bot` (paradoxe de Russell). 12 cas `bc ensq_*`.
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
   (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` / `pl-v15` (ajoute un test de `-p`). Sorties
   attendues dans `tests/expected/`, remplacées par `tests/expected/<version>/` quand il existe (`pl-v15`
