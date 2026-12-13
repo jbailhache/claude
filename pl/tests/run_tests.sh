@@ -129,6 +129,20 @@ bc seqq_buveur1     $Q "seq nil (cons (ex (imp (p (v z)) (all (p (v z))))) nil)"
 bc seqq_buveur      $Q "seq nil (cons (exm (s z) (imp (p (v z)) (all (p (v z))))) nil)" --term-depth 9
 bc seqq_deux1       $Q "seq nil (cons (imp (all (imp (p (v z)) (p (f (v z))))) (imp (p a) (p (f (f a))))) nil)" --term-depth 10
 bc seqq_deux        $Q "seq nil (cons (imp (allm (s z) (imp (p (v z)) (p (f (v z))))) (imp (p a) (p (f (f a))))) nil)" --term-depth 10
+# Arithmétique de Peano (scripts/axioms_seq_peano.prf) : égalité, calcul, réécriture, induction (alli)
+Q=../scripts/axioms_seq_peano.prf
+bc pa_2plus2        $Q "seq nil (cons (eq (plus (succ (succ zero)) (succ (succ zero))) (succ (succ (succ (succ zero))))) nil)" --term-depth 8
+bc pa_2fois2        $Q "seq nil (cons (eq (times (succ (succ zero)) (succ (succ zero))) (succ (succ (succ (succ zero))))) nil)" --term-depth 12
+bc pa_non_2plus2    $Q "seq nil (cons (eq (plus (succ (succ zero)) (succ (succ zero))) (succ (succ zero))) nil)" --term-depth 8
+bc pa_s_ne_0        $Q "seq nil (cons (all (not (eq (succ (v z)) zero))) nil)" --term-depth 8
+bc pa_inj           $Q "seq nil (cons (all (all (imp (eq (succ (v (s z))) (succ (v z))) (eq (v (s z)) (v z))))) nil)" --term-depth 9
+bc pa_zero_plus     $Q "seq nil (cons (alli (eq (plus zero (v z)) (v z))) nil)" --term-depth 9
+bc pa_sans_ind      $Q "seq nil (cons (all (eq (plus zero (v z)) (v z))) nil)" --term-depth 9
+bc pa_succ_plus     $Q "seq nil (cons (all (alli (eq (plus (succ (v (s z))) (v z)) (succ (plus (v (s z)) (v z)))))) nil)" --term-depth 10
+bc pa_assoc         $Q "seq nil (cons (all (all (alli (eq (plus (plus (v (s (s z))) (v (s z))) (v z)) (plus (v (s (s z))) (plus (v (s z)) (v z))))))) nil)" --term-depth 10
+bc pa_un_fois       $Q "seq nil (cons (alli (eq (times (succ zero) (v z)) (v z))) nil)" --term-depth 10
+bc pa_pred          $Q "seq nil (cons (alli (or (eq (v z) zero) (ex (eq (v (s z)) (succ (v z)))))) nil)" --term-depth 9
+bc pa_non_all0      $Q "seq nil (cons (alli (eq (v z) zero)) nil)" --term-depth 9
 # Théorie naïve des ensembles gardée (scripts/axioms_sets.prf) : compréhension, prop, Russell
 Q=../scripts/axioms_sets.prf
 bc ens_inter_comm   $Q "seq nil (cons (imp (in a (inter A B)) (in a (inter B A))) nil)" --term-depth 6

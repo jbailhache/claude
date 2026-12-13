@@ -74,7 +74,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `imp p1 p1 --term-depth 4 --exclude p2,p3,bot --shortest` 0,64 s → 0,22 s, `imp ?p ?p` 0,61 s → 0,21 s,
   RPA `?p` profondeur 3 4,4 s → 2,1 s ; recherche de la première preuve un peu plus lente (saturation en plus,
   jusqu'à 1,6 s si elle atteint la limite). `--why` : appel consulté sans fait `no fact (forward saturation)`.
-  Testé par `tests/run_tests.sh` (143 cas, attendus dans `tests/expected/backward_chaining/`, scripts `axioms_famille.prf` et `tests/scripts/`).
+  Testé par `tests/run_tests.sh` (155 cas, attendus dans `tests/expected/backward_chaining/`, scripts `axioms_famille.prf` et `tests/scripts/`).
   Guide d'utilisation : `docs/backward_chaining.md` (anglais) et `docs/backward_chaining_fr.md` (français).
   `forward_chaining.py` : chaînage avant (approche 2) ; mêmes clauses, buts, preuves et options que
   `backward_chaining.py` sauf `--id` (`--pl`, `--trace`, `--max N` faits, `--share`, `--shortest`, `--why`,
@@ -408,6 +408,21 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   ex`, lois classiques (non all -> ex non, domaine constant, déplacement de quantificateur, all -> ex), buveur avec
   `exm (s z)`, deux instances avec `allm (s z)` ; « non » définitif : `all ex -> ex all`, buveur avec `ex`, deux
   instances avec `all`. 12 cas `bc seqq_*`.
+  `scripts/axioms_seq_peano.prf` (demande de l'auteur : arithmétique de Peano avec quantificateurs) : G3c avec `zero`,
+  `succ`, `plus`, `times`, `eq`, quantificateurs de `axioms_seq_quant.prf` ; variables propres `par n` numérotées
+  par un compteur (`sq n G D`, le but `seq G D` le part de `z`) : les témoins `ce f` contiennent leur formule et
+  deviennent très profonds avec des quantificateurs imbriqués (injectivité : profondeur 17 au lieu de 9,
+  associativité hors d'atteinte). Égalité : Refl, InjL, ZsL/SzL ; calcul DefR/DefL (un pas des équations de
+  `plus`/`times`, `rd`) ; réécriture RwR1/RwR2 avec une hypothèse `eq u w` dans les deux sens, seulement vers un
+  terme de taille inférieure ou égale (`sz`) : sinon `0 + c = c` réécrit `c` en `0 + c`, ... (0 + x = x : 10 à
+  40 s au lieu de 0,1 s) ; strictement inférieure bloque l'hypothèse d'induction de `S x + y = S (x + y)`.
+  Induction Ind sur `alli f` seulement (`all` : AllR, sans induction) : sinon essayée sur chaque `all`
+  (injectivité 6 s au lieu de 0,1 s). Démontrés (≤ 0,5 s) : 2 + 2 = 4, 2 * 2 = 4, S x <> 0, injectivité,
+  0 + x = x, S x + y = S (x + y), associativité, 0 * x = 0, 1 * x = x, S x <> x, x = 0 ou successeur ;
+  « non » définitif : 2 + 2 = 2, 0 + x = x sans induction, pour tout x x = 0. Limites : réécriture seulement à
+  droite, pas de lemme trouvé ; commutativité avec les deux lemmes en hypothèses : étape seule 15 s, but complet
+  rien en 5 min. Axiome `^n (leq z n = [*])` ignoré par la lecture (variable seulement en dernière position) : écrit
+  `leq n n` et `leq m n -> leq m (s n)`. 12 cas `bc pa_*`.
   `scripts/axioms_sets.prf` (demande de l'auteur : théorie naïve des ensembles gardée, version limitée sans
   quantificateurs) : calcul G3c de `axioms_seq_classical.prf`, appartenance `in t S`, compréhension au premier ordre
   `def (in t S) F` par constructeur (`inter`, `union`, `compl`, `diff`, `empty`, ensemble de Russell `R` :
