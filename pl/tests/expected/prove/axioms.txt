@@ -8,6 +8,7 @@ axioms_seq_classical.prf: 14 axioms; nothing to remove, not copied
 axioms_seq_cut.prf: 28 axioms; nothing to remove, not copied
 axioms_seq_cut_curry.prf: 20 axioms; nothing to remove, not copied
 axioms_seq_intuitionistic.prf: 17 axioms; nothing to remove, not copied
+axioms_seq_quant.prf: 88 axioms; nothing to remove, not copied
 axioms_sets.prf: 39 axioms; nothing to remove, not copied
 axioms_sets_quant.prf: 109 axioms; nothing to remove, not copied
 axioms_types.prf: 28 axioms; nothing to remove, not copied

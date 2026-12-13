@@ -74,7 +74,7 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `imp p1 p1 --term-depth 4 --exclude p2,p3,bot --shortest` 0,64 s → 0,22 s, `imp ?p ?p` 0,61 s → 0,21 s,
   RPA `?p` profondeur 3 4,4 s → 2,1 s ; recherche de la première preuve un peu plus lente (saturation en plus,
   jusqu'à 1,6 s si elle atteint la limite). `--why` : appel consulté sans fait `no fact (forward saturation)`.
-  Testé par `tests/run_tests.sh` (131 cas, attendus dans `tests/expected/backward_chaining/`, scripts `axioms_famille.prf` et `tests/scripts/`).
+  Testé par `tests/run_tests.sh` (143 cas, attendus dans `tests/expected/backward_chaining/`, scripts `axioms_famille.prf` et `tests/scripts/`).
   Guide d'utilisation : `docs/backward_chaining.md` (anglais) et `docs/backward_chaining_fr.md` (français).
   `forward_chaining.py` : chaînage avant (approche 2) ; mêmes clauses, buts, preuves et options que
   `backward_chaining.py` sauf `--id` (`--pl`, `--trace`, `--max N` faits, `--share`, `--shortest`, `--why`,
@@ -398,6 +398,16 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   double négation, Peirce, contraposée inverse, De Morgan (non (p et q) -> non p ou non q), Dummett : « non »
   définitif (tous démontrés par `axioms_seq_classical.prf`). `prove.py` : De Morgan essai 2 (10 s), Dummett « non »
   à l'essai 1. 7 cas `bc ipc_*`.
+  `scripts/axioms_seq_quant.prf` (demande de l'auteur : logique classique avec quantificateurs) : G3c plus `all f`,
+  `ex f` ; termes `a`, `b`, `c`, `f t`, prédicats `p t`, `q t`, `r t u`, atomes `P`, `Q` ; indices de De Bruijn,
+  substitution explicite `sub n t F F'` ; AllR/ExL : termes témoins `ce f`, `wi f` ; AllL/ExR : candidates `cand`
+  (termes clos sous-termes d'arguments d'atomes du séquent, ou `elem a`). Contraction : garder la formule (G3c de
+  Kleene) ne termine pas, même à `--term-depth 4` (la liste grandit : `p a`, `p a`, ...) ; une multiplicité globale
+  de 2 fait passer `distr` de 0,2 s à 10 s. D'où la multiplicité écrite dans le but : `all`/`ex` servent une fois,
+  `allm n f`/`exm n f` n + 1 fois (par branche). Démontrés (≤ 0,7 s) : instanciation, distribution, `ex all -> all
+  ex`, lois classiques (non all -> ex non, domaine constant, déplacement de quantificateur, all -> ex), buveur avec
+  `exm (s z)`, deux instances avec `allm (s z)` ; « non » définitif : `all ex -> ex all`, buveur avec `ex`, deux
+  instances avec `all`. 12 cas `bc seqq_*`.
   `scripts/axioms_sets.prf` (demande de l'auteur : théorie naïve des ensembles gardée, version limitée sans
   quantificateurs) : calcul G3c de `axioms_seq_classical.prf`, appartenance `in t S`, compréhension au premier ordre
   `def (in t S) F` par constructeur (`inter`, `union`, `compl`, `diff`, `empty`, ensemble de Russell `R` :

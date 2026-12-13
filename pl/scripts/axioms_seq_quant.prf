@@ -1,0 +1,203 @@
+# Classical first-order logic: the sequent calculus G3c of axioms_seq_classical.prf (seq G D, lists
+# nil/cons; imp, and, or, not, bot) with the quantifiers all f and ex f.
+# Language: terms a, b, c, f t, unary predicates p t, q t, binary predicate r t u, propositional atoms P, Q.
+# Bound variables are de Bruijn indices v z, v (s z), ...: v z is the variable of the nearest quantifier.
+# The search does not beta-reduce the calls after unification, so formulas are first-order data and
+# instantiation is the explicit substitution sub n t F F' (F' is F with t for the index n).
+# Right of all, left of ex (AllR, ExL): the eigenvariable is a Hilbert epsilon-style witness term, ce f (a
+# counterexample to all f) or wi f (a witness of ex f); it contains f, so it is fresh for the sequent
+# (sound classically: all f iff f[ce f], ex f iff f[wi f]).
+# Left of all, right of ex (AllL, ExR): the instance t is a candidate, cand G D t: a closed term (cl z t)
+# that is a subterm of an argument of an atom of the sequent (ocl, oc, ot), or the declared element a (the
+# domain is not empty). All calls stay ground; with a free t the search explodes.
+# Contraction: in G3c, AllL and ExR keep the quantified formula, but then the list of hypotheses grows
+# without end (p a, p a, ...) and the search does not terminate, even at --term-depth 4. Here the number of
+# uses is written in the goal (Herbrand multiplicity): all f and ex f are used once (decomposed formula
+# removed), allm n f and exm n f are used n + 1 times (allm (s n) f leaves allm n f). The count is per
+# branch: each premise of a rule gets the remaining copies. With a global multiplicity of 2, a goal with
+# two all takes 10 s instead of 0.2 s; hence the choice in the goal. A "no" is definitive for the
+# multiplicities written; with more, the formula may become provable (drinker below).
+# Give --term-depth about the depth of the goal plus 3 to 5: too small, the search does not fail fast but
+# slows down (distr below at 10: no answer in 30 s, at 11: 0.2 s).
+# Examples (from python/; --pl ../src/pl-v15 also checks with pl; each answer in less than 0.7 s):
+#   all x p x -> p a:
+#     python3 backward_chaining.py ../scripts/axioms_seq_quant.prf "seq nil (cons (imp (all (p (v z))) (p a)) nil)" --term-depth 8
+#   all x (p x -> q x) -> all x p x -> all x q x:
+#     python3 backward_chaining.py ../scripts/axioms_seq_quant.prf "seq nil (cons (imp (all (imp (p (v z)) (q (v z)))) (imp (all (p (v z))) (all (q (v z))))) nil)" --term-depth 11
+#   ex x all y r x y -> all y ex x r x y, and the converse (definitive no):
+#     python3 backward_chaining.py ../scripts/axioms_seq_quant.prf "seq nil (cons (imp (ex (all (r (v (s z)) (v z)))) (all (ex (r (v z) (v (s z)))))) nil)" --term-depth 10
+#     python3 backward_chaining.py ../scripts/axioms_seq_quant.prf "seq nil (cons (imp (all (ex (r (v z) (v (s z))))) (ex (all (r (v (s z)) (v z))))) nil)" --term-depth 10
+#   classical laws: not all x p x -> ex x not p x; all x (P or q x) -> P or all x q x;
+#   (P -> ex x q x) -> ex x (P -> q x); all x p x -> ex x p x:
+#     python3 backward_chaining.py ../scripts/axioms_seq_quant.prf "seq nil (cons (imp (not (all (p (v z)))) (ex (not (p (v z))))) nil)" --term-depth 9
+#     python3 backward_chaining.py ../scripts/axioms_seq_quant.prf "seq nil (cons (imp (all (or P (q (v z)))) (or P (all (q (v z))))) nil)" --term-depth 9
+#     python3 backward_chaining.py ../scripts/axioms_seq_quant.prf "seq nil (cons (imp (imp P (ex (q (v z)))) (ex (imp P (q (v z))))) nil)" --term-depth 9
+#     python3 backward_chaining.py ../scripts/axioms_seq_quant.prf "seq nil (cons (imp (all (p (v z))) (ex (p (v z)))) nil)" --term-depth 8
+#   drinker paradox, ex x (p x -> all y p y): definitive no with ex (one use), proved with exm (s z) (two):
+#     python3 backward_chaining.py ../scripts/axioms_seq_quant.prf "seq nil (cons (ex (imp (p (v z)) (all (p (v z))))) nil)" --term-depth 9
+#     python3 backward_chaining.py ../scripts/axioms_seq_quant.prf "seq nil (cons (exm (s z) (imp (p (v z)) (all (p (v z))))) nil)" --term-depth 9
+#   two instances of the same hypothesis: all x (p x -> p (f x)) -> p a -> p (f (f a)):
+#   definitive no with all, proved with allm (s z):
+#     python3 backward_chaining.py ../scripts/axioms_seq_quant.prf "seq nil (cons (imp (all (imp (p (v z)) (p (f (v z))))) (imp (p a) (p (f (f a))))) nil)" --term-depth 10
+#     python3 backward_chaining.py ../scripts/axioms_seq_quant.prf "seq nil (cons (imp (allm (s z) (imp (p (v z)) (p (f (v z))))) (imp (p a) (p (f (f a))))) nil)" --term-depth 10
+#   with hypotheses, symmetry of r: all x all y (r x y -> r y x), r a b |- r b a:
+#     python3 backward_chaining.py ../scripts/axioms_seq_quant.prf "seq (cons (all (all (imp (r (v (s z)) (v z)) (r (v z) (v (s z)))))) (cons (r a b) nil)) (cons (r b a) nil)" --term-depth 10
+#
+# ------------------------------------------------------------------------------------------------
+#
+# Logique classique du premier ordre : le calcul des séquents G3c de axioms_seq_classical.prf (seq G D,
+# listes nil/cons ; imp, and, or, not, bot) avec les quantificateurs all f et ex f.
+# Langage : termes a, b, c, f t, prédicats unaires p t, q t, prédicat binaire r t u, atomes propositionnels
+# P, Q. Les variables liées sont des indices de de Bruijn v z, v (s z), ... : v z est la variable du
+# quantificateur le plus proche. La recherche ne bêta-réduit pas les appels après unification, donc les
+# formules sont des données du premier ordre et l'instanciation est la substitution explicite sub n t F F'
+# (F' est F avec t à la place de l'indice n).
+# À droite de all, à gauche de ex (AllR, ExL) : la variable propre est un terme témoin à la Hilbert
+# (epsilon), ce f (contre-exemple de all f) ou wi f (témoin de ex f) ; il contient f, il est donc frais
+# pour le séquent (correct en logique classique : all f ssi f[ce f], ex f ssi f[wi f]).
+# À gauche de all, à droite de ex (AllL, ExR) : l'instance t est une candidate, cand G D t : un terme clos
+# (cl z t) sous-terme d'un argument d'un atome du séquent (ocl, oc, ot), ou l'élément déclaré a (le domaine
+# n'est pas vide). Tous les appels restent clos ; avec un t libre la recherche explose.
+# Contraction : dans G3c, AllL et ExR gardent la formule quantifiée, mais alors la liste des hypothèses
+# grandit sans fin (p a, p a, ...) et la recherche ne termine pas, même avec --term-depth 4. Ici le nombre
+# d'usages est écrit dans le but (multiplicité de Herbrand) : all f et ex f servent une fois (formule
+# décomposée retirée), allm n f et exm n f servent n + 1 fois (allm (s n) f laisse allm n f). Le compte
+# est par branche : chaque prémisse d'une règle reçoit les copies restantes. Avec une multiplicité globale
+# de 2, un but avec deux all prend 10 s au lieu de 0,2 s ; d'où le choix dans le but. Un « non » est
+# définitif pour les multiplicités écrites ; avec plus, la formule peut devenir démontrable (buveur
+# ci-dessous).
+# Donner --term-depth environ la profondeur du but plus 3 à 5 : trop petit, la recherche n'échoue pas vite
+# mais ralentit (distr ci-dessous à 10 : rien en 30 s, à 11 : 0,2 s).
+# Exemples (depuis python/ ; --pl ../src/pl-v15 vérifie aussi avec pl ; chaque réponse en moins de 0,7 s) :
+#   pour tout x p x -> p a :
+#     python3 backward_chaining.py ../scripts/axioms_seq_quant.prf "seq nil (cons (imp (all (p (v z))) (p a)) nil)" --term-depth 8
+#   pour tout x (p x -> q x) -> pour tout x p x -> pour tout x q x :
+#     python3 backward_chaining.py ../scripts/axioms_seq_quant.prf "seq nil (cons (imp (all (imp (p (v z)) (q (v z)))) (imp (all (p (v z))) (all (q (v z))))) nil)" --term-depth 11
+#   il existe x pour tout y r x y -> pour tout y il existe x r x y, et la réciproque (non définitif) :
+#     python3 backward_chaining.py ../scripts/axioms_seq_quant.prf "seq nil (cons (imp (ex (all (r (v (s z)) (v z)))) (all (ex (r (v z) (v (s z)))))) nil)" --term-depth 10
+#     python3 backward_chaining.py ../scripts/axioms_seq_quant.prf "seq nil (cons (imp (all (ex (r (v z) (v (s z))))) (ex (all (r (v (s z)) (v z))))) nil)" --term-depth 10
+#   lois classiques : non pour tout x p x -> il existe x non p x ; pour tout x (P ou q x) -> P ou pour tout
+#   x q x ; (P -> il existe x q x) -> il existe x (P -> q x) ; pour tout x p x -> il existe x p x :
+#     python3 backward_chaining.py ../scripts/axioms_seq_quant.prf "seq nil (cons (imp (not (all (p (v z)))) (ex (not (p (v z))))) nil)" --term-depth 9
+#     python3 backward_chaining.py ../scripts/axioms_seq_quant.prf "seq nil (cons (imp (all (or P (q (v z)))) (or P (all (q (v z))))) nil)" --term-depth 9
+#     python3 backward_chaining.py ../scripts/axioms_seq_quant.prf "seq nil (cons (imp (imp P (ex (q (v z)))) (ex (imp P (q (v z))))) nil)" --term-depth 9
+#     python3 backward_chaining.py ../scripts/axioms_seq_quant.prf "seq nil (cons (imp (all (p (v z))) (ex (p (v z)))) nil)" --term-depth 8
+#   paradoxe du buveur, il existe x (p x -> pour tout y p y) : non définitif avec ex (un usage), démontré
+#   avec exm (s z) (deux) :
+#     python3 backward_chaining.py ../scripts/axioms_seq_quant.prf "seq nil (cons (ex (imp (p (v z)) (all (p (v z))))) nil)" --term-depth 9
+#     python3 backward_chaining.py ../scripts/axioms_seq_quant.prf "seq nil (cons (exm (s z) (imp (p (v z)) (all (p (v z))))) nil)" --term-depth 9
+#   deux instances de la même hypothèse : pour tout x (p x -> p (f x)) -> p a -> p (f (f a)) :
+#   non définitif avec all, démontré avec allm (s z) :
+#     python3 backward_chaining.py ../scripts/axioms_seq_quant.prf "seq nil (cons (imp (all (imp (p (v z)) (p (f (v z))))) (imp (p a) (p (f (f a))))) nil)" --term-depth 10
+#     python3 backward_chaining.py ../scripts/axioms_seq_quant.prf "seq nil (cons (imp (allm (s z) (imp (p (v z)) (p (f (v z))))) (imp (p a) (p (f (f a))))) nil)" --term-depth 10
+#   avec hypothèses, symétrie de r : pour tout x pour tout y (r x y -> r y x), r a b |- r b a :
+#     python3 backward_chaining.py ../scripts/axioms_seq_quant.prf "seq (cons (all (all (imp (r (v (s z)) (v z)) (r (v z) (v (s z)))))) (cons (r a b) nil)) (cons (r b a) nil)" --term-depth 10
+
+# Calcul G3c (comme axioms_seq_classical.prf) / G3c calculus (as in axioms_seq_classical.prf)
+& M1 ^a ^g (mem a (cons a g) = [*]).
+& M2 ^a ^b ^g (mem a g (mem a (cons b g)) = [*]).
+& S1 ^a ^g (sel a (cons a g) g = [*]).
+& S2 ^a ^b ^g ^h (sel a g h (sel a (cons b g) (cons b h)) = [*]).
+& Ax ^a ^g ^d (mem a g (mem a d (seq g d)) = [*]).
+& BotL ^g ^d (mem bot g (seq g d) = [*]).
+& ImpL ^a ^b ^g ^h ^d (sel (imp a b) g h (seq h (cons a d) (seq (cons b h) d (seq g d))) = [*]).
+& ImpR ^a ^b ^g ^d ^e (sel (imp a b) d e (seq (cons a g) (cons b e) (seq g d)) = [*]).
+& AndL ^a ^b ^g ^h ^d (sel (and a b) g h (seq (cons a (cons b h)) d (seq g d)) = [*]).
+& AndR ^a ^b ^g ^d ^e (sel (and a b) d e (seq g (cons a e) (seq g (cons b e) (seq g d))) = [*]).
+& OrL ^a ^b ^g ^h ^d (sel (or a b) g h (seq (cons a h) d (seq (cons b h) d (seq g d))) = [*]).
+& OrR ^a ^b ^g ^d ^e (sel (or a b) d e (seq g (cons a (cons b e)) (seq g d)) = [*]).
+& NotL ^a ^g ^h ^d (sel (not a) g h (seq h (cons a d) (seq g d)) = [*]).
+& NotR ^a ^g ^d ^e (sel (not a) d e (seq (cons a g) e (seq g d)) = [*]).
+
+# Constants (terms a, b, c; propositional atoms P, Q) / constantes (termes a, b, c ; atomes propositionnels P, Q)
+& Ca (cst a = [*]).
+& Cb (cst b = [*]).
+& Cc (cst c = [*]).
+& CP (cst P = [*]).
+& CQ (cst Q = [*]).
+& Cbot (cst bot = [*]).
+
+# Indices: lt m n / indices
+& Lt1 ^n (lt z (s n) = [*]).
+& Lt2 ^m ^n (lt m n (lt (s m) (s n)) = [*]).
+
+# Substitution: sub n t F F', F' = F with t for the index n / F' = F avec t à la place de l'indice n
+& SubC ^n ^t ^c (cst c (sub n t c c) = [*]).
+& SubV ^n ^t (sub n t (v n) t = [*]).
+& SubW ^n ^t ^m (lt m n (sub n t (v m) (v m)) = [*]).
+& SubF ^n ^t ^x ^x2 (sub n t x x2 (sub n t (f x) (f x2)) = [*]).
+& SubP ^n ^t ^x ^x2 (sub n t x x2 (sub n t (p x) (p x2)) = [*]).
+& SubQ ^n ^t ^x ^x2 (sub n t x x2 (sub n t (q x) (q x2)) = [*]).
+& SubR ^n ^t ^x ^y ^x2 ^y2 (sub n t x x2 (sub n t y y2 (sub n t (r x y) (r x2 y2))) = [*]).
+& SubAnd ^n ^t ^x ^y ^x2 ^y2 (sub n t x x2 (sub n t y y2 (sub n t (and x y) (and x2 y2))) = [*]).
+& SubOr ^n ^t ^x ^y ^x2 ^y2 (sub n t x x2 (sub n t y y2 (sub n t (or x y) (or x2 y2))) = [*]).
+& SubImp ^n ^t ^x ^y ^x2 ^y2 (sub n t x x2 (sub n t y y2 (sub n t (imp x y) (imp x2 y2))) = [*]).
+& SubNot ^n ^t ^x ^x2 (sub n t x x2 (sub n t (not x) (not x2)) = [*]).
+& SubAll ^n ^t ^x ^x2 (sub (s n) t x x2 (sub n t (all x) (all x2)) = [*]).
+& SubEx ^n ^t ^x ^x2 (sub (s n) t x x2 (sub n t (ex x) (ex x2)) = [*]).
+& SubCe ^n ^t ^x ^x2 (sub (s n) t x x2 (sub n t (ce x) (ce x2)) = [*]).
+& SubWi ^n ^t ^x ^x2 (sub (s n) t x x2 (sub n t (wi x) (wi x2)) = [*]).
+& SubAllm ^n ^t ^m ^x ^x2 (sub (s n) t x x2 (sub n t (allm m x) (allm m x2)) = [*]).
+& SubExm ^n ^t ^m ^x ^x2 (sub (s n) t x x2 (sub n t (exm m x) (exm m x2)) = [*]).
+
+# Right of all, left of ex: epsilon-style witness terms ce f, wi f / à droite de all, à gauche de ex : termes témoins
+& AllR ^x ^k ^g ^d ^e (sel (all x) d e (sub z (ce x) x k (seq g (cons k e) (seq g d))) = [*]).
+& AllRm ^m ^x ^k ^g ^d ^e (sel (allm m x) d e (sub z (ce x) x k (seq g (cons k e) (seq g d))) = [*]).
+& ExL ^x ^k ^g ^h ^d (sel (ex x) g h (sub z (wi x) x k (seq (cons k h) d (seq g d))) = [*]).
+& ExLm ^m ^x ^k ^g ^h ^d (sel (exm m x) g h (sub z (wi x) x k (seq (cons k h) d (seq g d))) = [*]).
+
+# Left of all, right of ex: all and ex used once, allm n and exm n used n+1 times (allm (s n) leaves allm n)
+# À gauche de all, à droite de ex : all et ex servent une fois, allm n et exm n n+1 fois (allm (s n) laisse allm n)
+& AllL ^x ^t ^k ^g ^h ^d (sel (all x) g h (cand g d t (sub z t x k (seq (cons k h) d (seq g d)))) = [*]).
+& AllLm ^m ^x ^t ^k ^g ^h ^d (sel (allm (s m) x) g h (cand g d t (sub z t x k (seq (cons k (cons (allm m x) h)) d (seq g d)))) = [*]).
+& AllLz ^x ^t ^k ^g ^h ^d (sel (allm z x) g h (cand g d t (sub z t x k (seq (cons k h) d (seq g d)))) = [*]).
+& ExR ^x ^t ^k ^g ^d ^e (sel (ex x) d e (cand g d t (sub z t x k (seq g (cons k e) (seq g d)))) = [*]).
+& ExRm ^m ^x ^t ^k ^g ^d ^e (sel (exm (s m) x) d e (cand g d t (sub z t x k (seq g (cons k (cons (exm m x) e)) (seq g d)))) = [*]).
+& ExRz ^x ^t ^k ^g ^d ^e (sel (exm z x) d e (cand g d t (sub z t x k (seq g (cons k e) (seq g d)))) = [*]).
+
+# Candidate instances: closed terms of the sequent, and the declared element a (non-empty domain)
+# Instances candidates : termes clos du séquent, et l'élément déclaré a (domaine non vide)
+& Ea (elem a = [*]).
+& Cand1 ^t ^g ^d (ocl t g (cl z t (cand g d t)) = [*]).
+& Cand2 ^t ^g ^d (ocl t d (cl z t (cand g d t)) = [*]).
+& Cand3 ^t ^g ^d (elem t (cand g d t) = [*]).
+& Ocl1 ^t ^x ^g (oc t x (ocl t (cons x g)) = [*]).
+& Ocl2 ^t ^x ^g (ocl t g (ocl t (cons x g)) = [*]).
+
+# ot t u: t is a subterm of u; oc t F: t is a subterm of an argument of an atom of F
+# ot t u : t est un sous-terme de u ; oc t F : t est un sous-terme d'un argument d'un atome de F
+& Ot1 ^t (ot t t = [*]).
+& Ot2 ^t ^u (ot t u (ot t (f u)) = [*]).
+& OcP ^t ^x (ot t x (oc t (p x)) = [*]).
+& OcQ ^t ^x (ot t x (oc t (q x)) = [*]).
+& OcR1 ^t ^x ^y (ot t x (oc t (r x y)) = [*]).
+& OcR2 ^t ^x ^y (ot t y (oc t (r x y)) = [*]).
+& OcAnd1 ^t ^x ^y (oc t x (oc t (and x y)) = [*]).
+& OcAnd2 ^t ^x ^y (oc t y (oc t (and x y)) = [*]).
+& OcOr1 ^t ^x ^y (oc t x (oc t (or x y)) = [*]).
+& OcOr2 ^t ^x ^y (oc t y (oc t (or x y)) = [*]).
+& OcImp1 ^t ^x ^y (oc t x (oc t (imp x y)) = [*]).
+& OcImp2 ^t ^x ^y (oc t y (oc t (imp x y)) = [*]).
+& OcNot ^t ^x (oc t x (oc t (not x)) = [*]).
+& OcAll ^t ^x (oc t x (oc t (all x)) = [*]).
+& OcEx ^t ^x (oc t x (oc t (ex x)) = [*]).
+& OcAllm ^t ^m ^x (oc t x (oc t (allm m x)) = [*]).
+& OcExm ^t ^m ^x (oc t x (oc t (exm m x)) = [*]).
+
+# cl n t: t has no free index >= n / t n'a pas d'indice libre >= n
+& ClC ^n ^c (cst c (cl n c) = [*]).
+& ClV ^n ^m (lt m n (cl n (v m)) = [*]).
+& ClF ^n ^x (cl n x (cl n (f x)) = [*]).
+& ClCe ^n ^x (cl (s n) x (cl n (ce x)) = [*]).
+& ClWi ^n ^x (cl (s n) x (cl n (wi x)) = [*]).
+& ClP ^n ^x (cl n x (cl n (p x)) = [*]).
+& ClQ ^n ^x (cl n x (cl n (q x)) = [*]).
+& ClR ^n ^x ^y (cl n x (cl n y (cl n (r x y))) = [*]).
+& ClAnd ^n ^x ^y (cl n x (cl n y (cl n (and x y))) = [*]).
+& ClOr ^n ^x ^y (cl n x (cl n y (cl n (or x y))) = [*]).
+& ClImp ^n ^x ^y (cl n x (cl n y (cl n (imp x y))) = [*]).
+& ClNot ^n ^x (cl n x (cl n (not x)) = [*]).
+& ClAll ^n ^x (cl (s n) x (cl n (all x)) = [*]).
+& ClEx ^n ^x (cl (s n) x (cl n (ex x)) = [*]).
+& ClAllm ^n ^m ^x (cl (s n) x (cl n (allm m x)) = [*]).
+& ClExm ^n ^m ^x (cl (s n) x (cl n (exm m x)) = [*]).

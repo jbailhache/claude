@@ -115,6 +115,20 @@ bc ipc_hyp          $Q "seq (cons (or p q) (cons (imp p r) (cons (imp q r) nil))
 bc ipc_tiers        $Q "seq nil (or p (imp p bot))" --term-depth 6
 bc ipc_peirce       $Q "seq nil (imp (imp (imp p q) p) p)" --term-depth 6
 bc ipc_dummett      $Q "seq nil (or (imp p q) (imp q p))" --term-depth 6
+# Logique classique du premier ordre (scripts/axioms_seq_quant.prf) : de Bruijn, témoins, candidates, multiplicités
+Q=../scripts/axioms_seq_quant.prf
+bc seqq_inst        $Q "seq nil (cons (imp (all (p (v z))) (p a)) nil)" --term-depth 8
+bc seqq_distr       $Q "seq nil (cons (imp (all (imp (p (v z)) (q (v z)))) (imp (all (p (v z))) (all (q (v z))))) nil)" --term-depth 11
+bc seqq_exall       $Q "seq nil (cons (imp (ex (all (r (v (s z)) (v z)))) (all (ex (r (v z) (v (s z)))))) nil)" --term-depth 10
+bc seqq_allex_non   $Q "seq nil (cons (imp (all (ex (r (v z) (v (s z))))) (ex (all (r (v (s z)) (v z))))) nil)" --term-depth 10
+bc seqq_negall      $Q "seq nil (cons (imp (not (all (p (v z)))) (ex (not (p (v z))))) nil)" --term-depth 9
+bc seqq_const_dom   $Q "seq nil (cons (imp (all (or P (q (v z)))) (or P (all (q (v z))))) nil)" --term-depth 9
+bc seqq_shift       $Q "seq nil (cons (imp (imp P (ex (q (v z)))) (ex (imp P (q (v z))))) nil)" --term-depth 9
+bc seqq_all_ex      $Q "seq nil (cons (imp (all (p (v z))) (ex (p (v z)))) nil)" --term-depth 8
+bc seqq_buveur1     $Q "seq nil (cons (ex (imp (p (v z)) (all (p (v z))))) nil)" --term-depth 9
+bc seqq_buveur      $Q "seq nil (cons (exm (s z) (imp (p (v z)) (all (p (v z))))) nil)" --term-depth 9
+bc seqq_deux1       $Q "seq nil (cons (imp (all (imp (p (v z)) (p (f (v z))))) (imp (p a) (p (f (f a))))) nil)" --term-depth 10
+bc seqq_deux        $Q "seq nil (cons (imp (allm (s z) (imp (p (v z)) (p (f (v z))))) (imp (p a) (p (f (f a))))) nil)" --term-depth 10
 # Théorie naïve des ensembles gardée (scripts/axioms_sets.prf) : compréhension, prop, Russell
 Q=../scripts/axioms_sets.prf
 bc ens_inter_comm   $Q "seq nil (cons (imp (in a (inter A B)) (in a (inter B A))) nil)" --term-depth 6
