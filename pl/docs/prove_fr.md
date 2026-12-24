@@ -33,6 +33,7 @@ python3 prove.py FICHIER.prf "l" ["r"] [--plan] [--verbose] [--times] [--time-li
 | `--pl CHEMIN` | chaque preuve trouvée est aussi vérifiée par l'implémentation en C `CHEMIN` |
 | `--share` | les sous-preuves écrites plusieurs fois sont définies une fois comme lemmes |
 | `--write SORTIE.prf` | la preuve trouvée est écrite, avec le script d'entrée, dans `SORTIE.prf` |
+| `--library LIB.prf`, `--lemma NOM`, `--generalize C1,…` | transmises à chaque essai : bibliothèque de lemmes lue après le script, preuve trouvée gardée comme lemme ([library_fr.md](library_fr.md)) |
 
 Code de sortie : 0 preuve (ou réponses) trouvée et vérifiée, 1 pas de preuve (définitif ou non), 2 but non
 traité, options erronées, ou définition ou but illisible (parenthèses non équilibrées : le message nomme la

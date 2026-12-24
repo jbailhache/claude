@@ -255,8 +255,14 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   bibliothèque = script, but à variables. Groupe : `inv (mul a b) = mul (inv b) (inv a)` (747 termes) gardé
   `inv_mul` ; `inv (mul (mul c d) f) = mul (inv f) (mul (inv d) (inv c))` : limite de 20000 termes sans
   bibliothèque, 2 étapes (6 termes) avec ; `axioms_seq_classical.prf` : tiers exclu généralisé sur `p`, puis
-  instance en une étape. Relu par pl-v12 à pl-v15. `prove.py` et `hilbert.py` : pas encore. 32 cas `lem` (la
-  bibliothèque grandit d'un cas au suivant ; attendus et 6 bibliothèques dans `tests/expected/lemma/`). Guide :
+  instance en une étape. Relu par pl-v12 à pl-v15. Aussi dans `hilbert.py` (lemme généralisé = schéma ;
+  `axioms_prop-v10.prf` `imp p p` gardé `id`, puis `imp (imp q r) (imp q r)` : `$(id (imp q r))`) et `prove.py`
+  (options contrôlées une fois dans `main`, analyse sur script + bibliothèque, transmises à chaque essai et
+  affichées dans les lignes de commande ; seul l'essai qui trouve la preuve écrit le lemme, aucun avec `--plan`).
+  Constante généralisable : pas un symbole des définitions lues (`bc.symboles`), une variable liée du même nom
+  ne compte pas. Lemme généralisé : pl vérifie `$(NOM a b)` contre `l = r` (pl-v12 êta-réduit à tort
+  `^p (imp p p)` en `imp *`), faith la forme généralisée. 42 cas `lem` (la
+  bibliothèque grandit d'un cas au suivant ; attendus et 8 bibliothèques dans `tests/expected/lemma/`). Guide :
   `docs/library.md`, `docs/library_fr.md`.
   Enchaînement des méthodes (étape 1, préparation d'un script qui choisirait la méthode et les options) :
   dans les trois programmes, `main` = lecture des options (`options_defaut()`) puis

@@ -60,6 +60,7 @@ première trouvée est affichée `answer: x = …`.
 | `--imp S` | le symbole `S` est l'implication du modus ponens. |
 | `--pl CHEMIN` | vérifie aussi la preuve avec l'implémentation en C. |
 | `--write SORTIE.prf` | écrit le script d'entrée suivi du but et de sa preuve (relu par pl avec `--pl`). |
+| `--library LIB.prf`, `--lemma NOM`, `--generalize C1,…` | Lit une bibliothèque de lemmes après le script ; garde la preuve trouvée comme lemme ([library_fr.md](library_fr.md)). |
 | `--trace` | affiche les faits à mesure qu'ils sont trouvés. |
 
 Code de sortie : 0 preuve trouvée et vérifiée, 1 pas de preuve trouvée, 2 option, fichier ou but

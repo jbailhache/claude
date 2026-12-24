@@ -1182,6 +1182,19 @@ def noms_definis(texte):
 def mots(texte):
     return set(re.findall(r'[A-Za-z_][A-Za-z0-9_]*', re.sub(r'#[^\n]*', '', texte)))
 
+def symboles(texte):
+    """Symboles (constantes) des definitions du texte, apres lecture : pas les noms de variables liees."""
+    vus = set()
+    def parcours(t):
+        if t[0] == 's':
+            vus.add(t[1])
+        elif t[0] != 'v':
+            for u in t[1:]:
+                parcours(u)
+    for _, t in lire_axiomes(texte):
+        parcours(t)
+    return vus
+
 def noms_bibliotheque():
     lib = BIBLIOTHEQUE[0]
     if not (lib and os.path.exists(lib)):
@@ -1220,8 +1233,12 @@ def prepare_bibliotheque(fichier, opts, l_txt='', r_txt=''):
     if gen and opts.get('share'):
         return '--generalize cannot be combined with --share'
     but = mots(l_txt + ' ' + r_txt)
+    try:
+        consts = symboles(lit_script(fichier)) if gen else set()
+    except ErreurLecture:
+        consts = set()                # definition illisible : l'erreur est donnee par la lecture des axiomes
     for x in gen:
-        if x in deja:
+        if x in consts or x in noms_definis(lit_script(fichier)):
             return ('--generalize: %s occurs in the script or the library (only an arbitrary constant can be'
                     ' generalized)' % x)
         if x not in but:
@@ -1253,7 +1270,11 @@ def lemme_si_demande(code, fichier, l_txt, r_txt, preuve, lemmes_txt, opts, prog
     enonce = '%s(%s = %s)' % (lie, l_txt, r_txt) if gen else '%s = %s' % (l_txt, r_txt)
     entree = '# %s: %s   (%s)\n' % (nom, enonce, programme) + aux + '& %s (%s).\n' % (nom, corps)
     if opts.get('pl'):
-        concls = lance_pl(opts['pl'], lit_script(fichier) + '\n' + entree + enonce_preuve(gl, gr, nom))
+        # lemme generalise : pl verifie son instance sur les constantes elles-memes, $(NOM a b) contre l = r
+        # (equivalent : elles sont arbitraires ; pl-v12 eta-reduit a tort ^p (imp p p) en imp *) ; faith a
+        # verifie la forme generalisee
+        controle = enonce_preuve(l_txt, r_txt, '$(%s %s)' % (nom, ' '.join(gen))) if gen else enonce_preuve(gl, gr, nom)
+        concls = lance_pl(opts['pl'], lit_script(fichier) + '\n' + entree + controle)
         ok = len(concls) >= 2 and concls[-1] == concls[-2]
         print('%s check of lemma %s: %s' % (os.path.basename(opts['pl']), nom, 'ok' if ok else 'FAILED'))
         if not ok:

@@ -1,0 +1,5 @@
+# Library of lemmas written by --lemma, read after the script with --library
+# Bibliothèque de lemmes écrite par --lemma, lue après le script avec --library
+
+# id: ^p (imp p p = [*])   (hilbert.py)
+& id (^p ($(MP (imp p p) ; (imp $(AK p [*]) (imp p p) ; $(MP (imp (imp p (imp [*] p)) (imp p p)) ; (imp $(AK p (imp [*] p)) (imp (imp p (imp [*] p)) (imp p p)) ; $(AS p (imp [*] p) p))))))).

@@ -301,9 +301,11 @@ def ligne_commande(module, opts, fichier, a):
         parties.append('--complete')
     if opts.get('share') and module is not hb:      # hilbert.py : pas de --share
         parties.append('--share')
-    for cle, option in (('pl', '--pl'), ('write', '--write')):
+    for cle, option in (('pl', '--pl'), ('write', '--write'), ('library', '--library'), ('lemma', '--lemma')):
         if opts.get(cle):
             parties += [option, opts[cle]]
+    if opts.get('generalize'):
+        parties += ['--generalize', ','.join(opts['generalize'])]
     return ' '.join(parties)
 
 def affiche_analyse(a):
@@ -380,7 +382,7 @@ def lance_essai(module, fichier, l_txt, r_txt, opts, limite):
 
 def execute(a, essais, fichier, communes, limite, bavard, temps):
     """Execute les essais dans l'ordre jusqu'a une preuve ou un "non" definitif ; renvoie le code de sortie.
-    communes : options transmises a tous les essais (--pl, --share, --write)."""
+    communes : options transmises a tous les essais (--pl, --share, --write, --library, --lemma, --generalize)."""
     n, limites = len(essais), 0
     for k, (m, opts, raison) in enumerate(essais, 1):
         o = dict(opts, **communes)
@@ -433,6 +435,9 @@ def main(argv):
             elif x == '--pl': communes['pl'] = argv[i + 1]; i += 2
             elif x == '--write': communes['write'] = argv[i + 1]; i += 2
             elif x == '--share': communes['share'] = True; i += 1
+            elif x == '--library': communes['library'] = argv[i + 1]; i += 2
+            elif x == '--lemma': communes['lemma'] = argv[i + 1]; i += 2
+            elif x == '--generalize': communes['generalize'] = [y for y in argv[i + 1].split(',') if y]; i += 2
             elif x.startswith('--'):
                 print('unknown option: %s' % x); return 2
             else:
@@ -441,7 +446,8 @@ def main(argv):
         print('option %s: value missing or wrong' % argv[i]); return 2
     if len(args) not in (2, 3):
         print('usage: python3 prove.py FILE.prf "l" ["r"] [--plan] [--verbose] [--times] [--time-limit S]'
-              ' [--pl PATH_TO_PL] [--share] [--write OUT.prf]'); return 2
+              ' [--pl PATH_TO_PL] [--share] [--write OUT.prf]'
+              ' [--library LIB.prf [--lemma NAME [--generalize C1,C2,...]]]'); return 2
     fichier, l_txt = args[0], args[1]
     r_txt = args[2] if len(args) > 2 else '[*]'
     # verifie ici plutot que dans chaque essai (sinon chacun serait refuse, et le plan finirait sans preuve)
@@ -449,12 +455,18 @@ def main(argv):
         print('--write: the output file must differ from the input script'); return 2
     if 'pl' in communes and not (os.path.isfile(communes['pl']) and os.access(communes['pl'], os.X_OK)):
         print('--pl: %s is not an executable file (compile it first: cd ../src && make)' % communes['pl']); return 2
-    with open(fichier) as f:
-        texte = f.read()
+    # --library, --lemma, --generalize : controles des programmes de recherche, faits une fois ici ; l'analyse
+    # voit les lemmes de la bibliotheque comme des axiomes, et seul l'essai qui trouve la preuve ecrit le lemme
+    erreur = bc.prepare_bibliotheque(fichier, communes, l_txt, r_txt)
+    if erreur:
+        print(erreur); return 2
+    texte = bc.lit_script(fichier)
     try:
         a = Analyse(texte, l_txt, r_txt)
     except bc.ErreurLecture as e:
         print('error: %s (%s)' % (e, fichier)); return 2
+    if a.noms and communes.get('lemma'):
+        print('--lemma: the goal must be closed (no ?x variable)'); return 2
     essais = plan(a)
     if voir_plan or bavard:
         affiche_analyse(a)

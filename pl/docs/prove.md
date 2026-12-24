@@ -33,6 +33,7 @@ python3 prove.py FILE.prf "l" ["r"] [--plan] [--verbose] [--times] [--time-limit
 | `--pl PATH` | each proof found is also checked by the C implementation `PATH` |
 | `--share` | sub-proofs written several times are defined once as lemmas |
 | `--write OUT.prf` | the proof found is written, with the input script, to `OUT.prf` |
+| `--library LIB.prf`, `--lemma NAME`, `--generalize C1,…` | passed to each attempt: lemma library read after the script, proof found recorded as a lemma ([library.md](library.md)) |
 
 Exit code: 0 proof (or answers) found and checked, 1 no proof (definitive or not), 2 goal not handled,
 wrong options, or a definition or the goal cannot be read (unbalanced parentheses: the message names the

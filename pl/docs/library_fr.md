@@ -2,8 +2,8 @@
 
 *Version anglaise : [library.md](library.md).*
 
-Les quatre programmes de recherche (`backward_chaining.py`, `forward_chaining.py`, `equational_search.py`,
-`congruence_closure.py`) peuvent **garder les théorèmes qu'ils démontrent**. Un théorème est écrit dans une
+Les programmes de recherche (`backward_chaining.py`, `forward_chaining.py`, `equational_search.py`,
+`congruence_closure.py`, `hilbert.py`) et `prove.py` peuvent **garder les théorèmes qu'ils démontrent**. Un théorème est écrit dans une
 bibliothèque sous la forme d'une définition de logique démonstrative `& NOM (preuve).`. Avec `--library`, ils
 la relisent et l'utilisent comme un axiome.
 
@@ -33,10 +33,12 @@ n'est écrit et le programme finit avec le code 3.
 - La preuve a passé ses vérifications.
 - `faith` calcule pour le lemme la conclusion attendue, généralisée si demandé.
 - Avec `--pl`, pl lit le script, la bibliothèque et la nouvelle entrée, et donne au lemme la conclusion de
-  son énoncé (ligne `pl-v15 check of lemma NOM: ok`).
+  son énoncé (ligne `pl-v15 check of lemma NOM: ok`). Pour un lemme généralisé, pl vérifie son instance
+  sur les constantes elles-mêmes, `$(NOM a b)` contre `l = r` : c'est équivalent, puisqu'elles sont
+  arbitraires, et pl-v12 êta-réduit à tort un énoncé comme `^p (imp p p)` en `imp *`.
 
-**Généralisation.** Seule une constante *arbitraire* peut être généralisée : une constante absente du script
-et de la bibliothèque, dont aucun axiome ne dit rien. Sinon l'option est refusée avant la recherche (code 2).
+**Généralisation.** Seule une constante *arbitraire* peut être généralisée : une constante qui n'est pas un symbole du script
+ni de la bibliothèque (une variable liée du même nom ne compte pas), dont aucun axiome ne dit rien. Sinon l'option est refusée avant la recherche (code 2).
 Le noyau vérifie ensuite que la conclusion est bien le but généralisé. Dans un groupe, `a` et `b` de
 `inv (mul a b) = mul (inv b) (inv a)` sont arbitraires. Dans `axioms_seq_classical.prf`, les atomes sont
 arbitraires : `⊢ p ∨ ¬p`, démontré pour `p`, vaut donc pour toute formule.
@@ -112,9 +114,24 @@ proof (congruence closure, 1 step; …): (g (f a) d ; ((g (f a) ; g ((f a ; fa))
 cat $T/axioms_groupe.prf groupe_lib.prf > all.prf && ../src/pl-v15 -Q all.prf
 ```
 
+**Recherche à la Hilbert.** Pour `hilbert.py`, un lemme généralisé est un schéma (`schema id: imp x0 x0`) :
+
+```
+python3 hilbert.py ../scripts/axioms_prop-v10.prf "imp p p" --library prop_lib.prf --lemma id --generalize p
+python3 hilbert.py ../scripts/axioms_prop-v10.prf "imp (imp q r) (imp q r)" --library prop_lib.prf
+proof (1 steps, 0 passes, 1 facts): $(id (imp q r))
+```
+
+**prove.py.** Les options sont contrôlées une fois, puis transmises à chaque essai. L'analyse compte les lemmes
+parmi les axiomes, et seul l'essai qui trouve la preuve écrit le lemme (aucun avec `--plan`) :
+
+```
+python3 prove.py $T/axioms_groupe.prf "inv (mul a b)" "mul (inv b) (inv a)" --library groupe_lib.prf --lemma inv_mul --generalize a,b
+python3 prove.py $T/axioms_groupe.prf "inv (mul (mul c d) f)" "mul (inv f) (mul (inv d) (inv c))" --library groupe_lib.prf
+```
+
 ## 3. Limites
 
-- `prove.py` et `hilbert.py` n'ont pas encore ces options.
 - Dans un calcul des séquents, un théorème `⊢ F` ne sert directement que s'il est une instance du but. Pour
   l'utiliser comme prémisse, il faut une règle de coupure (correcte en G3c, mais pas dans
   `axioms_sets_quant.prf` sans sa garde `pr`).

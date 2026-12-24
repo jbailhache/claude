@@ -93,7 +93,7 @@ class Axiomes:
         self.schemas, self.regles, self.unaires, self.ignores = [], [], [], []
         self.mp = None                # (nom de l'axiome, symbole de l'implication)
         lus = []
-        for nom, t in bc.lire_axiomes(texte):
+        for nom, t in bc.lemmes_d_abord(bc.lire_axiomes(texte)):
             c = bc.en_clause_brute(nom, t)
             if c is None or len(c) > 3 or nom in bc.VALEURS:
                 self.ignores.append((nom, 'not of the form ^x... (F = [*])'))
@@ -343,7 +343,8 @@ def texte(a, ax):
 # ---------------------------------------------------------------- programme
 def options_defaut():
     """Options par defaut (les memes que sans option sur la ligne de commande)."""
-    return {'prof_termes': None, 'max': 5000, 'imp': None, 'pl': None, 'trace': False, 'write': None}
+    return {'prof_termes': None, 'max': 5000, 'imp': None, 'pl': None, 'trace': False, 'write': None,
+            'lemma': None, 'library': None, 'generalize': []}
 
 def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
     """Cherche une preuve de l = [*], affiche comme le programme et renvoie un bc.Resultat (comme les
@@ -356,15 +357,20 @@ def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
         print('goal not handled: only l = [*] (a formula l)'); return res.fin(2)
     if opts['write'] and os.path.exists(opts['write']) and os.path.samefile(opts['write'], fichier):
         print('--write: the output file must differ from the input script'); return res.fin(2)
+    erreur = bc.prepare_bibliotheque(fichier, opts, l_txt, r_txt)
+    if erreur:
+        print(erreur); return res.fin(2)
     try:
-        with open(fichier) as f:
-            texte_script = f.read()
+        texte_script = bc.lit_script(fichier)
         but, noms = bc.lire_but(l_txt)
         ax = Axiomes(texte_script, but, opts['imp'])
+        bc.fige_bibliotheque()
     except bc.ErreurLecture as e:
         print('error: %s (%s)' % (e, fichier)); return res.fin(2)
     except OSError as e:
         print('error: %s' % e); return res.fin(2)
+    if noms and opts['lemma']:
+        print('--lemma: the goal must be closed (no ?x variable)'); return res.fin(2)
     res.ignores = [nom for nom, _ in ax.ignores]
     ax.affiche()
     if not ax.schemas:
@@ -398,7 +404,7 @@ def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
     ok = bc.verifie(preuve, l, IDENT, l_txt2, '[*]', fichier, opts['pl'])
     if ok and opts['write']:
         ok = bc.ecrit_script(fichier, opts['write'], l_txt, res.preuves, opts['pl'], programme='hilbert.py')
-    return res.fin(0 if ok else 3)
+    return res.fin(bc.lemme_si_demande(0 if ok else 3, fichier, l_txt2, '[*]', preuve, '', opts, 'hilbert.py'))
 
 def main(argv):
     args, opts = [], options_defaut()
@@ -412,6 +418,9 @@ def main(argv):
             elif x == '--pl': opts['pl'] = argv[i + 1]; i += 2
             elif x == '--write': opts['write'] = argv[i + 1]; i += 2
             elif x == '--trace': opts['trace'] = True; i += 1
+            elif x == '--lemma': opts['lemma'] = argv[i + 1]; i += 2
+            elif x == '--library': opts['library'] = argv[i + 1]; i += 2
+            elif x == '--generalize': opts['generalize'] = [y for y in argv[i + 1].split(',') if y]; i += 2
             elif x.startswith('--'):
                 print('unknown option: %s' % x); return 2
             else:
@@ -420,7 +429,8 @@ def main(argv):
         print('option %s: value missing or wrong' % argv[i]); return 2
     if len(args) != 2:
         print('usage: python3 hilbert.py FILE.prf "goal" [--term-depth N] [--max N] [--imp S]'
-              ' [--pl PATH_TO_PL] [--write OUT.prf] [--trace]'); return 2
+              ' [--pl PATH_TO_PL] [--write OUT.prf] [--trace]'
+              ' [--library LIB.prf [--lemma NAME [--generalize C1,C2,...]]]'); return 2
     return recherche_preuve(args[0], args[1], '[*]', opts).code
 
 if __name__ == '__main__':

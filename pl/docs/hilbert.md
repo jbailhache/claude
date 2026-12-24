@@ -59,6 +59,7 @@ found is printed as `answer: x = …`.
 | `--imp S` | the symbol `S` is the implication of modus ponens. |
 | `--pl PATH` | also checks the proof with the C implementation. |
 | `--write OUT.prf` | writes the input script followed by the goal and its proof (read again by pl with `--pl`). |
+| `--library LIB.prf`, `--lemma NAME`, `--generalize C1,…` | Read a lemma library after the script; record the proof found as a lemma ([library.md](library.md)). |
 | `--trace` | prints the facts as they are found. |
 
 Exit code: 0 proof found and checked, 1 no proof found, 2 wrong option, file or goal, 3 a check

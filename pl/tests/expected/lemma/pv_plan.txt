@@ -1,0 +1,14 @@
+axioms:
+  equations (6): assoc, neutre_g, neutre_d, inv_g, inv_d, inv_mul
+    expansive (4): neutre_g, neutre_d, inv_g, inv_d
+    also read as clauses by the chainings (4): neutre_g, neutre_d, inv_g, inv_d
+goal: inv (mul (mul c d) f) = mul (inv f) (mul (inv d) (inv c)): equational, closed
+plan:
+  1. python3 equational_search.py ../tests/scripts/axioms_groupe.prf "inv (mul (mul c d) f)" "mul (inv f) (mul (inv d) (inv c))" --max 2000 --pl PL --library lib/prove.prf --lemma inv_mul3 --generalize c,d,f
+     (small goal: best-first rewriting search)
+  2. python3 equational_search.py ../tests/scripts/axioms_groupe.prf "inv (mul (mul c d) f)" "mul (inv f) (mul (inv d) (inv c))" --complete --pl PL --library lib/prove.prf --lemma inv_mul3 --generalize c,d,f
+     (first-order equations: completion, then search with the proved rules)
+  3. python3 equational_search.py ../tests/scripts/axioms_groupe.prf "inv (mul (mul c d) f)" "mul (inv f) (mul (inv d) (inv c))" --ordered --pl PL --library lib/prove.prf --lemma inv_mul3 --generalize c,d,f
+     (if the completion fails: ordered completion)
+the plan stops at the first proof or at a definitive "no"
+exit code: 0

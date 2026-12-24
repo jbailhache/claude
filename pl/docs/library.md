@@ -2,8 +2,8 @@
 
 *French version: [library_fr.md](library_fr.md).*
 
-The four search programs (`backward_chaining.py`, `forward_chaining.py`, `equational_search.py`,
-`congruence_closure.py`) can **keep the theorems they prove**. A theorem is written into a library as a
+The search programs (`backward_chaining.py`, `forward_chaining.py`, `equational_search.py`,
+`congruence_closure.py`, `hilbert.py`) and `prove.py` can **keep the theorems they prove**. A theorem is written into a library as a
 proof logic definition `& NAME (proof).`. With `--library`, they read it again and use it as an axiom.
 
 The kernel needs nothing new for this. A definition is read through its conclusion, which the kernel
@@ -32,10 +32,12 @@ and the program exits with code 3.
 - The proof passed its checks.
 - `faith` computes the expected conclusion for the lemma, generalized if asked.
 - With `--pl`, pl reads the script, the library and the new entry, and gives the lemma the conclusion of
-  its statement (line `pl-v15 check of lemma NAME: ok`).
+  its statement (line `pl-v15 check of lemma NAME: ok`). For a generalized lemma, pl checks its instance
+  on the constants themselves, `$(NAME a b)` against `l = r`: this is equivalent, since they are arbitrary,
+  and pl-v12 wrongly eta-reduces a statement such as `^p (imp p p)` into `imp *`.
 
-**Generalization.** Only an *arbitrary* constant can be generalized: one that occurs nowhere in the script
-or the library, so no axiom says anything about it. Otherwise the option is refused before the search
+**Generalization.** Only an *arbitrary* constant can be generalized: one that is no symbol of the script or the library (a bound
+variable of the same name does not count), so no axiom says anything about it. Otherwise the option is refused before the search
 (code 2). The kernel then checks that the conclusion is the generalized goal. In a group, `a` and `b` in
 `inv (mul a b) = mul (inv b) (inv a)` are arbitrary. In `axioms_seq_classical.prf`, the atoms are arbitrary,
 so `⊢ p ∨ ¬p` proved for `p` holds for every formula.
@@ -110,9 +112,24 @@ proof (congruence closure, 1 step; …): (g (f a) d ; ((g (f a) ; g ((f a ; fa))
 cat $T/axioms_groupe.prf groupe_lib.prf > all.prf && ../src/pl-v15 -Q all.prf
 ```
 
+**Hilbert-style search.** For `hilbert.py`, a generalized lemma is a schema (`schema id: imp x0 x0`):
+
+```
+python3 hilbert.py ../scripts/axioms_prop-v10.prf "imp p p" --library prop_lib.prf --lemma id --generalize p
+python3 hilbert.py ../scripts/axioms_prop-v10.prf "imp (imp q r) (imp q r)" --library prop_lib.prf
+proof (1 steps, 0 passes, 1 facts): $(id (imp q r))
+```
+
+**prove.py.** The options are checked once, then passed to each attempt. The analysis counts the lemmas
+among the axioms, and only the attempt that finds the proof records the lemma (none with `--plan`):
+
+```
+python3 prove.py $T/axioms_groupe.prf "inv (mul a b)" "mul (inv b) (inv a)" --library groupe_lib.prf --lemma inv_mul --generalize a,b
+python3 prove.py $T/axioms_groupe.prf "inv (mul (mul c d) f)" "mul (inv f) (mul (inv d) (inv c))" --library groupe_lib.prf
+```
+
 ## 3. Limits
 
-- `prove.py` and `hilbert.py` do not have these options yet.
 - In a sequent calculus, a theorem `⊢ F` is used directly only when it is an instance of the goal. To use
   it as a premise, a cut rule is needed (sound in G3c, but not in `axioms_sets_quant.prf` without its guard
   `pr`).

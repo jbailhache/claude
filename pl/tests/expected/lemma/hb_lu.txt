@@ -1,0 +1,8 @@
+schema id: imp x0 x0
+schema AK: imp x0 (imp x1 x0)
+schema AS: imp (imp x0 (imp x1 x2)) (imp (imp x0 x1) (imp x0 x2))
+modus ponens MP: from A and imp A B, conclude B (proof $(MP B ; (imp HA B ; HAB)))
+proof (1 steps, 0 passes, 1 facts): $(id (imp q r))
+faith check: ok
+pl check: ok
+exit code: 0

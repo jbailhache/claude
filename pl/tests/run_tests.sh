@@ -444,7 +444,7 @@ lem () { # nom programme script l [r] [options...]
   nom=$1; shift
   python3 "$@" --pl "$BIN" > "$TMP/bc" 2>&1
   echo "exit code: $?" >> "$TMP/bc"
-  sed -e "s/^$VER check/pl check/" -e "s#$TMP/##" "$TMP/bc" > "$TMP/out"
+  sed -e "s#$BIN#PL#g" -e "s/^$VER check/pl check/" -e "s#$TMP/##g" "$TMP/bc" > "$TMP/out"
   if cmp -s "$TMP/out" "$ROOT/tests/expected/lemma/$nom.txt"; then echo "ok   lemma $nom"; else echo "FAIL lemma $nom"; fail=1; fi
 }
 G1="inv (mul (mul c d) f)"; G2="mul (inv f) (mul (inv d) (inv c))"
@@ -474,9 +474,17 @@ lem generalise_share equational_search.py "$T/axioms_groupe.prf" "inv (mul a b)"
 lem but_variables    backward_chaining.py axioms_famille.prf "ancestor allan ?x" --library "$TMP/lib/err.prf" --lemma anc
 lem bibliotheque_script  congruence_closure.py "$T/axioms_congruence.prf" "f a" "a" --library "$T/axioms_congruence.prf" --lemma fa2
 lem pas_de_preuve    backward_chaining.py axioms_famille.prf "parent charles allan" --library "$TMP/lib/err.prf" --lemma pca
+lem hb_lemme         hilbert.py ../scripts/axioms_prop-v10.prf "imp p p" --library "$TMP/lib/hilbert.prf" --lemma id --generalize p
+lem hb_lu            hilbert.py ../scripts/axioms_prop-v10.prf "imp (imp q r) (imp q r)" --library "$TMP/lib/hilbert.prf"
+lem hb_variables     hilbert.py ../scripts/axioms_ltn.prf "nec ?x" --library "$TMP/lib/err.prf" --lemma nx
+lem pv_lemme         prove.py ../tests/scripts/axioms_groupe.prf "inv (mul a b)" "mul (inv b) (inv a)" --library "$TMP/lib/prove.prf" --lemma inv_mul --generalize a,b
+lem pv_lu            prove.py ../tests/scripts/axioms_groupe.prf "$G1" "$G2" --library "$TMP/lib/prove.prf"
+lem pv_plan          prove.py ../tests/scripts/axioms_groupe.prf "$G1" "$G2" --library "$TMP/lib/prove.prf" --lemma inv_mul3 --generalize c,d,f --plan
+lem pv_variables     prove.py axioms_famille.prf "ancestor allan ?x" --library "$TMP/lib/err.prf" --lemma anc
+lem pv_sans_bibliotheque  prove.py ../tests/scripts/axioms_groupe.prf "inv e" "e" --lemma inv_e
 if [ -f "$TMP/lib/err.prf" ]; then echo "FAIL lemma pas_de_bibliotheque (lib/err.prf written)"; fail=1
 else echo "ok   lemma pas_de_bibliotheque"; fi
-for b in groupe kb seq share famille cc; do
+for b in groupe kb seq share famille cc hilbert prove; do
   if cmp -s "$TMP/lib/$b.prf" "$ROOT/tests/expected/lemma/lib_$b.prf"; then echo "ok   lemma lib_$b (bibliothèque écrite)"
   else echo "FAIL lemma lib_$b (bibliothèque écrite)"; fail=1; fi
 done
