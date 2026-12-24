@@ -58,6 +58,7 @@ valeur (`--max N`) prend l'argument suivant.
 | `--term-depth N` | Écarte les faits dont les termes sont plus profonds que N. |
 | `--exclude S1,S2,…` | Écarte les faits qui contiennent l'un de ces symboles. |
 | `--write SORTIE.prf` | Écrit le script suivi du but et de sa preuve. |
+| `--library LIB.prf`, `--lemma NOM`, `--generalize C1,…` | Lit une bibliothèque de lemmes après le script ; garde la preuve trouvée comme lemme ([library_fr.md](library_fr.md)). |
 | `--magic` | Saturation guidée par le but (magic sets). |
 | `--shortest` | Donne une preuve la plus courte (le moins d'axiomes, puis la moins profonde). |
 | `--why` | En l'absence de preuve, explique pourquoi. |

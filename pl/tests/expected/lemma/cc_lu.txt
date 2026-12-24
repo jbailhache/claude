@@ -1,0 +1,7 @@
+not used (not closed equations): Q
+proof (congruence closure, 1 step; 20 terms, 6 hypotheses, 10 merges): (g (f a) d ; ((g (f a) ; g ((f a ; fa)))) d)
+  g (f a) d
+  = g a d   [congruence]
+faith check: ok
+pl check: ok
+exit code: 0

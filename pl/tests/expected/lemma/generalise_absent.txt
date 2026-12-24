@@ -1,0 +1,2 @@
+--generalize: zz does not occur in the goal
+exit code: 2

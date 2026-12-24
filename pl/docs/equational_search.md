@@ -110,6 +110,7 @@ argument. An unknown option is rejected (`unknown option: …`, exit code 2).
 | `--max N` | Stop after N terms explored; default 20000. |
 | `--max-size N` | Do not explore terms larger than N nodes; default 60. |
 | `--write OUT.prf` | Write the script followed by the goal and its proof. |
+| `--library LIB.prf`, `--lemma NAME`, `--generalize C1,…` | Read a lemma library after the script; record the proof found as a lemma ([library.md](library.md)). |
 | `--no-expand` | Do not use the expansive directions. |
 | `--breadth` | Breadth-first search: a chain with the fewest steps. |
 | `--complete` | Knuth-Bendix completion first: goal decided by normal forms. |

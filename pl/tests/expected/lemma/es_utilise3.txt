@@ -1,0 +1,6 @@
+proof (1 rewriting steps, 4 terms explored): $((inv (mul (mul c d) f) ; inv_mul3 c d f))
+  inv (mul (mul c d) f)
+  = mul (inv f) (mul (inv d) (inv c))   [inv_mul3 ->]
+faith check: ok
+pl check: ok
+exit code: 0

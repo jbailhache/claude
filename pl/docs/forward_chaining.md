@@ -56,6 +56,7 @@ argument.
 | `--term-depth N` | Discard facts whose terms are deeper than N. |
 | `--exclude S1,S2,…` | Discard facts that contain one of these symbols. |
 | `--write OUT.prf` | Write the script followed by the goal and its proof. |
+| `--library LIB.prf`, `--lemma NAME`, `--generalize C1,…` | Read a lemma library after the script; record the proof found as a lemma ([library.md](library.md)). |
 | `--magic` | Goal-directed saturation (magic sets). |
 | `--shortest` | Give a shortest proof (fewest axiom uses, then least depth). |
 | `--why` | When there is no proof, explain why. |

@@ -72,6 +72,7 @@ python3 congruence_closure.py FILE.prf "l" "r" [options]
 | `--classes` | Print the classes that contain more than one term. |
 | `--share` | Repeated sub-proofs defined once as lemmas (as in `equational_search.py`). |
 | `--write OUT.prf` | Write the script followed by the goal and its proof (read again by `--pl`). |
+| `--library LIB.prf`, `--lemma NAME`, `--generalize C1,…` | Read a lemma library after the script; record the proof found as a lemma ([library.md](library.md)). |
 
 An unknown option is refused (`unknown option: …`, code 2).
 

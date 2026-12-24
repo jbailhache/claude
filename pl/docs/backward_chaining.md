@@ -66,6 +66,7 @@ example as the right-hand side `r`), which gives a misleading error.
 | `--term-depth N` | Generalize calls and discard answers deeper than N. |
 | `--exclude S1,S2,…` | Discard answers that contain one of these symbols. |
 | `--write OUT.prf` | Write the script followed by the goal and its proof. |
+| `--library LIB.prf`, `--lemma NAME`, `--generalize C1,…` | Read a lemma library after the script; record the proof found as a lemma ([library.md](library.md)). |
 | `--forward P1,P2,… [--forward-max N]` | Saturate these predicates by forward chaining first, then look their calls up. |
 | `--id [--depth N]` | Old method: iterative deepening without tabling, up to depth N (default 20). |
 

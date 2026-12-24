@@ -1,0 +1,2 @@
+--generalize: e occurs in the script or the library (only an arbitrary constant can be generalized)
+exit code: 2

@@ -1,0 +1,10 @@
+not used (not closed equations): Q
+proof (congruence closure, 2 steps; 16 terms, 5 hypotheses, 8 merges): ((f a ; f (((a ; H2) ; f ((f (f (f (f a))) ; f ((f (f (f a)) ; H1))))))) ; H1)
+  f a
+  = f (f (f a))   [congruence]
+  = a   [H1]
+faith check: ok
+pl check: ok
+pl check of lemma fa: ok
+lemma fa recorded in lib/cc.prf: f a = a
+exit code: 0

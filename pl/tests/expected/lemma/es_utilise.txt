@@ -1,0 +1,7 @@
+proof (2 rewriting steps, 6 terms explored): $(((inv (mul (mul c d) f) ; inv_mul (mul c d) f) ; mul (inv f) (inv_mul c d)))
+  inv (mul (mul c d) f)
+  = mul (inv f) (inv (mul c d))   [inv_mul ->]
+  = mul (inv f) (mul (inv d) (inv c))   [inv_mul ->]
+faith check: ok
+pl check: ok
+exit code: 0

@@ -1,0 +1,4 @@
+proof (depth 1, 1 passes): $(tiers (imp (and q r) (or q r)))
+faith check: ok
+pl check: ok
+exit code: 0

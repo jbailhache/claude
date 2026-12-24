@@ -73,6 +73,7 @@ python3 congruence_closure.py FICHIER.prf "l" "r" [options]
 | `--classes` | Affiche les classes qui contiennent plus d'un terme. |
 | `--share` | Sous-preuves répétées définies une fois comme lemmes (comme dans `equational_search.py`). |
 | `--write SORTIE.prf` | Écrit le script suivi du but et de sa preuve (relu par `--pl`). |
+| `--library LIB.prf`, `--lemma NOM`, `--generalize C1,…` | Lit une bibliothèque de lemmes après le script ; garde la preuve trouvée comme lemme ([library_fr.md](library_fr.md)). |
 
 Une option inconnue est refusée (`unknown option: …`, code 2).
 

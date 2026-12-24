@@ -919,8 +919,7 @@ def ecrit_faits(sat, fichier, sortie, but_txt, pl):
     (sans modifier le fichier : les verifications sont ajoutees a une copie). Renvoie True si tout est
     verifie."""
     import re
-    with open(fichier) as f:
-        script = f.read()
+    script = bc.lit_script(fichier)
     if not script.endswith('\n'):
         script += '\n'
     mots = set(re.findall(r'[A-Za-z0-9_]+', script))
@@ -994,7 +993,8 @@ def options_defaut():
     """Options par defaut (les memes que sans option sur la ligne de commande)."""
     return {'pl': None, 'trace': False, 'max': 100000, 'court': False, 'write': None,
             'ecrits': [], 'share': False, 'lemmes': '', 'why': False, 'prof_termes': None,
-            'exclus': frozenset(), 'magic': False, 'dump': None}
+            'exclus': frozenset(), 'magic': False, 'dump': None,
+            'lemma': None, 'library': None, 'generalize': []}
 
 def main(argv):
     args, opts, i = [], options_defaut(), 0
@@ -1010,11 +1010,14 @@ def main(argv):
         elif argv[i] == '--shortest': opts['court'] = True; i += 1
         elif argv[i] == '--why': opts['why'] = True; i += 1
         elif argv[i] == '--dump': opts['dump'] = argv[i + 1]; i += 2
+        elif argv[i] == '--lemma': opts['lemma'] = argv[i + 1]; i += 2
+        elif argv[i] == '--library': opts['library'] = argv[i + 1]; i += 2
+        elif argv[i] == '--generalize': opts['generalize'] = [x for x in argv[i + 1].split(',') if x]; i += 2
         elif argv[i].startswith('--'):
             print('unknown option: %s (--id is a backward_chaining.py option)' % argv[i]); return 2
         else: args.append(argv[i]); i += 1
     if len(args) < 2:
-        print('usage: python3 forward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--share] [--term-depth N] [--exclude S1,S2,...] [--write OUT.prf] [--magic] [--shortest] [--why] [--dump FACTS.prf]'); return 2
+        print('usage: python3 forward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--share] [--term-depth N] [--exclude S1,S2,...] [--write OUT.prf] [--magic] [--shortest] [--why] [--dump FACTS.prf] [--library LIB.prf [--lemma NAME [--generalize C1,C2,...]]]'); return 2
     return recherche_preuve(args[0], args[1], args[2] if len(args) > 2 else '[*]', opts).code
 
 def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
@@ -1027,11 +1030,14 @@ def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
         print('--write: the output file must differ from the input script'); return res.fin(2)
     if opts['dump'] and os.path.exists(opts['dump']) and os.path.samefile(opts['dump'], fichier):
         print('--dump: the output file must differ from the input script'); return res.fin(2)
+    erreur = bc.prepare_bibliotheque(fichier, opts, l_txt, r_txt)
+    if erreur:
+        print(erreur); return res.fin(2)
     try:
-        with open(fichier) as f:
-            axiomes = bc.lire_axiomes(f.read())
+        axiomes = bc.lemmes_d_abord(bc.lire_axiomes(bc.lit_script(fichier)))
     except bc.ErreurLecture as e:
         print('error: %s (%s)' % (e, fichier)); return res.fin(2)
+    bc.fige_bibliotheque()
     clauses = []
     for nom, t in axiomes:
         c = bc.en_clause(nom, t)
@@ -1057,6 +1063,8 @@ def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
         if opts['dump'] and not ecrit_faits(sat, fichier, opts['dump'], l_txt if r_txt == '[*]' else '%s = %s' % (l_txt, r_txt), opts['pl']) and code == 0:
             return 3
         return code
+    if noms and opts['lemma']:
+        print('--lemma: the goal must be closed (no ?x variable)'); return res.fin(2)
     if noms:
         code = exporte(bc.toutes_reponses(clauses, but, noms, r, r_txt, fichier, opts, sat, res))
         res.preuves, res.lemmes = opts['ecrits'], opts['lemmes']
@@ -1078,7 +1086,8 @@ def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
     code = exporte(0 if bc.verifie(preuve, l, r, l_txt, r_txt, fichier, opts['pl'], opts['lemmes']) else 3)
     opts['ecrits'].append(('', l_txt, r_txt, preuve))
     res.preuves, res.lemmes = opts['ecrits'], opts['lemmes']
-    return res.fin(bc.ecrit_si_demande(code, fichier, l_txt, opts, PROGRAMME))
+    code = bc.ecrit_si_demande(code, fichier, l_txt, opts, PROGRAMME)
+    return res.fin(bc.lemme_si_demande(code, fichier, l_txt, r_txt, preuve, opts['lemmes'], opts, PROGRAMME))
 
 if __name__ == '__main__':
     sys.exit(main(sys.argv[1:]))

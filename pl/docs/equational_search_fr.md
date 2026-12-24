@@ -114,6 +114,7 @@ code de sortie 2).
 | `--max N` | S'arrête après N termes explorés ; 20000 par défaut. |
 | `--max-size N` | N'explore pas les termes de plus de N nœuds ; 60 par défaut. |
 | `--write SORTIE.prf` | Écrit le script suivi du but et de sa preuve. |
+| `--library LIB.prf`, `--lemma NOM`, `--generalize C1,…` | Lit une bibliothèque de lemmes après le script ; garde la preuve trouvée comme lemme ([library_fr.md](library_fr.md)). |
 | `--no-expand` | N'utilise pas les sens expansifs. |
 | `--breadth` | Recherche en largeur : une chaîne du moins d'étapes possible. |
 | `--complete` | Complétion de Knuth-Bendix d'abord : but décidé par les formes normales. |

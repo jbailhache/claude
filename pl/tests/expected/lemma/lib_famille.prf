@@ -1,0 +1,5 @@
+# Library of lemmas written by --lemma, read after the script with --library
+# Bibliothèque de lemmes écrite par --lemma, lue après le script avec --library
+
+# gac: grandparent allan charles = [*]   (forward_chaining.py)
+& gac ($(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles)).

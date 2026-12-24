@@ -191,7 +191,8 @@ def hypotheses(axiomes):
     return eqs_, ignores
 
 def options_defaut():
-    return {'pl': None, 'classes': False, 'share': False, 'write': None}
+    return {'pl': None, 'classes': False, 'share': False, 'write': None, 'lemma': None, 'library': None,
+            'generalize': []}
 
 def main(argv):
     args, opts, i = [], options_defaut(), 0
@@ -200,12 +201,15 @@ def main(argv):
         elif argv[i] == '--write': opts['write'] = argv[i + 1]; i += 2
         elif argv[i] == '--classes': opts['classes'] = True; i += 1
         elif argv[i] == '--share': opts['share'] = True; i += 1
+        elif argv[i] == '--lemma': opts['lemma'] = argv[i + 1]; i += 2
+        elif argv[i] == '--library': opts['library'] = argv[i + 1]; i += 2
+        elif argv[i] == '--generalize': opts['generalize'] = [x for x in argv[i + 1].split(',') if x]; i += 2
         elif argv[i].startswith('--'):
             print('unknown option: %s' % argv[i]); return 2
         else: args.append(argv[i]); i += 1
     if len(args) != 3:
         print('usage: python3 congruence_closure.py FILE.prf "l" "r" [--pl PATH_TO_PL] [--classes] [--share] '
-              '[--write OUT.prf]'); return 2
+              '[--write OUT.prf] [--library LIB.prf [--lemma NAME [--generalize C1,C2,...]]]'); return 2
     return recherche_preuve(*args, opts).code
 
 def recherche_preuve(fichier, l_txt, r_txt, opts=None):
@@ -216,10 +220,13 @@ def recherche_preuve(fichier, l_txt, r_txt, opts=None):
     opts, res = o, bc.Resultat()
     if opts['write'] and bc.os.path.exists(opts['write']) and bc.os.path.samefile(opts['write'], fichier):
         print('--write: the output file must differ from the input script'); return res.fin(2)
-    with open(fichier) as f:
-        texte_script = f.read()
+    erreur = bc.prepare_bibliotheque(fichier, opts, l_txt, r_txt)
+    if erreur:
+        print(erreur); return res.fin(2)
+    texte_script = bc.lit_script(fichier)
     try:
-        axiomes = bc.lire_axiomes(texte_script)
+        axiomes = bc.lemmes_d_abord(bc.lire_axiomes(texte_script))
+        bc.fige_bibliotheque()
         l, noms = bc.lire_but(l_txt)
         r, noms_r = bc.lire_but(r_txt)
     except bc.ErreurLecture as e:
@@ -268,7 +275,8 @@ def recherche_preuve(fichier, l_txt, r_txt, opts=None):
         if not bc.ecrit_script(fichier, opts['write'], '%s = %s' % (l_txt, r_txt), res.preuves, opts['pl'],
                                lemmes_txt, 'congruence_closure.py'):
             code = 3
-    return res.fin(code, True)
+    return res.fin(bc.lemme_si_demande(code, fichier, l_txt, r_txt, preuve, lemmes_txt, opts,
+                                       'congruence_closure.py'), True)
 
 if __name__ == '__main__':
     sys.exit(main(sys.argv[1:]))

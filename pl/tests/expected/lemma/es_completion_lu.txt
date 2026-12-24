@@ -1,0 +1,6 @@
+proof (1 rewriting steps, 3 terms explored): $((inv (mul c d) ; im_kb7 c d))
+  inv (mul c d)
+  = mul (inv d) (inv c)   [im_kb7 ->]
+faith check: ok
+pl check: ok
+exit code: 0

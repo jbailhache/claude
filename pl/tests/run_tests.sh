@@ -437,6 +437,49 @@ rm -f "$TMP/ecrit.prf"
 ccl ecrit           "$T/axioms_congruence.prf" "h (f a)" "k a" --write "$TMP/ecrit.prf"
 if cmp -s "$TMP/ecrit.prf" "$ROOT/tests/expected/congruence_closure/ecrit.prf"; then echo "ok   congruence_closure ecrit (script écrit)"
 else echo "FAIL congruence_closure ecrit (script écrit)"; fail=1; fi
+# Bibliothèque de lemmes (--library, --lemma, --generalize) : la bibliothèque grandit d'un cas au suivant
+# (ordre des cas important), sorties attendues et bibliothèques écrites dans tests/expected/lemma/
+mkdir "$TMP/lib"
+lem () { # nom programme script l [r] [options...]
+  nom=$1; shift
+  python3 "$@" --pl "$BIN" > "$TMP/bc" 2>&1
+  echo "exit code: $?" >> "$TMP/bc"
+  sed -e "s/^$VER check/pl check/" -e "s#$TMP/##" "$TMP/bc" > "$TMP/out"
+  if cmp -s "$TMP/out" "$ROOT/tests/expected/lemma/$nom.txt"; then echo "ok   lemma $nom"; else echo "FAIL lemma $nom"; fail=1; fi
+}
+G1="inv (mul (mul c d) f)"; G2="mul (inv f) (mul (inv d) (inv c))"
+F="(imp (and q r) (or q r))"
+lem es_general       equational_search.py "$T/axioms_groupe.prf" "inv (mul a b)" "mul (inv b) (inv a)" --library "$TMP/lib/groupe.prf" --lemma inv_mul --generalize a,b
+lem es_sans          equational_search.py "$T/axioms_groupe.prf" "$G1" "$G2"
+lem es_utilise       equational_search.py "$T/axioms_groupe.prf" "$G1" "$G2" --library "$TMP/lib/groupe.prf"
+lem es_lemme_lemme   equational_search.py "$T/axioms_groupe.prf" "$G1" "$G2" --library "$TMP/lib/groupe.prf" --lemma inv_mul3 --generalize c,d,f
+lem es_utilise3      equational_search.py "$T/axioms_groupe.prf" "$G1" "$G2" --library "$TMP/lib/groupe.prf"
+lem es_completion    equational_search.py "$T/axioms_groupe.prf" "inv (mul a b)" "mul (inv b) (inv a)" --complete --library "$TMP/lib/kb.prf" --lemma im --generalize a,b
+lem es_completion_lu equational_search.py "$T/axioms_groupe.prf" "inv (mul c d)" "mul (inv d) (inv c)" --library "$TMP/lib/kb.prf"
+lem bc_tiers         backward_chaining.py ../scripts/axioms_seq_classical.prf "seq nil (cons (or p (not p)) nil)" --term-depth 4 --library "$TMP/lib/seq.prf" --lemma tiers --generalize p
+lem bc_tiers_lu      backward_chaining.py ../scripts/axioms_seq_classical.prf "seq nil (cons (or $F (not $F)) nil)" --term-depth 7 --library "$TMP/lib/seq.prf"
+lem bc_share         backward_chaining.py ../scripts/axioms_clauses.prf "thm (imp p1 p1)" --term-depth 5 --share --library "$TMP/lib/share.prf" --lemma id_p1
+lem bc_share_lu      backward_chaining.py ../scripts/axioms_clauses.prf "thm (imp p1 p1)" --term-depth 5 --library "$TMP/lib/share.prf"
+lem fc_lemme         forward_chaining.py axioms_famille.prf "grandparent allan charles" --library "$TMP/lib/famille.prf" --lemma gac
+lem fc_lu            forward_chaining.py axioms_famille.prf "grandparent allan charles" --library "$TMP/lib/famille.prf"
+lem cc_lemme         congruence_closure.py "$T/axioms_congruence.prf" "f a" "a" --library "$TMP/lib/cc.prf" --lemma fa
+lem cc_lu            congruence_closure.py "$T/axioms_congruence.prf" "g (f a) d" "g a d" --library "$TMP/lib/cc.prf"
+lem sans_bibliotheque  equational_search.py "$T/axioms_groupe.prf" "inv e" "e" --lemma inv_e
+lem nom_pris         equational_search.py "$T/axioms_groupe.prf" "inv e" "e" --library "$TMP/lib/err.prf" --lemma mul
+lem nom_de_la_bibliotheque  equational_search.py "$T/axioms_groupe.prf" "inv e" "e" --library "$TMP/lib/groupe.prf" --lemma inv_mul
+lem generalise_axiome  equational_search.py "$T/axioms_groupe.prf" "inv e" "e" --library "$TMP/lib/err.prf" --lemma inv_e --generalize e
+lem generalise_absent  equational_search.py "$T/axioms_groupe.prf" "inv c" "c" --library "$TMP/lib/err.prf" --lemma inv_c --generalize zz
+lem generalise_seul  equational_search.py "$T/axioms_groupe.prf" "inv e" "e" --generalize e
+lem generalise_share equational_search.py "$T/axioms_groupe.prf" "inv (mul a b)" "mul (inv b) (inv a)" --library "$TMP/lib/err.prf" --lemma im2 --generalize a,b --share
+lem but_variables    backward_chaining.py axioms_famille.prf "ancestor allan ?x" --library "$TMP/lib/err.prf" --lemma anc
+lem bibliotheque_script  congruence_closure.py "$T/axioms_congruence.prf" "f a" "a" --library "$T/axioms_congruence.prf" --lemma fa2
+lem pas_de_preuve    backward_chaining.py axioms_famille.prf "parent charles allan" --library "$TMP/lib/err.prf" --lemma pca
+if [ -f "$TMP/lib/err.prf" ]; then echo "FAIL lemma pas_de_bibliotheque (lib/err.prf written)"; fail=1
+else echo "ok   lemma pas_de_bibliotheque"; fi
+for b in groupe kb seq share famille cc; do
+  if cmp -s "$TMP/lib/$b.prf" "$ROOT/tests/expected/lemma/lib_$b.prf"; then echo "ok   lemma lib_$b (bibliothèque écrite)"
+  else echo "FAIL lemma lib_$b (bibliothèque écrite)"; fail=1; fi
+done
 # Fonction recherche_preuve des trois programmes (résultat structuré, pour les enchaîner)
 python3 "$ROOT/tests/scripts/recherche_preuve.py" "$BIN" > "$TMP/api" 2>&1
 if cmp -s "$TMP/api" "$ROOT/tests/expected/recherche_preuve/api.txt"; then echo "ok   recherche_preuve api"

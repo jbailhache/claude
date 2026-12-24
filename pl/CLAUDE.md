@@ -241,6 +241,23 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   (`equational_search.py` : limite de 20000 termes, 0,5 s). 17 cas `ccl` (attendus dans
   `tests/expected/congruence_closure/`, scripts `tests/scripts/axioms_congruence*.prf`, dont `ecrit` avec
   `--write`). Guide : `docs/congruence_closure.md`, `docs/congruence_closure_fr.md`.
+  Bibliothèque de lemmes (demande de l'auteur), dans `backward_chaining.py`, `forward_chaining.py`,
+  `equational_search.py` et `congruence_closure.py` (code commun dans `backward_chaining.py`) : `--library LIB.prf`
+  lit LIB.prf après le script (`bc.lit_script`, aussi pour la vérification par pl et `--write` ; global
+  `bc.BIBLIOTHEQUE` fixé par `prepare_bibliotheque` à chaque `recherche_preuve`), ses lemmes essayés avant les axiomes
+  (`lemmes_d_abord`) et enregistrés pour faith comme l'axiome `L = R` qu'ils démontrent (`fige_bibliotheque`) ;
+  `--lemma NOM` : preuve trouvée et vérifiée ajoutée à LIB.prf (`lemme_si_demande`) : ligne `# NOM: énoncé
+  (programme)`, définitions auxiliaires (`--share`, `kbN` de la complétion) renommées `NOM_…`, puis
+  `& NOM (preuve).`, après contrôle par faith (conclusion = but, généralisé) et pl (script + bibliothèque + entrée) ;
+  sinon rien n'est écrit (code 3). `--generalize C1,…` : `& NOM ^C1 … (preuve)` (forme d'un axiome `^C1 … (l = r)`) ;
+  seulement une constante absente du script et de la bibliothèque (arbitraire) et présente dans le but. Refusés
+  (code 2) : `--lemma` sans `--library`, `--generalize` sans `--lemma` ou avec `--share`, nom déjà utilisé,
+  bibliothèque = script, but à variables. Groupe : `inv (mul a b) = mul (inv b) (inv a)` (747 termes) gardé
+  `inv_mul` ; `inv (mul (mul c d) f) = mul (inv f) (mul (inv d) (inv c))` : limite de 20000 termes sans
+  bibliothèque, 2 étapes (6 termes) avec ; `axioms_seq_classical.prf` : tiers exclu généralisé sur `p`, puis
+  instance en une étape. Relu par pl-v12 à pl-v15. `prove.py` et `hilbert.py` : pas encore. 32 cas `lem` (la
+  bibliothèque grandit d'un cas au suivant ; attendus et 6 bibliothèques dans `tests/expected/lemma/`). Guide :
+  `docs/library.md`, `docs/library_fr.md`.
   Enchaînement des méthodes (étape 1, préparation d'un script qui choisirait la méthode et les options) :
   dans les trois programmes, `main` = lecture des options (`options_defaut()`) puis
   `recherche_preuve(fichier, l, r, opts)` (pas `resout`, déjà pris par l'application d'une substitution),

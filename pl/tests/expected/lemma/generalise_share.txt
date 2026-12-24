@@ -1,0 +1,2 @@
+--generalize cannot be combined with --share
+exit code: 2

@@ -69,6 +69,7 @@ trompeuse.
 | `--term-depth N` | Généralise les appels et écarte les réponses plus profondes que N. |
 | `--exclude S1,S2,…` | Écarte les réponses qui contiennent l'un de ces symboles. |
 | `--write SORTIE.prf` | Écrit le script suivi du but et de sa preuve. |
+| `--library LIB.prf`, `--lemma NOM`, `--generalize C1,…` | Lit une bibliothèque de lemmes après le script ; garde la preuve trouvée comme lemme ([library_fr.md](library_fr.md)). |
 | `--forward P1,P2,… [--forward-max N]` | Sature d'abord ces prédicats par chaînage avant, puis consulte leurs appels. |
 | `--id [--depth N]` | Ancienne méthode : approfondissement itératif sans tabulation, jusqu'à la profondeur N (20 par défaut). |
 

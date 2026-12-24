@@ -1,0 +1,2 @@
+--lemma: the name mul is already used in the script or the library
+exit code: 2

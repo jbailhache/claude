@@ -1,0 +1,2 @@
+no proof found (limit of 20000 terms reached)
+exit code: 1

@@ -1,0 +1,4 @@
+proof (depth 1, 1 passes): gac
+faith check: ok
+pl check: ok
+exit code: 0

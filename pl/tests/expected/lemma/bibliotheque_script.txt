@@ -1,0 +1,2 @@
+--library: the library must differ from the input script
+exit code: 2

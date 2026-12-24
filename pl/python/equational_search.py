@@ -1135,8 +1135,7 @@ def reponses_but(l, r, noms, l_txt, r_txt, regles_, comp, fichier, opts, res=Non
         lemmes_txt = comp.lemmes_utiles(' '.join(preuves))
         affiche_lemmes(lemmes_txt)
     if opts['share'] and preuves:
-        with open(fichier) as f:
-            mots = set(re.findall(r'[A-Za-z0-9_]+', f.read() + lemmes_txt))
+        mots = set(re.findall(r'[A-Za-z0-9_]+', bc.lit_script(fichier) + lemmes_txt))
         preuves, texte = partage_preuves(preuves, mots)
         lemmes_txt += texte
     for i, ((vals, ch), preuve) in enumerate(zip(reps, preuves), 1):
@@ -1404,7 +1403,8 @@ def options_defaut():
     return {'pl': None, 'trace': False, 'max': 20000, 'taille': 60, 'write': None,
             'expand': True, 'largeur': False, 'complete': False, 'precedence': [],
             'max_regles': 200, 'reponses': 10, 'max_donne': False, 'ordered': False,
-            'max_regles_donne': False, 'share': False, 'why': False}
+            'max_regles_donne': False, 'share': False, 'why': False,
+            'lemma': None, 'library': None, 'generalize': []}
 
 def main(argv):
     args, opts, i = [], options_defaut(), 0
@@ -1420,6 +1420,9 @@ def main(argv):
         elif argv[i] == '--ordered': opts['ordered'] = True; opts['complete'] = True; i += 1
         elif argv[i] == '--share': opts['share'] = True; i += 1
         elif argv[i] == '--why': opts['why'] = True; i += 1
+        elif argv[i] == '--lemma': opts['lemma'] = argv[i + 1]; i += 2
+        elif argv[i] == '--library': opts['library'] = argv[i + 1]; i += 2
+        elif argv[i] == '--generalize': opts['generalize'] = [x for x in argv[i + 1].split(',') if x]; i += 2
         elif argv[i] == '--answers': opts['reponses'] = int(argv[i + 1]); i += 2
         elif argv[i] == '--precedence': opts['precedence'] = argv[i + 1].split(','); opts['complete'] = True; i += 2
         elif argv[i] == '--max-rules': opts['max_regles'] = int(argv[i + 1]); opts['complete'] = True; opts['max_regles_donne'] = True; i += 2
@@ -1429,7 +1432,7 @@ def main(argv):
     if len(args) != 3:
         print('usage: python3 equational_search.py FILE.prf "l" "r" [--pl PATH_TO_PL] [--max N] [--max-size N] '
               '[--trace] [--write OUT.prf] [--no-expand] [--breadth] [--complete] [--precedence S1,S2,...] '
-              '[--max-rules N] [--ordered] [--answers N] [--share] [--why]'); return 2
+              '[--max-rules N] [--ordered] [--answers N] [--share] [--why] [--library LIB.prf [--lemma NAME [--generalize C1,C2,...]]]'); return 2
     return recherche_preuve(*args, opts).code
 
 def recherche_preuve(fichier, l_txt, r_txt, opts=None):
@@ -1445,18 +1448,23 @@ def recherche_preuve(fichier, l_txt, r_txt, opts=None):
         opts['max_regles'] = MAX_REGLES_ORDONNEE
     if opts['write'] and bc.os.path.exists(opts['write']) and bc.os.path.samefile(opts['write'], fichier):
         print('--write: the output file must differ from the input script'); return res.fin(2)
-    with open(fichier) as f:
-        texte_script = f.read()
+    erreur = bc.prepare_bibliotheque(fichier, opts, l_txt, r_txt)
+    if erreur:
+        print(erreur); return res.fin(2)
+    texte_script = bc.lit_script(fichier)
     try:
-        axiomes = bc.lire_axiomes(texte_script)
+        axiomes = bc.lemmes_d_abord(bc.lire_axiomes(texte_script))
     except bc.ErreurLecture as e:
         print('error: %s (%s)' % (e, fichier)); return res.fin(2)
+    bc.fige_bibliotheque()
     # axiomes qui ne sont pas des equations : pas utilises par la reecriture (sauf chainage arriere d'abord)
     res.ignores = [nom for nom, t in axiomes if en_equation(nom, t) is None]
     try:
         l, r, noms = lire_but_eq(l_txt, r_txt)
     except bc.ErreurLecture as e:
         print('error: %s (%s)' % (e, fichier)); return res.fin(2)
+    if noms and opts['lemma']:
+        print('--lemma: the goal must be closed (no ?x variable)'); return res.fin(2)
     if noms:
         # variables dans le but (amelioration 4) : surreduction avec les regles completees (--complete) ou
         # les sens ordinaires des equations
@@ -1527,7 +1535,7 @@ def recherche_preuve(fichier, l_txt, r_txt, opts=None):
         if not bc.ecrit_script(fichier, opts['write'], '%s = %s' % (l_txt, r_txt), [('', l_txt, r_txt, preuve)],
                                opts['pl'], lemmes_txt, 'equational_search.py', titre_lemmes(comp, opts)):
             code = 3
-    return res.fin(code)
+    return res.fin(bc.lemme_si_demande(code, fichier, l_txt, r_txt, preuve, lemmes_txt, opts, 'equational_search.py'))
 
 if __name__ == '__main__':
     sys.exit(main(sys.argv[1:]))

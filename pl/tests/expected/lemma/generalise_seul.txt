@@ -1,0 +1,2 @@
+--generalize requires --lemma NAME
+exit code: 2

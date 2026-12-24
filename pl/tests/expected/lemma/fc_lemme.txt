@@ -1,0 +1,6 @@
+proof (depth 2, 2 passes): $(f1 (f2 (grandparent allan charles)) ; gp allan brenda charles)
+faith check: ok
+pl check: ok
+pl check of lemma gac: ok
+lemma gac recorded in lib/famille.prf: grandparent allan charles = [*]
+exit code: 0

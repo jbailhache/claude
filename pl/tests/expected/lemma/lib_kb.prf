@@ -1,0 +1,9 @@
+# Library of lemmas written by --lemma, read after the script with --library
+# Bibliothèque de lemmes écrite par --lemma, lue après le script avec --library
+
+# im: ^a ^b (inv (mul a b) = mul (inv b) (inv a))   (equational_search.py)
+& im_kb2 (^v0 ^v1 ($((((mul (inv v0) (mul v0 v1) ; assoc (inv v0) v0 v1) ; mul (inv_g v0) v1) ; neutre_g v1)))).
+& im_kb5 (^v0 ^v1 ($(((mul v0 (mul v1 (inv (mul v0 v1))) ; assoc v0 v1 (inv (mul v0 v1))) ; inv_d (mul v0 v1))))).
+& im_kb6 (^v0 ^v1 ($((((mul v0 (inv (mul v1 v0)) ; im_kb2 v1 (mul v0 (inv (mul v1 v0)))) ; mul (inv v1) (im_kb5 v1 v0)) ; neutre_d (inv v1))))).
+& im_kb7 (^v0 ^v1 ($(((inv (mul v0 v1) ; im_kb2 v1 (inv (mul v0 v1))) ; mul (inv v1) (im_kb6 v1 v0))))).
+& im (^a ^b ($((inv (mul a b) ; im_kb7 a b)))).

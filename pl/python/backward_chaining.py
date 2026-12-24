@@ -1148,10 +1148,127 @@ def lance_pl(pl, script):
 
 def verifie_pl(pl, fichier, preuve, l_txt, r_txt, lemmes_txt=''):
     """Fait verifier la preuve par pl : sa conclusion doit s'afficher comme celle de (l) = (r)."""
-    with open(fichier) as f:
-        script = f.read()
+    script = lit_script(fichier)
     concls = lance_pl(pl, script + '\n' + lemmes_txt + enonce_preuve(l_txt, r_txt, preuve))
     return len(concls) >= 2 and concls[-1] == concls[-2], concls[-1] if concls else None
+
+# ---------------------------------------------------------------- bibliotheque de lemmes (--library, --lemma)
+# --library LIB.prf : LIB.prf est lue apres le script, ses lemmes servent comme des axiomes (un lemme est lu par
+# sa conclusion, que calcule le noyau). --lemma NOM : une fois la preuve trouvee et verifiee, elle est ajoutee a
+# LIB.prf sous la forme & NOM (preuve). (creee si besoin), apres un nouveau controle par faith et pl.
+# --generalize a,b : les constantes a, b (absentes du script et de la bibliotheque : arbitraires) deviennent
+# des variables liees, & NOM ^a ^b (preuve). conclut ^a ^b l = ^a ^b r, la forme d'un axiome ^a ^b (l = r).
+# ----
+# --library LIB.prf: LIB.prf is read after the script, its lemmas are used as axioms. --lemma NAME: the proof
+# found and checked is appended to LIB.prf as & NAME (proof). --generalize a,b: arbitrary constants become
+# bound variables, so the lemma has the form of an axiom ^a ^b (l = r).
+BIBLIOTHEQUE = [None]      # chemin de la bibliotheque (--library) de l'appel en cours, ou None
+
+def lit_script(fichier):
+    """Texte du script suivi, avec --library, de celui de la bibliotheque (si elle existe deja)."""
+    with open(fichier) as f:
+        texte = f.read()
+    lib = BIBLIOTHEQUE[0]
+    if lib and os.path.exists(lib):
+        with open(lib) as f:
+            if not texte.endswith('\n'):
+                texte += '\n'
+            texte += f.read()
+    return texte
+
+def noms_definis(texte):
+    return re.findall(r'[&{]\s*([A-Za-z_][A-Za-z0-9_]*)', re.sub(r'#[^\n]*', '', texte))
+
+def mots(texte):
+    return set(re.findall(r'[A-Za-z_][A-Za-z0-9_]*', re.sub(r'#[^\n]*', '', texte)))
+
+def noms_bibliotheque():
+    lib = BIBLIOTHEQUE[0]
+    if not (lib and os.path.exists(lib)):
+        return []
+    with open(lib) as f:
+        return noms_definis(f.read())
+
+def lemmes_d_abord(axiomes):
+    """Les lemmes de la bibliotheque d'abord : une instance d'un lemme demontre le but en une etape."""
+    noms = set(noms_bibliotheque())
+    return [a for a in axiomes if a[0] in noms] + [a for a in axiomes if a[0] not in noms]
+
+def fige_bibliotheque():
+    """Chaque lemme de la bibliotheque est enregistre pour faith comme l'axiome L = R qu'il demontre (calcule
+    une fois par le noyau) : sinon chaque usage recalculerait sa preuve (faith n'a pas de cache)."""
+    for nom in noms_bibliotheque():
+        if nom in faith.macros and faith.macros[nom][0] != 'eq':
+            faith.macros[nom] = ('eq',) + tuple(concl(faith.macros[nom]))
+
+def prepare_bibliotheque(fichier, opts, l_txt='', r_txt=''):
+    """Fixe BIBLIOTHEQUE pour cet appel et controle --library/--lemma/--generalize ; renvoie un message
+    d'erreur (code 2) ou None."""
+    lib, nom, gen = opts.get('library'), opts.get('lemma'), opts.get('generalize') or []
+    BIBLIOTHEQUE[0] = lib
+    if nom is None:
+        return '--generalize requires --lemma NAME' if gen else None
+    if not lib:
+        return '--lemma requires --library LIB.prf'
+    if os.path.exists(lib) and os.path.samefile(lib, fichier):
+        return '--library: the library must differ from the input script'
+    if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', nom):
+        return '--lemma: %s is not a name' % nom
+    deja = mots(lit_script(fichier))
+    if nom in deja:
+        return '--lemma: the name %s is already used in the script or the library' % nom
+    if gen and opts.get('share'):
+        return '--generalize cannot be combined with --share'
+    but = mots(l_txt + ' ' + r_txt)
+    for x in gen:
+        if x in deja:
+            return ('--generalize: %s occurs in the script or the library (only an arbitrary constant can be'
+                    ' generalized)' % x)
+        if x not in but:
+            return '--generalize: %s does not occur in the goal' % x
+    return None
+
+def lemme_si_demande(code, fichier, l_txt, r_txt, preuve, lemmes_txt, opts, programme):
+    """Avec --lemma, ajoute la preuve (verifiee : code 0) a la bibliotheque ; renvoie le code (3 si le
+    lemme ne passe pas le controle)."""
+    nom = opts.get('lemma')
+    if nom is None:
+        return code
+    if code != 0:
+        print('lemma not recorded: a proof failed its check'); return code
+    lib, gen = opts['library'], opts.get('generalize') or []
+    # definitions auxiliaires (--share, lemmes de la completion) renommees NOM_..., pour ne pas en heurter d'autres
+    ren = {d: '%s_%s' % (nom, d) for d in noms_definis(lemmes_txt)}
+    sub = lambda t: re.sub(r'[A-Za-z_][A-Za-z0-9_]*', lambda m: ren.get(m.group(0), m.group(0)), t)
+    aux, preuve = sub(lemmes_txt), sub(preuve)
+    if aux and not aux.endswith('\n'):
+        aux += '\n'
+    lie = ''.join('^%s ' % x for x in gen)
+    corps = '%s(%s)' % (lie, preuve) if gen else preuve
+    gl, gr = ('%s(%s)' % (lie, l_txt), '%s(%s)' % (lie, r_txt)) if gen else (l_txt, r_txt)
+    lire_axiomes(aux)
+    L, R = concl(parse(corps))
+    if not (equiv(L, nf(parse(gl))) and equiv(R, nf(parse(gr)))):
+        print('lemma not recorded: faith check of %s FAILED' % nom); return 3
+    enonce = '%s(%s = %s)' % (lie, l_txt, r_txt) if gen else '%s = %s' % (l_txt, r_txt)
+    entree = '# %s: %s   (%s)\n' % (nom, enonce, programme) + aux + '& %s (%s).\n' % (nom, corps)
+    if opts.get('pl'):
+        concls = lance_pl(opts['pl'], lit_script(fichier) + '\n' + entree + enonce_preuve(gl, gr, nom))
+        ok = len(concls) >= 2 and concls[-1] == concls[-2]
+        print('%s check of lemma %s: %s' % (os.path.basename(opts['pl']), nom, 'ok' if ok else 'FAILED'))
+        if not ok:
+            print('lemma not recorded'); return 3
+    nouveau = not os.path.exists(lib)
+    try:
+        with open(lib, 'a') as f:
+            if nouveau:
+                f.write('# Library of lemmas written by --lemma, read after the script with --library\n'
+                        '# Biblioth\u00e8que de lemmes \u00e9crite par --lemma, lue apr\u00e8s le script avec --library\n')
+            f.write('\n' + entree)
+    except OSError as e:
+        print('lemma not recorded: %s' % e); return 3
+    print('lemma %s recorded in %s: %s' % (nom, lib, enonce))
+    return code
 
 # ---------------------------------------------------------------- ecriture du resultat (--write)
 def ecrit_script(fichier, sortie, but_txt, ecrits, pl, lemmes_txt='', programme='backward_chaining.py',
@@ -1159,8 +1276,7 @@ def ecrit_script(fichier, sortie, but_txt, ecrits, pl, lemmes_txt='', programme=
     """Ecrit dans sortie le script d'origine suivi, pour chaque preuve, du but et de la preuve.
     ecrits : liste de (commentaire, l, r, preuve). Avec pl, le script ecrit est execute et chaque
     preuve doit avoir la meme conclusion que le but qui la precede."""
-    with open(fichier) as f:
-        script = f.read()
+    script = lit_script(fichier)
     if not script.endswith('\n'):
         script += '\n'
     script += '\n# ---- Proofs found by %s, goal: %s ----\n' % (programme, but_txt)
@@ -1223,7 +1339,7 @@ def options_defaut():
     return {'prof': 20, 'pl': None, 'trace': False, 'id': False, 'max': 100000, 'court': False,
             'write': None, 'ecrits': [], 'share': False, 'lemmes': '',
             'why': False, 'prof_termes': None, 'exclus': frozenset(), 'avant': (),
-            'max_avant': 5000}
+            'max_avant': 5000, 'lemma': None, 'library': None, 'generalize': []}
 
 def main(argv):
     args, opts, i = [], options_defaut(), 0
@@ -1241,9 +1357,12 @@ def main(argv):
         elif argv[i] == '--trace': opts['trace'] = True; i += 1
         elif argv[i] == '--forward': opts['avant'] = tuple(x for x in argv[i + 1].split(',') if x); i += 2
         elif argv[i] == '--forward-max': opts['max_avant'] = int(argv[i + 1]); i += 2
+        elif argv[i] == '--lemma': opts['lemma'] = argv[i + 1]; i += 2
+        elif argv[i] == '--library': opts['library'] = argv[i + 1]; i += 2
+        elif argv[i] == '--generalize': opts['generalize'] = [x for x in argv[i + 1].split(',') if x]; i += 2
         else: args.append(argv[i]); i += 1
     if len(args) < 2:
-        print('usage: python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--share] [--why] [--term-depth N] [--exclude S1,S2,...] [--forward P1,P2,... [--forward-max N]] [--write OUT.prf] [--id [--depth N]]'); return 2
+        print('usage: python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--shortest] [--share] [--why] [--term-depth N] [--exclude S1,S2,...] [--forward P1,P2,... [--forward-max N]] [--write OUT.prf] [--library LIB.prf [--lemma NAME [--generalize C1,C2,...]]] [--id [--depth N]]'); return 2
     return recherche_preuve(args[0], args[1], args[2] if len(args) > 2 else '[*]', opts).code
 
 def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
@@ -1254,11 +1373,14 @@ def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
     opts, res = o, Resultat()
     if opts['write'] and os.path.exists(opts['write']) and os.path.samefile(opts['write'], fichier):
         print('--write: the output file must differ from the input script'); return res.fin(2)
+    erreur = prepare_bibliotheque(fichier, opts, l_txt, r_txt)
+    if erreur:
+        print(erreur); return res.fin(2)
     try:
-        with open(fichier) as f:
-            axiomes = lire_axiomes(f.read())
+        axiomes = lemmes_d_abord(lire_axiomes(lit_script(fichier)))
     except ErreurLecture as e:
         print('error: %s (%s)' % (e, fichier)); return res.fin(2)
+    fige_bibliotheque()
     clauses = []
     for nom, t in axiomes:
         c = en_clause(nom, t)
@@ -1276,6 +1398,8 @@ def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
         print('goal not handled: the right-hand side must be [*] or the right-hand side of an axiom'
               ' ^x... (... = V), V closed (e.g. top)'); return res.fin(2)
     but = emballe(l, r)      # but recherche ; la preuve est verifiee pour l = r
+    if noms and opts['lemma']:
+        print('--lemma: the goal must be closed (no ?x variable)'); return res.fin(2)
     if noms:
         if opts['id']:
             print('goal variables (?x) require tabling (without --id)'); return res.fin(2)
@@ -1332,7 +1456,8 @@ def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
     code = 0 if verifie(preuve, l, r, l_txt, r_txt, fichier, opts['pl'], opts['lemmes']) else 3
     opts['ecrits'].append(('', l_txt, r_txt, preuve))
     res.preuves, res.lemmes = opts['ecrits'], opts['lemmes']
-    return res.fin(ecrit_si_demande(code, fichier, l_txt, opts))
+    code = ecrit_si_demande(code, fichier, l_txt, opts)
+    return res.fin(lemme_si_demande(code, fichier, l_txt, r_txt, preuve, opts['lemmes'], opts, 'backward_chaining.py'))
 
 if __name__ == '__main__':
     sys.exit(main(sys.argv[1:]))
