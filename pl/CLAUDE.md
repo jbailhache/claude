@@ -228,6 +228,19 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `tests/expected/equational_search/` (+ 4 scripts écrits) (`lambda` :
   pas avec `pl-v12`, qui ne calcule pas la conclusion d'une instance d'axiome sous deux lambdas). Guide
   d'utilisation : `docs/equational_search.md` (anglais) et `docs/equational_search_fr.md` (français).
+  `congruence_closure.py` (demande de l'auteur) : clôture par congruence, décision de `l = r` entre termes clos à
+  partir des équations closes du script (axiome `L = R` sans lambda de tête ; quantifié `^x (…)` non utilisé, listé
+  `not used`) ; `python3 congruence_closure.py FICHIER.prf "l" "r" [--pl …] [--classes] [--share] [--write …]`.
+  Classe `Cloture` : union-find, usages par classe, table des signatures (classe de la fonction, classe de
+  l'argument) des applications curryfiées (congruence = application des preuves du noyau, aussi sur les
+  fonctions : `h = k` donne `h (f a) = k a`), forêt de preuves (Nieuwenhuis-Oliveras) : preuve `s ; e1 ; … ; ek`
+  le long du chemin, `ei` = nom d'hypothèse ou `P(f1,f2) P(x1,x2)` (mémoïsé) ; le `s` de tête oriente la chaîne
+  (sinon l'application d'une preuve à l'envers conclurait `f2 x1 = f1 x2`). « non » définitif (code 1, état `no`)
+  sauf lambda dans un terme (`[*]` compris : atome, pas de β entre classes, `u = [*]` ne donne pas `u a = a`) ;
+  but à variables : code 2. Chaîne de 300 hypothèses `ci = ci+1`, `g (f c0) c300 = g (f c300) c0` : 0,06 s
+  (`equational_search.py` : limite de 20000 termes, 0,5 s). 17 cas `ccl` (attendus dans
+  `tests/expected/congruence_closure/`, scripts `tests/scripts/axioms_congruence*.prf`, dont `ecrit` avec
+  `--write`). Guide : `docs/congruence_closure.md`, `docs/congruence_closure_fr.md`.
   Enchaînement des méthodes (étape 1, préparation d'un script qui choisirait la méthode et les options) :
   dans les trois programmes, `main` = lecture des options (`options_defaut()`) puis
   `recherche_preuve(fichier, l, r, opts)` (pas `resout`, déjà pris par l'application d'une substitution),

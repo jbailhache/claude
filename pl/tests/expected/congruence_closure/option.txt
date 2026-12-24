@@ -1,0 +1,2 @@
+unknown option: --foo
+exit code: 2

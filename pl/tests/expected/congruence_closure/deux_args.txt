@@ -1,0 +1,8 @@
+not used (not closed equations): Q
+proof (congruence closure, 2 steps; 18 terms, 5 hypotheses, 10 merges): ((g c d ; ((g c ; g ((c ; H3)))) d) ; H4)
+  g c d
+  = g b d   [congruence]
+  = e   [H4]
+faith check: ok
+pl check: ok
+exit code: 0

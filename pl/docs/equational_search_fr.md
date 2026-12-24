@@ -903,6 +903,7 @@ python3 equational_search.py ../tests/scripts/axioms_combinateurs.prf "add ?x (s
 |---|---|
 | `l = [*]` (ou `l = V`) à partir de clauses de Horn, gardées ou de valeur | `backward_chaining.py` ou `forward_chaining.py` (aussi essayé d'abord par `equational_search.py`). |
 | `l = r` entre deux termes, à partir d'équations `L = R` | `equational_search.py`. |
+| `l = r` entre termes clos, à partir d'équations closes (décision, « non » définitif) | `congruence_closure.py` ([congruence_closure_fr.md](congruence_closure_fr.md)). |
 | But `l = [*]` avec variables (`?x`) | `backward_chaining.py` ou `forward_chaining.py`. |
 | But `l = r` avec variables, à partir d'équations | `equational_search.py` (surréduction, avec `--complete` si possible). |
 | Pas sûr, ou laisser le programme choisir | `prove.py` choisit le programme et les options (`--term-depth`, `--exclude`, …) d'après les axiomes et le but, et en essaie plusieurs à la suite ([prove_fr.md](prove_fr.md)). |

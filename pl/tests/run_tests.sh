@@ -407,6 +407,36 @@ rm -f "$TMP/ecrit.prf"
 eqs ecrit           "$T/axioms_groupe.prf" "mul (inv a) (mul a b)" "b" --write "$TMP/ecrit.prf"
 if cmp -s "$TMP/ecrit.prf" "$ROOT/tests/expected/equational_search/ecrit.prf"; then echo "ok   equational_search ecrit (script écrit)"
 else echo "FAIL equational_search ecrit (script écrit)"; fail=1; fi
+# Clôture par congruence (python/congruence_closure.py) : égalité entre termes clos, attendus dans
+# tests/expected/congruence_closure/ ; « non » définitif sauf lambda dans un terme
+ccl () { # nom script l r [options...]
+  nom=$1; f=$2; l=$3; r=$4; shift 4
+  exp="$ROOT/tests/expected/congruence_closure/$nom.txt"
+  python3 congruence_closure.py "$f" "$l" "$r" --pl "$BIN" "$@" > "$TMP/bc" 2>&1
+  echo "exit code: $?" >> "$TMP/bc"
+  sed -e "s/^$VER check/pl check/" -e "s#$TMP/##" "$TMP/bc" > "$TMP/out"
+  if cmp -s "$TMP/out" "$exp"; then echo "ok   congruence_closure $nom"; else echo "FAIL congruence_closure $nom"; fail=1; fi
+}
+ccl f_a             "$T/axioms_congruence.prf" "f a" "a"
+ccl deux_args       "$T/axioms_congruence.prf" "g c d" "e"
+ccl fonction        "$T/axioms_congruence.prf" "h (f a)" "k a"
+ccl chemin          "$T/axioms_congruence.prf" "f (f a)" "f (f (f (f a)))"
+ccl reflexif        "$T/axioms_congruence.prf" "a" "a"
+ccl non             "$T/axioms_congruence.prf" "f a" "b"
+ccl quantifie       "$T/axioms_congruence.prf" "m a a" "a"
+ccl classes         "$T/axioms_congruence.prf" "g b d" "g c d" --classes
+ccl share           "$T/axioms_congruence.prf" "f (f a)" "f (f (f (f a)))" --share
+ccl chaine          "$T/axioms_congruence_chaine.prf" "g (f c0) c30" "g (f c30) c0"
+ccl chaine_non      "$T/axioms_congruence_chaine.prf" "f c0" "c5"
+ccl lambda          "$T/axioms_congruence_lambda.prf" "u" "^x x"
+ccl lambda_non      "$T/axioms_congruence_lambda.prf" "u a" "a"
+ccl variables       "$T/axioms_congruence.prf" "f ?x" "a"
+ccl option          "$T/axioms_congruence.prf" "f a" "a" --foo
+ccl def_illisible   ../tests/scripts/illisible.prf "q a" "b"
+rm -f "$TMP/ecrit.prf"
+ccl ecrit           "$T/axioms_congruence.prf" "h (f a)" "k a" --write "$TMP/ecrit.prf"
+if cmp -s "$TMP/ecrit.prf" "$ROOT/tests/expected/congruence_closure/ecrit.prf"; then echo "ok   congruence_closure ecrit (script écrit)"
+else echo "FAIL congruence_closure ecrit (script écrit)"; fail=1; fi
 # Fonction recherche_preuve des trois programmes (résultat structuré, pour les enchaîner)
 python3 "$ROOT/tests/scripts/recherche_preuve.py" "$BIN" > "$TMP/api" 2>&1
 if cmp -s "$TMP/api" "$ROOT/tests/expected/recherche_preuve/api.txt"; then echo "ok   recherche_preuve api"

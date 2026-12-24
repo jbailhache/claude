@@ -1,0 +1,32 @@
+# A chain of 30 closed equations c0 = c1, ..., c29 = c30 for congruence_closure.py
+# Une chaîne de 30 équations closes c0 = c1, ..., c29 = c30 pour congruence_closure.py
+& E0 (c0 = c1).
+& E1 (c1 = c2).
+& E2 (c2 = c3).
+& E3 (c3 = c4).
+& E4 (c4 = c5).
+& E5 (c5 = c6).
+& E6 (c6 = c7).
+& E7 (c7 = c8).
+& E8 (c8 = c9).
+& E9 (c9 = c10).
+& E10 (c10 = c11).
+& E11 (c11 = c12).
+& E12 (c12 = c13).
+& E13 (c13 = c14).
+& E14 (c14 = c15).
+& E15 (c15 = c16).
+& E16 (c16 = c17).
+& E17 (c17 = c18).
+& E18 (c18 = c19).
+& E19 (c19 = c20).
+& E20 (c20 = c21).
+& E21 (c21 = c22).
+& E22 (c22 = c23).
+& E23 (c23 = c24).
+& E24 (c24 = c25).
+& E25 (c25 = c26).
+& E26 (c26 = c27).
+& E27 (c27 = c28).
+& E28 (c28 = c29).
+& E29 (c29 = c30).

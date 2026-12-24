@@ -1,0 +1,2 @@
+no proof found: the two sides are in different classes (4 terms, 1 hypothesis, 1 merge; terms with lambdas: not definitive)
+exit code: 1

@@ -1,0 +1,7 @@
+# Closed equations for congruence_closure.py / équations closes pour congruence_closure.py
+& H1 (f (f (f a)) = a).
+& H2 (f (f (f (f (f a)))) = a).
+& H3 (b = c).
+& H4 (g b d = e).
+& H5 (h = k).
+& Q ^x (m x x = x).

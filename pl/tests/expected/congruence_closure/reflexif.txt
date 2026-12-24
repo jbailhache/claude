@@ -1,0 +1,6 @@
+not used (not closed equations): Q
+proof (congruence closure, 0 steps; 16 terms, 5 hypotheses, 8 merges): a
+  a
+faith check: ok
+pl check: ok
+exit code: 0

@@ -1,0 +1,2 @@
+no proof: the two sides are in different classes (closure complete: 33 terms, 30 hypotheses, 30 merges)
+exit code: 1

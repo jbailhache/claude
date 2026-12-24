@@ -1,0 +1,12 @@
+class: a = f a = f (f a) = f (f (f a)) = f (f (f (f a))) = f (f (f (f (f a))))
+class: b = c
+class: e = g b d = g c d
+class: h = k
+class: g b = g c
+not used (not closed equations): Q
+proof (congruence closure, 1 step; 18 terms, 5 hypotheses, 10 merges): (g b d ; ((g b ; g ((b ; H3)))) d)
+  g b d
+  = g c d   [congruence]
+faith check: ok
+pl check: ok
+exit code: 0

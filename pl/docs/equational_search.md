@@ -887,6 +887,7 @@ python3 equational_search.py ../tests/scripts/axioms_combinateurs.prf "add ?x (s
 |---|---|
 | `l = [*]` (or `l = V`) from Horn, guarded or value clauses | `backward_chaining.py` or `forward_chaining.py` (also tried first by `equational_search.py`). |
 | `l = r` between two terms, from equations `L = R` | `equational_search.py`. |
+| `l = r` between closed terms, from closed equations (decision, definitive "no") | `congruence_closure.py` ([congruence_closure.md](congruence_closure.md)). |
 | Goal `l = [*]` with variables (`?x`) | `backward_chaining.py` or `forward_chaining.py`. |
 | Goal `l = r` with variables, from equations | `equational_search.py` (narrowing, with `--complete` if possible). |
 | Not sure, or let the program choose | `prove.py` chooses the program and the options (`--term-depth`, `--exclude`, ...) from the axioms and the goal, and tries several in turn ([prove.md](prove.md)). |

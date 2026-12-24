@@ -1,0 +1,6 @@
+proof (congruence closure, 1 step; 2 terms, 1 hypothesis, 1 merge): (u ; L1)
+  u
+  = [*]   [L1]
+faith check: ok
+pl check: ok
+exit code: 0

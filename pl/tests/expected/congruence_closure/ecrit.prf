@@ -1,0 +1,11 @@
+# Closed equations for congruence_closure.py / équations closes pour congruence_closure.py
+& H1 (f (f (f a)) = a).
+& H2 (f (f (f (f (f a)))) = a).
+& H3 (b = c).
+& H4 (g b d = e).
+& H5 (h = k).
+& Q ^x (m x x = x).
+
+# ---- Proofs found by congruence_closure.py, goal: h (f a) = k a ----
+$((h (f a)) = (k a)).
+(h (f a) ; ((h ; H5)) (((f a ; f (((a ; H2) ; f ((f (f (f (f a))) ; f ((f (f (f a)) ; H1))))))) ; H1))).

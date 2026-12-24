@@ -1,0 +1,2 @@
+goal with variables: not handled (closed terms only)
+exit code: 2
