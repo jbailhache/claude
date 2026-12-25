@@ -1,0 +1,2 @@
+goal not first-order: not handled
+exit code: 2

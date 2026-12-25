@@ -260,6 +260,14 @@ python3 backward_chaining.py ../tests/scripts/axioms_court.prf "ch a ?y" --short
 python3 backward_chaining.py axioms_famille.prf "ancestor allan eve" --shortest
 ```
 
+### `--simp`
+
+Simplifies the goal and the clauses first with the equations of the script oriented by the LPO
+([simp.md](simp.md)): a clause `^x... (C = V)` whose body can be rewritten becomes a lemma `simpN`, given to pl
+with the proof; the proof of the simplified goal is glued to the steps of the goal. Closed goals only. Useful
+when the clauses are written on terms in normal form and the goal is not (`tests/scripts/axioms_simp_mixte.prf`:
+`"pair (plus (succ zero) (succ zero))" --simp`).
+
 ### `--share`
 
 **Syntax.** `--share` (no value). Not with `--id`.

@@ -397,6 +397,32 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   (`MAX_HILBERT`, échec en 4 s sur `axioms_lob`) ; `--share` pas transmise. `axioms_ltn` `f` et
   `axioms_prop-v10` `imp p p` : essai 1 (avant : rien, essai 7). Cas `pv hilbert`, `pvr run_hilbert` ;
   `run_style_noyau` changé (essai 1 au lieu de 7).
+  `simp.py` (demande de l'auteur : simplification intégrée à `prove.py`) : réécriture vers les formes normales,
+  sans recherche ni complétion ; `python3 simp.py FICHIER.prf "l" ["r"] [--pl …] [--max-steps N] [--trace]
+  [--write …] [--library …]`. Règles : équations du premier ordre (script + bibliothèque) orientées par la LPO
+  (`es.Completion`, précédence par défaut de `--complete`), non orientables (commutativité) laissées de côté et
+  affichées ; clause `… = V` pas une règle si V est une marque (`vraies_valeurs`, critère de `prove.py`). Étape
+  la plus à gauche et la plus haute (`comp.pas`), bornée par `--max-steps` (1000). Formes normales égales : preuve
+  `$(l ; étapes ; étapes de r à l'envers)` (code 0) ; différentes : non définitif (code 1) ; un seul terme : sa
+  forme normale ; but à variables ou pas du premier ordre : code 2. Option `--simp` (`colle`) : `equational_search.py`
+  simplifie les deux côtés, cherche sur le but simplifié, recolle `$(l ; étapes ; (preuve) ; étapes à l'envers)` ;
+  `backward_chaining.py` et `forward_chaining.py` (but clos) simplifient le but et les clauses de Horn/de valeur
+  non gardées (`simplifie_clauses` : lemme `& simpN (^v0 … ($(C' ; étapes jusqu'à C ; A v0 …)))`, enregistré pour
+  faith comme `^v0 … (C' = V)`, passé à pl devant les lemmes de `--share`), recollent `$(l ; étapes ; (preuve))`.
+  `prove.py` : analyse (règles, `can be simplified`, clauses simplifiables) ; but équationnel clos qui se
+  simplifie : essai 1 `simp.py`, puis les essais `equational_search.py` avec `--simp` ; but relationnel clos dont
+  le but ou des clauses se simplifient : chaînages avec `--simp`. `axioms_combinateurs.prf` `f a` : essai 1 au lieu
+  de 3. Changements d'attendus de `prove.py` : ligne des règles dans l'analyse (`groupe`, `seulement_eqs`,
+  `commutatif`, `melange`), `run_melange`, `run_ordonne` (essai 1 `simp.py` puis `--ordered --simp` à l'essai 3),
+  `lem pv_lu`/`pv_plan` (`inv_mul` de la bibliothèque : `simp.py` à l'essai 1, même preuve). Script
+  `tests/scripts/axioms_simp_mixte.prf` ; 11 cas `sp` (attendus `tests/expected/simp/`, dont `ecrit.prf`), 3 `eqs`,
+  4 `bc`, 2 `fc`, 4 `pv`/`pvr` `simp*`. Guide : `docs/simp.md`, `docs/simp_fr.md`.
+  `prove_eval.py` : les affectations du fichier de tests (`Q=…`, `PZ="…"; PT="…"`, `SG=…`) sont maintenant suivies
+  (`affecte` ; avant, `$Q` des scripts de séquents restait tel quel : 53 buts illisibles comptés « 0 → 1 ») ; valeurs
+  fixes de `VARIABLES` (`T`, `ROOT`, `TMP`…) gardées. 176 buts : 0 → 0 : 118, 0 → 1 : 4 (séquents testés à
+  `--term-depth 12` ou 14 : `pa_2fois2`, `ensq_russell_thm`, `ensq_x`, `ensq_coupe_libre`, hors de portée du plan
+  N…N+2), 1 → 0 : 1, 1 → 1 : 44, 2 → 0 : 2, 2 → 1 : 2, 2 → 2 : 5 ; 1033 s. Les 14 buts où simp intervient : tous
+  démontrés (≤ 1,6 s).
   `scripts/axioms_seq.prf` (demande de l'auteur : logique classique avec des règles seulement, sans schéma
   d'axiome) : calcul des séquents G3c à plusieurs conclusions, `seq G D` (listes `nil`/`cons`), règles Ax,
   BotL, ImpR, ImpL (formule décomposée retirée par `sel` : prémisses plus petites, la recherche termine ;

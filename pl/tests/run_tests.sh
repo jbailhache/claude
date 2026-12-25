@@ -470,6 +470,38 @@ rm -f "$TMP/ecrit.prf"
 ccl ecrit           "$T/axioms_congruence.prf" "h (f a)" "k a" --write "$TMP/ecrit.prf"
 if cmp -s "$TMP/ecrit.prf" "$ROOT/tests/expected/congruence_closure/ecrit.prf"; then echo "ok   congruence_closure ecrit (script écrit)"
 else echo "FAIL congruence_closure ecrit (script écrit)"; fail=1; fi
+# Simplification (python/simp.py) : règles orientées par la LPO, formes normales, preuves recollées (--simp de
+# backward_chaining.py, forward_chaining.py, equational_search.py)
+sp () { # nom script l [r] [options...] : attendu dans tests/expected/simp/
+  nom=$1; shift
+  python3 simp.py "$@" --pl "$BIN" > "$TMP/bc" 2>&1
+  echo "exit code: $?" >> "$TMP/bc"
+  sed -e "s/^$VER check/pl check/" -e "s#$TMP/##" "$TMP/bc" > "$TMP/out"
+  if cmp -s "$TMP/out" "$ROOT/tests/expected/simp/$nom.txt"; then echo "ok   simp $nom"; else echo "FAIL simp $nom"; fail=1; fi
+}
+SG="$T/axioms_groupe.prf"; SM="$T/axioms_simp_mixte.prf"
+sp preuve           "$SG" "mul (mul e a) (mul (inv b) b)" "a"
+sp formes_differentes "$SG" "inv (inv (mul e a))" "mul a e"
+sp non_confluent    "$SG" "mul (mul (inv a) a) b" "b"
+sp un_terme         "$SG" "mul (mul e a) (inv a)" --trace
+sp non_orientee     "$T/axioms_monoide_commutatif.prf" "plus (plus zero a) b" "plus b a"
+sp variables        "$SG" "mul ?x a" "a"
+sp lambda           "$T/axioms_combinateurs.prf" "k [*] a" "[*]"
+sp max_pas          "$SG" "mul (mul e a) (mul (inv b) b)" "a" --max-steps 2
+sp option           "$SG" "a" "a" --foo
+rm -f "$TMP/ecrit.prf"
+sp ecrit            "$SG" "mul (mul e a) (mul (inv b) b)" "a" --write "$TMP/ecrit.prf"
+if cmp -s "$TMP/ecrit.prf" "$ROOT/tests/expected/simp/ecrit.prf"; then echo "ok   simp ecrit (script écrit)"
+else echo "FAIL simp ecrit (script écrit)"; fail=1; fi
+eqs simp_egales     "$SG" "mul (mul e a) (mul (inv b) b)" "a" --simp
+eqs simp_recolle    "$SG" "inv (inv (mul e a))" "mul a e" --simp
+eqs simp_complete   "$SG" "inv (mul (mul e a) b)" "mul (inv b) (inv a)" --simp --complete
+bc simp_sans        "$SM" "pair (plus (succ zero) (succ zero))"
+bc simp_but         "$SM" "pair (plus (succ zero) (succ zero))" --simp
+bc simp_clause      "$SM" "bon (plus zero (succ (succ zero)))" --simp
+bc simp_variables   "$SM" "pair ?x" --simp
+fc simp_but         "$SM" "pair (plus (succ zero) (succ zero))" --simp
+fc simp_clause      "$SM" "bon (plus zero (succ (succ zero)))" --simp --magic
 # Bibliothèque de lemmes (--library, --lemma, --generalize) : la bibliothèque grandit d'un cas au suivant
 # (ordre des cas important), sorties attendues et bibliothèques écrites dans tests/expected/lemma/
 mkdir "$TMP/lib"
@@ -588,6 +620,10 @@ pvr run_kb_non      "../tests/scripts/axioms_groupe.prf" "mul a b" "mul b a"
 pvr run_ordonne     "../tests/scripts/axioms_monoide_commutatif.prf" "plus (plus a (plus b c)) (plus (plus d e) (plus (plus f g) h))" "plus h (plus (plus g f) (plus (plus e d) (plus c (plus b a))))"
 pvr run_surreduction "../tests/scripts/axioms_groupe.prf" "mul ?x a" "e"
 pvr run_melange     "../tests/scripts/axioms_combinateurs.prf" "f a"
+pvr run_simp        "../tests/scripts/axioms_groupe.prf" "mul (mul e a) (mul (inv b) b)" "a"
+pvr run_simp_recolle "../tests/scripts/axioms_groupe.prf" "inv (inv (mul e a))" "mul a e"
+pv simp_mixte        "../tests/scripts/axioms_simp_mixte.prf" "bon (plus zero (succ (succ zero)))" --plan
+pvr run_simp_mixte   "../tests/scripts/axioms_simp_mixte.prf" "bon (plus zero (succ (succ zero)))"
 pvr run_constante  ../scripts/axioms_safe_logic.prf "imp ?x ?x"
 pvr run_style_noyau ../scripts/axioms_prop-v10.prf "imp p p"
 pvr run_hilbert     ../scripts/axioms_ltn.prf "f"

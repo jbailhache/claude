@@ -1,0 +1,19 @@
+simplification rules (5):
+  assoc: mul (mul ?0 ?1) ?2 -> mul ?0 (mul ?1 ?2)
+  neutre_g: mul e ?0 -> ?0
+  neutre_d: mul ?0 e -> ?0
+  inv_g: mul (inv ?0) ?0 -> e
+  inv_d: mul ?0 (inv ?0) -> e
+normal form of mul (mul e a) (mul (inv b) b): a (4 step(s))
+normal form of a: a (0 step(s))
+proof (simp, normal form a, 4 rewriting steps): $(((((mul (mul e a) (mul (inv b) b) ; assoc e a (mul (inv b) b)) ; neutre_g (mul a (mul (inv b) b))) ; mul a (inv_g b)) ; neutre_d a))
+  mul (mul e a) (mul (inv b) b)
+  = mul e (mul a (mul (inv b) b))   [assoc ->]
+  = mul a (mul (inv b) b)   [neutre_g ->]
+  = mul a e   [inv_g ->]
+  = a   [neutre_d ->]
+faith check: ok
+pl check: ok
+script written: ecrit.prf (1 proof(s))
+pl check of ecrit.prf: ok
+exit code: 0

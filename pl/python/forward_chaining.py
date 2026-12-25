@@ -994,7 +994,7 @@ def options_defaut():
     return {'pl': None, 'trace': False, 'max': 100000, 'court': False, 'write': None,
             'ecrits': [], 'share': False, 'lemmes': '', 'why': False, 'prof_termes': None,
             'exclus': frozenset(), 'magic': False, 'dump': None,
-            'lemma': None, 'library': None, 'generalize': []}
+            'lemma': None, 'library': None, 'generalize': [], 'simp': False}
 
 def main(argv):
     args, opts, i = [], options_defaut(), 0
@@ -1002,6 +1002,7 @@ def main(argv):
         if argv[i] == '--max': opts['max'] = int(argv[i + 1]); i += 2
         elif argv[i] == '--write': opts['write'] = argv[i + 1]; i += 2
         elif argv[i] == '--share': opts['share'] = True; i += 1
+        elif argv[i] == '--simp': opts['simp'] = True; i += 1
         elif argv[i] == '--term-depth': opts['prof_termes'] = int(argv[i + 1]); i += 2
         elif argv[i] == '--exclude': opts['exclus'] = frozenset(x for x in argv[i + 1].split(',') if x); i += 2
         elif argv[i] == '--pl': opts['pl'] = argv[i + 1]; i += 2
@@ -1017,7 +1018,7 @@ def main(argv):
             print('unknown option: %s (--id is a backward_chaining.py option)' % argv[i]); return 2
         else: args.append(argv[i]); i += 1
     if len(args) < 2:
-        print('usage: python3 forward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--trace] [--max N] [--share] [--term-depth N] [--exclude S1,S2,...] [--write OUT.prf] [--magic] [--shortest] [--why] [--dump FACTS.prf] [--library LIB.prf [--lemma NAME [--generalize C1,C2,...]]]'); return 2
+        print('usage: python3 forward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--simp] [--trace] [--max N] [--share] [--term-depth N] [--exclude S1,S2,...] [--write OUT.prf] [--magic] [--shortest] [--why] [--dump FACTS.prf] [--library LIB.prf [--lemma NAME [--generalize C1,C2,...]]]'); return 2
     return recherche_preuve(args[0], args[1], args[2] if len(args) > 2 else '[*]', opts).code
 
 def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
@@ -1050,6 +1051,14 @@ def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
         l, noms = bc.lire_but(l_txt)
     except bc.ErreurLecture as e:
         print('error: %s (%s)' % (e, fichier)); return res.fin(2)
+    l0, cl = l, None
+    if opts['simp']:
+        # --simp (simp.py) : but et clauses simplifies par les equations orientees ; preuve recollee
+        if noms:
+            print('--simp: the goal must be closed (no ?x variable)'); return res.fin(2)
+        import simp as sp
+        axiomes, l, cl = sp.prepare_but_relationnel(axiomes, l, fichier, opts)
+        clauses = [c for c in (bc.en_clause(nom, t) for nom, t in axiomes) if c is not None]
     r = nf(parse(r_txt))
     if r != IDENT and (r[0] in ('l', 'eq', 'semi', 'dol') or r not in bc.VALS):
         print('goal not handled: the right-hand side must be [*] or the right-hand side of an axiom'
@@ -1083,6 +1092,9 @@ def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
         print(('shortest proof (%s)' if complet else 'proof possibly not the shortest (%s)') % message)
     else:
         print('proof (depth %d, %d passes): %s' % (bc.profondeur(arbre), info, preuve))
+    if cl is not None:
+        preuve = sp.termine_relationnel(opts, cl, preuve)
+        l = l0
     code = exporte(0 if bc.verifie(preuve, l, r, l_txt, r_txt, fichier, opts['pl'], opts['lemmes']) else 3)
     opts['ecrits'].append(('', l_txt, r_txt, preuve))
     res.preuves, res.lemmes = opts['ecrits'], opts['lemmes']

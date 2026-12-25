@@ -1,0 +1,10 @@
+simplification rules (5):
+  assoc: mul (mul ?0 ?1) ?2 -> mul ?0 (mul ?1 ?2)
+  neutre_g: mul e ?0 -> ?0
+  neutre_d: mul ?0 e -> ?0
+  inv_g: mul (inv ?0) ?0 -> e
+  inv_d: mul ?0 (inv ?0) -> e
+normal form of mul (mul (inv a) a) b: mul (inv a) (mul a b) (1 step(s))
+normal form of b: b (0 step(s))
+no proof found (different normal forms mul (inv a) (mul a b) and b; not definitive)
+exit code: 1

@@ -1,0 +1,14 @@
+simplification rules (5):
+  assoc: mul (mul ?0 ?1) ?2 -> mul ?0 (mul ?1 ?2)
+  neutre_g: mul e ?0 -> ?0
+  neutre_d: mul ?0 e -> ?0
+  inv_g: mul (inv ?0) ?0 -> e
+  inv_d: mul ?0 (inv ?0) -> e
+normal form of mul (mul e a) (inv a): e (3 step(s))
+  = mul e (mul a (inv a))   [assoc ->]
+  = mul a (inv a)   [neutre_g ->]
+  = e   [inv_d ->]
+proof of mul (mul e a) (inv a) = e: $(mul (mul e a) (inv a) ; assoc e a (inv a) ; neutre_g (mul a (inv a)) ; inv_d a)
+faith check: ok
+pl check: ok
+exit code: 0

@@ -690,6 +690,13 @@ completion: failed (limit of 20 rules reached)
 proof (3 rewriting steps, 9 terms explored): $((((inv (mul a b) ; inv (kb16 b a)) ; kb6 (mul (inv b) (inv a))) ; com (inv a) (inv b)))
 ```
 
+### `--simp`
+
+Simplifie d'abord les deux côtés avec les équations orientées par la LPO ([simp_fr.md](simp_fr.md)) ;
+formes normales égales : preuve aussitôt, sinon la recherche (ou `--complete`) travaille sur le but simplifié et
+la preuve du but d'origine est recollée : `$(l ; étapes ; (preuve de l' = r') ; étapes à l'envers jusqu'à r)`.
+Buts clos du premier ordre seulement. `inv (inv (mul e a)) = mul a e --simp` : 97 termes explorés au lieu de 116.
+
 ### `--share`
 
 **Syntaxe.** `--share` (sans valeur).

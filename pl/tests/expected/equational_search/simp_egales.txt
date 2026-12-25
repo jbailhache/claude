@@ -1,0 +1,5 @@
+simp: 5 rule(s); goal simplified to a = a (4 and 0 step(s))
+proof (simp, equal normal forms): $(mul (mul e a) (mul (inv b) b) ; assoc e a (mul (inv b) b) ; neutre_g (mul a (mul (inv b) b)) ; mul a (inv_g b) ; neutre_d a)
+faith check: ok
+pl check: ok
+exit code: 0

@@ -1,0 +1,3 @@
+axiom ignored (not of the form ... = [*], ... = V with V closed, or ... (C = [*])): succ_plus
+--simp: the goal must be closed (no ?x variable)
+exit code: 2

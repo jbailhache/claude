@@ -1,0 +1,27 @@
+axioms:
+  Horn clauses (3): Pz, Ps, Pp
+  equations (2): neutre, succ_plus
+    expansive (1): neutre
+    also read as clauses by the chainings (1): neutre
+  simplification rules, oriented by the LPO (2): neutre, succ_plus
+  clauses that can be simplified (1): Pp
+goal: bon (plus zero (succ (succ zero))) = [*]: relational (r = [*]), closed, can be simplified
+relevant clauses: function symbols plus, succ; deepest argument 4
+plan:
+  1. python3 forward_chaining.py ../tests/scripts/axioms_simp_mixte.prf "bon (plus zero (succ (succ zero)))" --term-depth 4 --magic --simp
+     (goal-directed saturation, terms bounded)
+  2. python3 backward_chaining.py ../tests/scripts/axioms_simp_mixte.prf "bon (plus zero (succ (succ zero)))" --term-depth 4 --max 20000 --simp
+     (terms bounded)
+  3. python3 forward_chaining.py ../tests/scripts/axioms_simp_mixte.prf "bon (plus zero (succ (succ zero)))" --term-depth 5 --magic --simp
+     (goal-directed saturation, terms bounded)
+  4. python3 backward_chaining.py ../tests/scripts/axioms_simp_mixte.prf "bon (plus zero (succ (succ zero)))" --term-depth 5 --max 20000 --simp
+     (terms bounded)
+  5. python3 forward_chaining.py ../tests/scripts/axioms_simp_mixte.prf "bon (plus zero (succ (succ zero)))" --term-depth 6 --magic --simp
+     (goal-directed saturation, terms bounded)
+  6. python3 backward_chaining.py ../tests/scripts/axioms_simp_mixte.prf "bon (plus zero (succ (succ zero)))" --term-depth 6 --max 20000 --simp
+     (terms bounded)
+  7. python3 equational_search.py ../tests/scripts/axioms_simp_mixte.prf "bon (plus zero (succ (succ zero)))" "[*]"
+     (equations among the axioms: rewriting)
+a "no" of the chainings does not end the plan: they do not use the equations
+the plan stops at the first proof or at a definitive "no"
+exit code: 0

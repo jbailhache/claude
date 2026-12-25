@@ -677,6 +677,13 @@ completion: failed (limit of 20 rules reached)
 proof (3 rewriting steps, 9 terms explored): $((((inv (mul a b) ; inv (kb16 b a)) ; kb6 (mul (inv b) (inv a))) ; com (inv a) (inv b)))
 ```
 
+### `--simp`
+
+Simplifies both sides first with the equations oriented by the LPO ([simp.md](simp.md)); equal
+normal forms give the proof at once, otherwise the search (or `--complete`) works on the simplified goal and
+the proof of the original goal is glued: `$(l ; steps ; (proof of l' = r') ; steps back to r)`. Closed
+first-order goals only. `inv (inv (mul e a)) = mul a e --simp`: 97 terms explored instead of 116.
+
 ### `--share`
 
 **Syntax.** `--share` (no value).

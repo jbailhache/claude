@@ -1404,7 +1404,7 @@ def options_defaut():
             'expand': True, 'largeur': False, 'complete': False, 'precedence': [],
             'max_regles': 200, 'reponses': 10, 'max_donne': False, 'ordered': False,
             'max_regles_donne': False, 'share': False, 'why': False,
-            'lemma': None, 'library': None, 'generalize': []}
+            'lemma': None, 'library': None, 'generalize': [], 'simp': False}
 
 def main(argv):
     args, opts, i = [], options_defaut(), 0
@@ -1420,6 +1420,7 @@ def main(argv):
         elif argv[i] == '--ordered': opts['ordered'] = True; opts['complete'] = True; i += 1
         elif argv[i] == '--share': opts['share'] = True; i += 1
         elif argv[i] == '--why': opts['why'] = True; i += 1
+        elif argv[i] == '--simp': opts['simp'] = True; i += 1
         elif argv[i] == '--lemma': opts['lemma'] = argv[i + 1]; i += 2
         elif argv[i] == '--library': opts['library'] = argv[i + 1]; i += 2
         elif argv[i] == '--generalize': opts['generalize'] = [x for x in argv[i + 1].split(',') if x]; i += 2
@@ -1432,7 +1433,7 @@ def main(argv):
     if len(args) != 3:
         print('usage: python3 equational_search.py FILE.prf "l" "r" [--pl PATH_TO_PL] [--max N] [--max-size N] '
               '[--trace] [--write OUT.prf] [--no-expand] [--breadth] [--complete] [--precedence S1,S2,...] '
-              '[--max-rules N] [--ordered] [--answers N] [--share] [--why] [--library LIB.prf [--lemma NAME [--generalize C1,C2,...]]]'); return 2
+              '[--max-rules N] [--ordered] [--answers N] [--share] [--why] [--simp] [--library LIB.prf [--lemma NAME [--generalize C1,C2,...]]]'); return 2
     return recherche_preuve(*args, opts).code
 
 def recherche_preuve(fichier, l_txt, r_txt, opts=None):
@@ -1483,7 +1484,22 @@ def recherche_preuve(fichier, l_txt, r_txt, opts=None):
             print('goal with variables not first-order: not handled'); return res.fin(2)
         return res.fin(reponses_but(l, r, noms, l_txt, r_txt, regles_, comp, fichier, opts, res))
     preuve, lemmes_txt, comp = None, '', None
-    if r == IDENT:
+    # --simp : but simplifie d'abord (regles orientees par la LPO, simp.py), preuve recollee a la fin
+    l0, r0, cl, cr = l, r, None, None
+    if opts['simp'] and premier_ordre(l) and premier_ordre(r):
+        import simp as sp
+        s = sp.Simp(axiomes, [l, r], set(re.findall(r'[A-Za-z0-9_]+', texte_script)))
+        cl, cr = s.normalise(l)[0], s.normalise(r)[0]
+        l, r = cl[-1][0], cr[-1][0]
+        print('simp: %d rule(s); goal simplified to %s = %s (%d and %d step(s))'
+              % (len(s.regles), show(l), show(r), len(cl) - 1, len(cr) - 1))
+        if l == r:
+            preuve = sp.colle(cl, None, cr)
+            print('proof (simp, equal normal forms): ' + preuve)
+            cl = None
+        elif len(cl) == 1 and len(cr) == 1:
+            cl = None                     # rien de simplifie : rien a recoller
+    if r == IDENT and preuve is None:
         # but C = [*] : chainage arriere d'abord
         clauses = [c for c in (bc.en_clause(nom, t) for nom, t in axiomes) if c is not None]
         arbre, info = bc.Tabulation(clauses).cherche(l)
@@ -1524,6 +1540,10 @@ def recherche_preuve(fichier, l_txt, r_txt, opts=None):
         print('  ' + show(ch[0][0]))
         for t, _, nom, sens in ch[1:]:
             print('  = %s   [%s %s]' % (show(t), nom, sens))
+    if cl is not None:
+        preuve = sp.colle(cl, preuve, cr)
+        print('proof of the original goal (simp): ' + preuve)
+    l, r = l0, r0
     if opts['share']:
         (preuve,), texte = partage_preuves([preuve], set(re.findall(r'[A-Za-z0-9_]+', texte_script + lemmes_txt)))
         if texte:

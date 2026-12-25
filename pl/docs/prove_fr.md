@@ -229,6 +229,14 @@ commande qui le lancerait seul, et avec sa raison.
 
 **Modus ponens écrit pour le noyau** (but `l = [*]`) : d'abord `hilbert.py --max 1000` (section 1).
 
+**Simplification** ([simp_fr.md](simp_fr.md)) : les équations du premier ordre que la LPO oriente sont des
+règles de simplification (ligne `simplification rules` de l'analyse). Un but équationnel clos qu'elles
+réécrivent (`can be simplified`) est d'abord donné à `simp.py` (formes normales, 0,01 s en général), et les
+essais de `equational_search.py` reçoivent `--simp` : ils travaillent sur le but simplifié, et la preuve du
+but d'origine est recollée. Pour un but relationnel clos, si le but ou des clauses se simplifient, les essais
+des chaînages reçoivent `--simp` (but et clauses simplifiés). `axioms_combinateurs.prf` `f a` : essai 1 au
+lieu de 3.
+
 **But relationnel, Datalog** : `backward_chaining.py`, puis `forward_chaining.py` au cas où le premier
 atteindrait sa limite.
 

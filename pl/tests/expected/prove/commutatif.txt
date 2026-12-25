@@ -3,6 +3,7 @@ axioms:
     permutative (1): com
     expansive (1): zero_g
     also read as clauses by the chainings (1): zero_g
+  simplification rules, oriented by the LPO (2): assoc, zero_g
 goal: plus a b = plus b a: equational, closed
 plan:
   1. python3 equational_search.py ../tests/scripts/axioms_monoide_commutatif.prf "plus a b" "plus b a" --max 2000

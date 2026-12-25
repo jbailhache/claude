@@ -1,0 +1,9 @@
+axiom ignored (not of the form ... = [*], ... = V with V closed, or ... (C = [*])): succ_plus
+simp: 2 rule(s) (neutre, succ_plus)
+simp: clause Pp simplified (simp2)
+simp: goal simplified to bon (succ (succ zero)) (1 step(s))
+proof (depth 3, 1 passes): $($(Pz (pair (succ (succ zero))) ; Ps zero) (bon (succ (succ zero))) ; simp2 (succ (succ zero)))
+proof of the original goal (simp): $(bon (plus zero (succ (succ zero))) ; bon (neutre (succ (succ zero))) ; ($($(Pz (pair (succ (succ zero))) ; Ps zero) (bon (succ (succ zero))) ; simp2 (succ (succ zero)))))
+faith check: ok
+pl check: ok
+exit code: 0

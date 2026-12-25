@@ -1,0 +1,12 @@
+attempt 1/7: python3 forward_chaining.py ../tests/scripts/axioms_simp_mixte.prf "bon (plus zero (succ (succ zero)))" --term-depth 4 --magic --simp --pl PL
+  -> proof found
+axiom ignored (not of the form ... = [*], ... = V with V closed, or ... (C = [*])): succ_plus
+simp: 2 rule(s) (neutre, succ_plus)
+simp: clause Pp simplified (simp2)
+simp: goal simplified to bon (succ (succ zero)) (1 step(s))
+proof (depth 3, 5 passes): $($(Pz (pair (succ (succ zero))) ; Ps zero) (bon (succ (succ zero))) ; simp2 (succ (succ zero)))
+proof of the original goal (simp): $(bon (plus zero (succ (succ zero))) ; bon (neutre (succ (succ zero))) ; ($($(Pz (pair (succ (succ zero))) ; Ps zero) (bon (succ (succ zero))) ; simp2 (succ (succ zero)))))
+faith check: ok
+pl check: ok
+proof found by attempt 1: python3 forward_chaining.py ../tests/scripts/axioms_simp_mixte.prf "bon (plus zero (succ (succ zero)))" --term-depth 4 --magic --simp --pl PL
+exit code: 0

@@ -2,13 +2,17 @@ axioms:
   equations (6): assoc, neutre_g, neutre_d, inv_g, inv_d, inv_mul
     expansive (4): neutre_g, neutre_d, inv_g, inv_d
     also read as clauses by the chainings (4): neutre_g, neutre_d, inv_g, inv_d
-goal: inv (mul (mul c d) f) = mul (inv f) (mul (inv d) (inv c)): equational, closed
+  simplification rules, oriented by the LPO (6): assoc, neutre_g, neutre_d, inv_g, inv_d, inv_mul
+goal: inv (mul (mul c d) f) = mul (inv f) (mul (inv d) (inv c)): equational, closed, can be simplified
 plan:
-  1. python3 equational_search.py ../tests/scripts/axioms_groupe.prf "inv (mul (mul c d) f)" "mul (inv f) (mul (inv d) (inv c))" --max 2000 --pl PL --library lib/prove.prf --lemma inv_mul3 --generalize c,d,f
+  1. python3 simp.py ../tests/scripts/axioms_groupe.prf "inv (mul (mul c d) f)" "mul (inv f) (mul (inv d) (inv c))" --pl PL --library lib/prove.prf --lemma inv_mul3 --generalize c,d,f
+     (orientable equations (6 rule(s)): simplification to normal forms)
+  2. python3 equational_search.py ../tests/scripts/axioms_groupe.prf "inv (mul (mul c d) f)" "mul (inv f) (mul (inv d) (inv c))" --max 2000 --simp --pl PL --library lib/prove.prf --lemma inv_mul3 --generalize c,d,f
      (small goal: best-first rewriting search)
-  2. python3 equational_search.py ../tests/scripts/axioms_groupe.prf "inv (mul (mul c d) f)" "mul (inv f) (mul (inv d) (inv c))" --complete --pl PL --library lib/prove.prf --lemma inv_mul3 --generalize c,d,f
+  3. python3 equational_search.py ../tests/scripts/axioms_groupe.prf "inv (mul (mul c d) f)" "mul (inv f) (mul (inv d) (inv c))" --simp --complete --pl PL --library lib/prove.prf --lemma inv_mul3 --generalize c,d,f
      (first-order equations: completion, then search with the proved rules)
-  3. python3 equational_search.py ../tests/scripts/axioms_groupe.prf "inv (mul (mul c d) f)" "mul (inv f) (mul (inv d) (inv c))" --ordered --pl PL --library lib/prove.prf --lemma inv_mul3 --generalize c,d,f
+  4. python3 equational_search.py ../tests/scripts/axioms_groupe.prf "inv (mul (mul c d) f)" "mul (inv f) (mul (inv d) (inv c))" --ordered --simp --pl PL --library lib/prove.prf --lemma inv_mul3 --generalize c,d,f
      (if the completion fails: ordered completion)
+a "no" of the chainings does not end the plan: they do not use the equations
 the plan stops at the first proof or at a definitive "no"
 exit code: 0

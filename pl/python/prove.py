@@ -88,9 +88,11 @@ import backward_chaining as bc
 import forward_chaining as fc
 import equational_search as es
 import hilbert as hb
+import simp as sp
 
 IDENT = bc.IDENT
-PROGRAMMES = {bc: 'backward_chaining.py', fc: 'forward_chaining.py', es: 'equational_search.py', hb: 'hilbert.py'}
+PROGRAMMES = {bc: 'backward_chaining.py', fc: 'forward_chaining.py', es: 'equational_search.py', hb: 'hilbert.py',
+              sp: 'simp.py'}
 PROFONDEURS = 3          # nombre de valeurs de --term-depth essayees (N0, N0 + 1, ...)
 MAX_HILBERT = 1000       # limite de hilbert.py (--max) : 4 s sur axioms_lob.prf (2000 faits : 20 s)
 MAX_PREMIERS = 20000     # limite des premiers essais (--max) : echouer vite avant d'essayer plus general
@@ -122,7 +124,8 @@ class Analyse:
         self.equations, self.non_po, self.permutatives, self.expansives = [], [], [], []
         self.aussi_clauses, self.autres, self.sans_fn = [], [], []
         self.clauses, self.eqs, self.vals = [], [], set()
-        lus = [(nom, bc.en_clause(nom, t), es.en_equation(nom, t)) for nom, t in bc.lire_axiomes(texte)]
+        axs = bc.lire_axiomes(texte)
+        lus = [(nom, bc.en_clause(nom, t), es.en_equation(nom, t)) for nom, t in axs]
         # une clause de valeur ... = V (V clos) n'en est une que si V est une marque, comme top dans
         # safe_logic.prf : un terme qui n'apparait nulle part ailleurs ; sinon (mul (inv x) x = e, e etant
         # aussi dans mul e x = x) c'est une equation
@@ -179,6 +182,20 @@ class Analyse:
         self.vraies_clauses = [c for c in self.clauses if c[0] in vraies]
         if self.relationnel and not noms_r and self.vraies_clauses:
             self.analyse_relationnelle(bc.emballe(l, r))
+        # simplification (simp.py) : regles orientees par la LPO ; but ou clauses simplifiables
+        self.simp_regles, self.simp_but, self.simp_clauses = [], False, []
+        if not self.noms:
+            termes = [l] if self.relationnel else [l, r]
+            s = sp.Simp(axs, [t for t in termes if es.premier_ordre(t)])
+            self.simp_regles = [nom for nom, _, _, _ in s.regles]
+            if self.simp_regles:
+                self.simp_but = any(es.premier_ordre(t) and s.reductible(t) for t in termes)
+                if self.relationnel:
+                    for nom, t in axs:
+                        c = None if nom in self.simp_regles else sp.corps_axiome(t)
+                        if c is not None and (c[2] == IDENT or c[2] in bc.VALS) and es.premier_ordre(c[1]) \
+                                and s.reductible(c[1]):
+                            self.simp_clauses.append(nom)
         # modus ponens ecrit pour le noyau (MP (imp [*] = [*]) de ltn.prf, prop-v10.prf), que les chainages
         # ne peuvent pas utiliser : hilbert.py en fait une regle primitive
         self.hilbert = None
@@ -256,6 +273,9 @@ def plan(a):
             for n in profs:
                 essais.append((fc, {'prof_termes': n, 'magic': True}, 'goal-directed saturation, terms bounded'))
                 essais.append((bc, {'prof_termes': n, 'max': MAX_PREMIERS}, 'terms bounded'))
+        if a.simp_but or a.simp_clauses:
+            # but ou clauses simplifiables : les chainages travaillent sur les formes simplifiees
+            essais = [(m, dict(o, simp=True) if m in (bc, fc) else o, r) for m, o, r in essais]
         if a.equations and not a.noms:
             essais.append((es, {}, 'equations among the axioms: rewriting'))
     else:
@@ -277,6 +297,10 @@ def plan(a):
                                    'if the completion fails: ordered completion'))
             else:
                 essais.append((es, {}, 'rewriting search, larger limit'))
+            if a.simp_but:
+                # simplification d'abord (sans recherche) ; les essais suivants partent du but simplifie
+                essais = [(sp, {}, 'orientable equations (%d rule(s)): simplification to normal forms'
+                           % len(a.simp_regles))] + [(m, dict(o, simp=True), r) for m, o, r in essais]
     return essais
 
 def decisif(a, module):
@@ -294,12 +318,12 @@ def ligne_commande(module, opts, fichier, a):
             parties += [option, str(opts[cle])]
     if opts.get('exclus'):
         parties += ['--exclude', ','.join(sorted(opts['exclus']))]
-    for cle, option in (('magic', '--magic'), ('ordered', '--ordered'), ('court', '--shortest')):
+    for cle, option in (('magic', '--magic'), ('ordered', '--ordered'), ('court', '--shortest'), ('simp', '--simp')):
         if opts.get(cle):
             parties.append(option)
     if opts.get('complete') and not opts.get('ordered'):
         parties.append('--complete')
-    if opts.get('share') and module is not hb:      # hilbert.py : pas de --share
+    if opts.get('share') and module not in (hb, sp):      # hilbert.py, simp.py : pas de --share
         parties.append('--share')
     for cle, option in (('pl', '--pl'), ('write', '--write'), ('library', '--library'), ('lemma', '--lemma')):
         if opts.get(cle):
@@ -324,12 +348,16 @@ def affiche_analyse(a):
     liste('  also read as clauses by the chainings', a.aussi_clauses)
     liste('other definitions (not used)', a.autres)
     liste('without a normal form within %d steps (not used)' % bc.PAS_AXIOME, a.sans_fn)
+    if a.simp_regles:
+        print('  simplification rules, oriented by the LPO (%d): %s' % (len(a.simp_regles), ', '.join(a.simp_regles)))
+    if a.simp_clauses:
+        print('  clauses that can be simplified (%d): %s' % (len(a.simp_clauses), ', '.join(a.simp_clauses)))
     if a.hilbert:
         print('  modus ponens written for the kernel: %s (%s [*] = [*]), used by hilbert.py' % a.hilbert)
     sorte = 'relational (r = %s)' % a.r_txt if a.relationnel else 'equational'
-    print('goal: %s = %s: %s%s%s' % (a.l_txt, a.r_txt, sorte,
+    print('goal: %s = %s: %s%s%s%s' % (a.l_txt, a.r_txt, sorte,
           ', variables %s' % ', '.join('?' + x for x in a.noms) if a.noms else ', closed',
-          '' if a.but_po else ', not first-order'))
+          '' if a.but_po else ', not first-order', ', can be simplified' if a.simp_but else ''))
     if a.relationnel and a.vraies_clauses:
         if a.datalog:
             print('relevant clauses: no function symbol (Datalog)')

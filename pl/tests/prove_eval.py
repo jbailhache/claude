@@ -33,16 +33,34 @@ def buts_des_tests():
     buts = {}
     for source, fonctions in SOURCES:
         lignes = open(os.path.join(ROOT, 'tests', source)).read().split('\n')
+        variables = dict(VARIABLES)
         for ligne in lignes:
+            if re.match(r'^[A-Z][A-Z0-9_]*=', ligne):
+                affecte(ligne, variables)
+                continue
             m = re.match(r'^(%s) +([A-Za-z0-9_]+) +(.*)$' % '|'.join(fonctions), ligne)
             if m:
-                lit_cas(source, m.groups(), buts)
+                lit_cas(source, m.groups(), buts, variables)
     return buts
 
-def lit_cas(source, groupes, buts):
+def remplace_variables(texte, variables):
+    return re.sub(r'\$\{?(\w+)\}?', lambda x: variables.get(x.group(1), x.group(0)), texte)
+
+def affecte(ligne, variables):
+    """Affectations d'une ligne du fichier de tests (Q=..., PZ="..."; PT="...") : les buts qui suivent les
+    utilisent (avant, $Q restait tel quel et le but etait illisible)."""
+    lex = shlex.shlex(ligne, posix=True, punctuation_chars=';')
+    lex.whitespace_split = True
+    lex.commenters = '#'
+    for mot in lex:
+        m = re.match(r'^([A-Z][A-Z0-9_]*)=(.*)$', mot, re.S)
+        if m and m.group(1) not in VARIABLES:     # T, ROOT, TMP... : valeurs fixes ci-dessus
+            variables[m.group(1)] = remplace_variables(m.group(2), variables)
+
+def lit_cas(source, groupes, buts, variables=VARIABLES):
     """Ajoute a buts le cas de test d'une ligne (fonction de test, nom, arguments)."""
     prog, nom, reste = groupes
-    reste = re.sub(r'\$\{?(\w+)\}?', lambda x: VARIABLES.get(x.group(1), x.group(0)), reste)
+    reste = remplace_variables(reste, variables)
     a = shlex.split(reste, comments=True)
     if prog == 'rpa':                 # rpa nom but [r] [options] : script safe_logic.prf
         a = [VARIABLES['H']] + a

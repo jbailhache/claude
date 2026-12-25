@@ -222,6 +222,14 @@ python3 forward_chaining.py ../tests/scripts/axioms_fonction_infinie.prf "p zero
 no proof found (limit of 50 facts + demands reached; 0 facts, 50 demands, 50 passes)
 ```
 
+### `--simp`
+
+Simplifie d'abord le but et les clauses avec les équations du script orientées par la LPO
+([simp_fr.md](simp_fr.md)) : une clause `^x... (C = V)` dont le corps se réécrit devient un lemme `simpN`, donné
+à pl avec la preuve ; la preuve du but simplifié est recollée aux étapes du but. Buts clos seulement. Utile quand
+les clauses sont écrites sur des termes en forme normale et le but non (`tests/scripts/axioms_simp_mixte.prf` :
+`"pair (plus (succ zero) (succ zero))" --simp`).
+
 ### `--share`
 
 **Syntaxe.** `--share` (sans valeur).

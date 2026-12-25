@@ -2,6 +2,7 @@ axioms:
   equations (5): assoc, neutre_g, neutre_d, inv_g, inv_d
     expansive (4): neutre_g, neutre_d, inv_g, inv_d
     also read as clauses by the chainings (4): neutre_g, neutre_d, inv_g, inv_d
+  simplification rules, oriented by the LPO (5): assoc, neutre_g, neutre_d, inv_g, inv_d
 goal: inv (mul a b) = mul (inv b) (inv a): equational, closed
 plan:
   1. python3 equational_search.py ../tests/scripts/axioms_groupe.prf "inv (mul a b)" "mul (inv b) (inv a)" --max 2000

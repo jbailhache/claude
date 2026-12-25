@@ -1,0 +1,8 @@
+simplification rules (2):
+  assoc: plus (plus ?0 ?1) ?2 -> plus ?0 (plus ?1 ?2)
+  zero_g: plus zero ?0 -> ?0
+equations not oriented by the LPO (not used): com
+normal form of plus (plus zero a) b: plus a b (2 step(s))
+normal form of plus b a: plus b a (0 step(s))
+no proof found (different normal forms plus a b and plus b a; not definitive)
+exit code: 1

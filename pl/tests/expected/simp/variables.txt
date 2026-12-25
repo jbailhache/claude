@@ -1,0 +1,2 @@
+goal with variables: not handled (use equational_search.py)
+exit code: 2

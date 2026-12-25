@@ -1,0 +1,11 @@
+# Clauses and equations mixed, for --simp (simp.py): the clauses are written on terms in normal form,
+# the goals are not; the equations plus zero x = x and plus (succ x) y = succ (plus x y) simplify both.
+# ----
+# Clauses et équations mêlées, pour --simp (simp.py) : les clauses sont écrites sur des termes en forme
+# normale, les buts non ; les équations plus zero x = x et plus (succ x) y = succ (plus x y) simplifient
+# les deux. La clause Pp n'est pas en forme normale : simplifiée aussi (lemme simp1).
+& neutre ^x (plus zero x = x).
+& succ_plus ^x ^y (plus (succ x) y = succ (plus x y)).
+& Pz (pair zero = [*]).
+& Ps ^n (pair n (pair (succ (succ n))) = [*]).
+& Pp ^n (pair (plus zero n) (bon n) = [*]).

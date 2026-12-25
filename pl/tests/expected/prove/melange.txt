@@ -4,12 +4,13 @@ axioms:
     not first-order (1): ss
     expansive (2): ks, add0
     also read as clauses by the chainings (2): add0, eq1
-goal: f a = [*]: relational (r = [*]), closed
+  simplification rules, oriented by the LPO (4): ks, add0, adds, eq1
+goal: f a = [*]: relational (r = [*]), closed, can be simplified
 relevant clauses: no function symbol (Datalog)
 plan:
-  1. python3 backward_chaining.py ../tests/scripts/axioms_combinateurs.prf "f a"
+  1. python3 backward_chaining.py ../tests/scripts/axioms_combinateurs.prf "f a" --simp
      (no function symbol: the tabling terminates)
-  2. python3 forward_chaining.py ../tests/scripts/axioms_combinateurs.prf "f a"
+  2. python3 forward_chaining.py ../tests/scripts/axioms_combinateurs.prf "f a" --simp
      (if the backward chaining reaches its limit)
   3. python3 equational_search.py ../tests/scripts/axioms_combinateurs.prf "f a" "[*]"
      (equations among the axioms: rewriting)

@@ -1,0 +1,17 @@
+attempt 1/4: python3 simp.py ../tests/scripts/axioms_groupe.prf "inv (inv (mul e a))" "mul a e" --pl PL
+  -> no proof found (different normal forms inv (inv a) and a)
+attempt 2/4: python3 equational_search.py ../tests/scripts/axioms_groupe.prf "inv (inv (mul e a))" "mul a e" --max 2000 --simp --pl PL
+  -> proof found
+simp: 5 rule(s); goal simplified to inv (inv a) = a (1 and 1 step(s))
+proof (5 rewriting steps, 97 terms explored): $((((((inv (inv a) ; neutre_d (inv (inv a))) ; mul (inv (inv a)) (inv_g a)) ; assoc (inv (inv a)) (inv a) a) ; mul (inv_g (inv a)) a) ; neutre_g a))
+  inv (inv a)
+  = mul (inv (inv a)) e   [neutre_d <-]
+  = mul (inv (inv a)) (mul (inv a) a)   [inv_g <-]
+  = mul (mul (inv (inv a)) (inv a)) a   [assoc <-]
+  = mul e a   [inv_g ->]
+  = a   [neutre_g ->]
+proof of the original goal (simp): $(inv (inv (mul e a)) ; inv (inv (neutre_g a)) ; ($((((((inv (inv a) ; neutre_d (inv (inv a))) ; mul (inv (inv a)) (inv_g a)) ; assoc (inv (inv a)) (inv a) a) ; mul (inv_g (inv a)) a) ; neutre_g a))) ; neutre_d a)
+faith check: ok
+pl check: ok
+proof found by attempt 2: python3 equational_search.py ../tests/scripts/axioms_groupe.prf "inv (inv (mul e a))" "mul a e" --max 2000 --simp --pl PL
+exit code: 0

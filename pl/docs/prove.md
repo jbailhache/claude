@@ -220,6 +220,13 @@ command line that would run it alone, and with the reason for it.
 
 **Modus ponens written for the kernel** (goal `l = [*]`): first `hilbert.py --max 1000` (section 1).
 
+**Simplification** ([simp.md](simp.md)): the first-order equations that the LPO orients are simplification
+rules (line `simplification rules` of the analysis). A closed equational goal that they rewrite (`can be
+simplified`) is first given to `simp.py` (normal forms, 0.01 s in general), and the attempts of
+`equational_search.py` get `--simp`: they work on the simplified goal, and the proof of the original goal is
+glued. For a closed relational goal, if the goal or some clauses can be simplified, the attempts of the
+chainings get `--simp` (goal and clauses simplified). `axioms_combinateurs.prf` `f a`: attempt 1 instead of 3.
+
 **Relational goal, Datalog**: `backward_chaining.py`, then `forward_chaining.py` in case the former reaches
 its limit.
 
