@@ -11,6 +11,9 @@ The same theorem, `p → p` in the Hilbert system (axioms K and S, modus ponens)
 - `scripts/id.dk` (Dedukti, not checked by dkcheck);
 - `scripts/id_shallow.dk` (Dedukti, implication by rewriting, not checked).
 
+`scripts/hyp.mm` shows Metamath hypotheses (`$e` in a `${ $}` block): the rules `a1i` and `syl` are
+proved, then `syl` is used twice (checked by hand).
+
 ## Metamath
 
 **Strengths**

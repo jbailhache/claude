@@ -571,7 +571,8 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
 - `scripts/id.prf`, `id.mm`, `id.dk`, `id_shallow.dk` (demande de l'auteur : comparaison avec Metamath et Dedukti) :
   `p -> p` en système de Hilbert (K, S, MP sans gardes `prop`) dans les trois langages ; `id.prf` vérifié par pl-v15 et
   faith (assertion vraie ; copie `axioms_id.prf`), `id.mm` vérifié à la main, `id.dk` et `id_shallow.dk` (implication
-  par réécriture, preuve `p => x => x`) non vérifiés (pas de dkcheck). Comparaison des trois systèmes (points forts et
+  par réécriture, preuve `p => x => x`) non vérifiés (pas de dkcheck). `scripts/hyp.mm` (demande de l'auteur) : hypothèses
+  `$e` de Metamath, règles `a1i` et `syl` démontrées puis `syl` utilisée deux fois (`chain`), vérifié à la main. Comparaison des trois systèmes (points forts et
   faibles) : `docs/comparison.md`, `docs/comparison_fr.md`.
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
   (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` / `pl-v15` (ajoute un test de `-p`). Sorties

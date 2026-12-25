@@ -12,6 +12,9 @@ langages :
 - `scripts/id.dk` (Dedukti, non vérifié par dkcheck) ;
 - `scripts/id_shallow.dk` (Dedukti, implication par réécriture, non vérifié).
 
+`scripts/hyp.mm` montre les hypothèses de Metamath (`$e` dans un bloc `${ $}`) : les règles `a1i` et `syl`
+sont démontrées, puis `syl` est utilisée deux fois (vérifié à la main).
+
 ## Metamath
 
 **Points forts**
