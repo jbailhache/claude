@@ -1,0 +1,56 @@
+Sealed assertion true : same conclusion for
+    (f a = h a)
+and ((f a = g a) ; (g a = h a))
+Both prove :
+       f a
+equals h a
+Sealed : reads as the statement, not as the proof
+Sealed assertion true : same conclusion for
+    (thm (imp '* (imp * '*)) = [*])
+and $([[(thm (imp '* (imp * '*)) = [*])]] '* *)
+Both prove :
+       thm (imp '* (imp * '*))
+equals [*]
+Sealed : reads as the statement, not as the proof
+Assertion true : same conclusion for
+    (thm (imp p (imp q p)) = [*])
+and $([[(thm (imp '* (imp * '*)) = [*])]] p q)
+Both prove :
+       thm (imp p (imp q p))
+equals [*]
+Sealed assertion true : same conclusion for
+    (* = d)
+and ((* = c) ; (d = c))
+Both prove :
+       *
+equals d
+Sealed : reads as the statement, not as the proof
+Sealed assertion false :
+(f a = h a) proves :
+       f a
+equals h a <===
+$((f a = g a)) proves :
+       f a
+equals g a <===
+Not sealed : reads as the proof
+Sealed assertion not verified (conclusions differ, not in normal form; use $ to compare after reduction) :
+(f a = [*] h a) proves :
+       f a
+equals [*] h a <===
+((f a = g a) ; (g a = h a)) proves :
+       f a
+equals h a <===
+Not sealed : reads as the proof
+Assertion true : same conclusion for
+    (f a = g a)
+and (f a = g a)
+Both prove :
+       f a
+equals g a
+Assertion true : same conclusion for
+    (f a = g a)
+and (f a = g a)
+Both prove :
+       f a
+equals g a
+exit code: 2

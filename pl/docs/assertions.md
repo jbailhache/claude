@@ -1,4 +1,4 @@
-# Assertions `| S P` (pl-v15, faith.py) — user guide
+# Assertions `| S P` and `|| S P` (pl-v15, faith.py) — user guide
 
 *French version: [assertions_fr.md](assertions_fr.md).*
 
@@ -109,8 +109,51 @@ Bruijn index (`k *`) where pl prints the symbol (`k x`). A reduction that does n
 `nf` gives "not verified". Read by the search programs (a library, for example), the assertions are
 checked and recorded without being printed.
 
-## 6. Not done (on purpose)
+## 6. Sealed assertions `|| S P`
 
-**Sealing**: `| S P` returning `S` when the assertion is true would make lemmas opaque, but `L` would then
-look like an axiom (an `=` in the proofs), and the operators that look at the proof itself (`1`, `2`, `` ` ``,
-`@`, `~`, a blocked `;`) would see `S`. To be added later as a separate operator, with a mark on the node.
+```
+|| S P
+```
+
+Same check as `| S P`, with the same verdicts, messages (prefixed by "Sealed") and exit codes. Only the
+result differs:
+
+| Verdict | `\| S P` reads as | `\|\| S P` reads as |
+|---|---|---|
+| true | `P` | the axiom `l = r`, where `l = r` is the common conclusion (opacity) |
+| false, not verified | `P` | `P` (line "Not sealed : reads as the proof"): an unproved statement is never read |
+
+Use `|` to check without changing anything (intermediate steps, tests, debugging, a conclusion computed
+for each argument); use `||` for lemmas that are used many times, library lemmas and schemas.
+
+```
+& A1 (f a = g a).
+& A2 (g a = h a).
+& L1 (|| (f a = h a) (A1 ; A2)).        # L1 is the axiom f a = h a; A1 ; A2 is not used any more
+& K ^x ^y (|| (thm (imp x (imp y x)) = [*]) P).
+$(K p q).                               # thm (imp p (imp q p)) = [*]
+```
+
+- `||` is two bars with nothing between them; `| | S P X` is an assertion on `| S P`.
+- Under a lambda, the check is made once, with the bound names as symbols; `^x (|| S P)` is a schema.
+  The conclusion of an abstraction is computed once in any case (with `x` as a variable), so an instance by
+  application `$(T t)` concludes `S` with `x` replaced, sealed or not; only an instance written directly can
+  conclude something else (first matching case of `;`, `tests/scripts/assert_scelle.prf`).
+- The result is the plain axiom node `l = r` (no mark): it is shared with an axiom that has the same sides,
+  and the operators that look at the proof itself (`1`, `2`, `` ` ``, `@`, `~`) see this axiom.
+- As for every definition, `& X (N)` where `N` is the node of an existing name renames that node, and the old
+  name is no longer known (in every version of pl). So `& X (|| (f a = g a) A1)` when `A1` is the axiom
+  `f a = g a` makes `A1` unknown (and so does a false sealed assertion whose proof is `A1`).
+- faith.py: same verdicts; a true sealed assertion gives `('eq', l, r)`. The search programs read their
+  definitions with faith: a sealed lemma is used as the axiom it proves (`equational_search.py`: `L1` in one
+  step; `backward_chaining.py`: `K` as a clause), and its proof is not checked again.
+
+Tests: `tests/scripts/assert_scelle.prf` (expected `tests/expected/pl-v15/assert_scelle.default.txt`,
+`tests/expected/faith/assert_scelle.txt`).
+
+## 7. Not done
+
+- **Mark on the sealed node**: the result is the axiom `l = r` itself; a mark (a new kind of node) would tell
+  a sealed lemma from an axiom in the outputs and avoid the sharing above, but needs a change of the kernel
+  functions (`side1`).
+- **Hypotheses** (`H1, …, Hn ⊢ A = B`), to be added later.

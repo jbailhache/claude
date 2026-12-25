@@ -1,0 +1,132 @@
+
+The proof  : A1
+proves     : f a
+equals     : g a
+
+The proof  : A2
+proves     : g a
+equals     : h a
+
+Sealed assertion true : same conclusion for
+    f a = h a
+and A1 ; A2
+Both prove :
+       f a
+equals h a
+Sealed : reads as the statement, not as the proof
+
+The proof  : L1
+proves     : f a
+equals     : h a
+
+The proof  : L1
+proves     : f a
+equals     : h a
+
+Sealed assertion true : same conclusion for
+    thm (imp x (imp y x)) = [*]
+and $([[thm (imp '* (imp * '*)) = [*]]] x y)
+Both prove :
+       thm (imp x (imp y x))
+equals [*]
+Sealed : reads as the statement, not as the proof
+
+The proof  : K
+proves     : [[thm (imp '* (imp * '*))]]
+equals     : [[[*]]]
+
+The proof  : $(K p q)
+proves     : thm (imp p (imp q p))
+equals     : [*]
+
+Assertion true : same conclusion for
+    thm (imp p (imp q p)) = [*]
+and $(K p q)
+Both prove :
+       thm (imp p (imp q p))
+equals [*]
+
+The proof  : $(K p q)
+proves     : thm (imp p (imp q p))
+equals     : [*]
+
+Sealed assertion true : same conclusion for
+    x = d
+and (x = c) ; (d = c)
+Both prove :
+       x
+equals d
+Sealed : reads as the statement, not as the proof
+
+The proof  : T
+proves     : [*]
+equals     : [d]
+
+The proof  : U
+proves     : [*]
+equals     : [d]
+
+The proof  : $(T d)
+proves     : d
+equals     : d
+
+The proof  : $(U d)
+proves     : d
+equals     : d
+
+The proof  : (d = c) ; (d = c)
+proves     : c
+equals     : c
+
+Sealed assertion false :
+L1 proves :
+       f a
+equals h a <===
+$A1 proves :
+       f a
+equals g a <===
+Not sealed : reads as the proof
+
+The proof  : L2
+proves     : f a
+equals     : g a
+
+The proof  : L2
+proves     : f a
+equals     : g a
+
+Sealed assertion not verified (conclusions differ, not in normal form; use $ to compare after reduction) :
+f a = [*] h a proves :
+       f a
+equals [*] h a <===
+A1 ; A2 proves :
+       f a
+equals h a <===
+Not sealed : reads as the proof
+
+The proof  : L3
+proves     : f a
+equals     : h a
+
+The proof  : L3
+proves     : f a
+equals     : h a
+
+Assertion true : same conclusion for
+    A1
+and A1
+Both prove :
+       f a
+equals g a
+
+Assertion true : same conclusion for
+    A1
+and A1
+Both prove :
+       f a
+equals g a
+
+The proof  : A1
+proves     : f a
+equals     : g a
+

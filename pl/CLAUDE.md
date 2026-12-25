@@ -40,6 +40,14 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   vérification dans `faith.py` (`python3 faith.py [-a] FICHIER.prf`, `faith.assertions`). Tests
   `tests/scripts/assert*.prf` (attendus `tests/expected/pl-v15/assert*`, `tests/expected/faith/`). Guide :
   `docs/assertions.md`, `docs/assertions_fr.md`.
+  Assertions scellées (demande de l'auteur) : `|| S P` (deux barres collées ; `| | S P X` = assertion sur `| S P`),
+  même contrôle, mêmes verdicts et codes ; vraie : se lit comme l'axiome `l = r` (conclusion commune, `equ(ls, rs)`,
+  P ne sert plus) ; fausse ou non vérifiée : se lit comme P (« Not sealed »). Sous une lambda : schéma (mais la
+  conclusion d'une abstraction est de toute façon calculée une fois : `$(U d)` transparent conclut aussi l'énoncé ;
+  seule une instance écrite directement diffère). Nœud sans marque, partagé avec un axiome de mêmes côtés ; défaut
+  existant de toutes les versions : `& X (N)` avec N le nœud d'un nom existant renomme ce nœud (l'ancien nom devient
+  inconnu). faith : `('eq', l, r)` ; les programmes de recherche utilisent un lemme scellé comme l'axiome qu'il
+  démontre. Test `tests/scripts/assert_scelle.prf` (pl-v15 et faith).
 - `src/core_funcs_reduit.c` : 203 lignes (hors commentaires et lignes vides) = mécanisme de base seul,
   version `sides`. Non autonome : remplace les fonctions de `shift` à `right` de `pl-v12.c`
   (`mkproof` reste celle de l'original). Même sortie que l'original sur `deriv32.prf` avec et sans `-f`.

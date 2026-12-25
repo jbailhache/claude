@@ -1,0 +1,49 @@
+# Sealed assertions || S P (pl-v15, faith.py): same check as | S P; if it is true, the expression reads
+# as the axiom l = r (the common conclusion of S and P): P is not used any more. Otherwise it reads as P.
+# ----
+# Assertions scellées || S P (pl-v15, faith.py) : même contrôle que | S P ; si elle est vraie,
+# l'expression se lit comme l'axiome l = r (conclusion commune de S et P) : P ne sert plus. Sinon elle
+# se lit comme P.
+
+& A1 (f a = g a).
+& A2 (g a = h a).
+
+# True: reads as the statement f a = h a.
+# Vraie : se lit comme l'énoncé f a = h a.
+& L1 (|| (f a = h a) (A1 ; A2)).
+L1.
+
+# Sealed schema: checked once with x and y as variables; each instance concludes the statement.
+# Schéma scellé : vérifié une fois avec x et y variables ; chaque instance conclut l'énoncé.
+& K ^x ^y (|| (thm (imp x (imp y x)) = [*]) ($([[thm (imp '* (imp * '*)) = [*]]] x y))).
+$(K p q).
+| (thm (imp p (imp q p)) = [*]) $(K p q).
+
+# Opacity and instances: the conclusion of an abstraction is computed once, with x as a variable, so an
+# instance by application keeps the statement x = d, sealed (T) or not (U). Only the instance written
+# directly, (d = c) ; (d = c), gives c = c (first matching case of ;).
+# Opacité et instances : la conclusion d'une abstraction est calculée une fois, avec x variable ; une
+# instance par application garde donc l'énoncé x = d, scellée (T) ou non (U). Seule l'instance écrite
+# directement, (d = c) ; (d = c), donne c = c (premier cas d'appariement de ;).
+& T ^x (|| (x = d) ((x = c) ; (d = c))).
+& U ^x ((x = c) ; (d = c)).
+$(T d).
+$(U d).
+(d = c) ; (d = c).
+
+# False: not sealed, reads as the proof (f a = g a). The proof is $A1 and not A1: a definition whose
+# value is the node of an existing name renames it (& X (A1). makes A1 unknown, in every version of pl).
+# Fausse : pas scellée, se lit comme la preuve (f a = g a). La preuve est $A1 et non A1 : une définition
+# dont la valeur est le nœud d'un nom existant le renomme (& X (A1). rend A1 inconnu, dans toutes les
+# versions de pl).
+& L2 (|| (f a = h a) $A1).
+L2.
+
+# Not verified (not in normal form): not sealed either.
+# Non vérifiée (pas en forme normale) : pas scellée non plus.
+& L3 (|| (f a = [*] h a) (A1 ; A2)).
+L3.
+
+# | | S P X is an assertion on | S P ; || S P with a space between the bars would be the same.
+# | | S P X est une assertion sur | S P ; || S P avec un espace entre les barres reviendrait au même.
+| | (f a = g a) A1 (f a = g a).

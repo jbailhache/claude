@@ -1,4 +1,4 @@
-# Assertions `| S P` (pl-v15, faith.py) — guide d'utilisation
+# Assertions `| S P` et `|| S P` (pl-v15, faith.py) — guide d'utilisation
 
 *Version anglaise : [assertions.md](assertions.md).*
 
@@ -109,9 +109,53 @@ Bruijn (`k *`) là où pl affiche le symbole (`k x`). Une réduction qui ne fini
 donne « non vérifiée ». Lues par les programmes de recherche (une bibliothèque, par exemple), les assertions
 sont vérifiées et enregistrées sans être affichées.
 
-## 6. Pas fait (volontairement)
+## 6. Assertions scellées `|| S P`
 
-**Scellement** : `| S P` rendant `S` quand l'assertion est vraie rendrait les lemmes opaques, mais `L` aurait
-alors l'apparence d'un axiome (un `=` dans les preuves), et les opérateurs qui regardent la preuve elle-même
-(`1`, `2`, `` ` ``, `@`, `~`, un `;` bloqué) verraient `S`. À ajouter plus tard comme un opérateur distinct,
-avec un marquage du nœud.
+```
+|| S P
+```
+
+Même contrôle que `| S P`, avec les mêmes verdicts, messages (préfixés par « Sealed ») et codes de sortie.
+Seul le résultat change :
+
+| Verdict | `\| S P` se lit comme | `\|\| S P` se lit comme |
+|---|---|---|
+| vraie | `P` | l'axiome `l = r`, où `l = r` est la conclusion commune (opacité) |
+| fausse, non vérifiée | `P` | `P` (ligne « Not sealed : reads as the proof ») : un énoncé non démontré n'est jamais lu |
+
+`|` sert à contrôler sans rien changer (étapes intermédiaires, tests, mise au point, conclusion calculée pour
+chaque argument) ; `||` sert aux lemmes utilisés souvent, aux lemmes de bibliothèque et aux schémas.
+
+```
+& A1 (f a = g a).
+& A2 (g a = h a).
+& L1 (|| (f a = h a) (A1 ; A2)).        # L1 est l'axiome f a = h a ; A1 ; A2 ne sert plus
+& K ^x ^y (|| (thm (imp x (imp y x)) = [*]) P).
+$(K p q).                               # thm (imp p (imp q p)) = [*]
+```
+
+- `||` : deux barres sans rien entre elles ; `| | S P X` est une assertion sur `| S P`.
+- Sous une lambda, le contrôle est fait une fois, avec les noms liés comme symboles ; `^x (|| S P)` est un
+  schéma. La conclusion d'une abstraction est de toute façon calculée une fois (avec `x` variable) : une
+  instance par application `$(T t)` conclut `S` avec `x` remplacé, scellée ou non ; seule une instance écrite
+  directement peut conclure autre chose (premier cas d'appariement de `;`, `tests/scripts/assert_scelle.prf`).
+- Le résultat est le nœud axiome `l = r` ordinaire (sans marque) : il est partagé avec un axiome qui a les
+  mêmes côtés, et les opérateurs qui regardent la preuve elle-même (`1`, `2`, `` ` ``, `@`, `~`) voient cet
+  axiome.
+- Comme pour toute définition, `& X (N)` où `N` est le nœud d'un nom existant renomme ce nœud, et l'ancien nom
+  n'est plus connu (dans toutes les versions de pl). Ainsi `& X (|| (f a = g a) A1)` quand `A1` est l'axiome
+  `f a = g a` rend `A1` inconnu (de même qu'une assertion scellée fausse dont la preuve est `A1`).
+- faith.py : mêmes verdicts ; une assertion scellée vraie donne `('eq', l, r)`. Les programmes de recherche
+  lisent leurs définitions avec faith : un lemme scellé sert comme l'axiome qu'il démontre
+  (`equational_search.py` : `L1` en une étape ; `backward_chaining.py` : `K` comme une clause), et sa preuve
+  n'est pas revérifiée.
+
+Tests : `tests/scripts/assert_scelle.prf` (attendus `tests/expected/pl-v15/assert_scelle.default.txt`,
+`tests/expected/faith/assert_scelle.txt`).
+
+## 7. Pas fait
+
+- **Marque sur le nœud scellé** : le résultat est l'axiome `l = r` lui-même ; une marque (un nouveau type de
+  nœud) distinguerait un lemme scellé d'un axiome dans les sorties et éviterait le partage ci-dessus, mais
+  demande de modifier les fonctions du noyau (`side1`).
+- **Hypothèses** (`H1, …, Hn ⊢ A = B`), plus tard.

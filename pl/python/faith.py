@@ -92,7 +92,7 @@ def concl(e):
         return (e,e)
 # ---- parseur (variables nommees via ^x ; macros via &)
 macros={}
-def tok(s): return re.findall(r"\[|\]|\(|\)|\*|'|=|;|\$|\^|\||[A-Za-z_][A-Za-z0-9_]*",s)
+def tok(s): return re.findall(r"\[|\]|\(|\)|\*|'|=|;|\$|\^|\|\||\||[A-Za-z_][A-Za-z0-9_]*",s)
 def parse(s):
     ts=tok(s); pos=[0]
     def peek(): return ts[pos[0]] if pos[0]<len(ts) else None
@@ -115,6 +115,7 @@ def parse(s):
         if t=='$': nxt(); return ('dol',prefix(env))
         if t=='^': nxt(); x=nxt(); return ('l',prefix([x]+env))
         if t=='|': nxt(); S=prefix(env); P=prefix(env); return assertion(S,P)
+        if t=='||': nxt(); S=prefix(env); P=prefix(env); return assertion(S,P,True)
         return atom(env)
     def app(env):
         e=prefix(env)
@@ -135,33 +136,40 @@ def parse(s):
 # result is P, a proof of something true even if the assertion fails. Verdicts: 'true', 'false'
 # (different conclusions in normal form), 'not verified' (different, not in normal form, or a reduction
 # that does not end within the fuel of nf).
+# Sealed assertions || S P: same check; if true, the result is the axiom l = r (the common conclusion:
+# opacity, P is not used any more); otherwise P, as for | S P.
 # ---- assertions | S P (comme dans pl-v15), verifiees a la lecture ; le resultat est P.
-assertions=[]        # (verdict, S, P, conclusion of S, conclusion of P), in reading order
+# ---- assertions scellees || S P : si vraie, le resultat est l'axiome l = r (conclusion commune), sinon P.
+assertions=[]        # (verdict, S, P, conclusion of S, conclusion of P, sealed), in reading order
 AFFICHE=[False]      # True: print each assertion when it is read (python3 faith.py)
 SILENCE_VRAIES=[False]   # -a: do not print the assertions that are true
 def normale(t): return step(t) is None and eta(t) is None
-def assertion(S,P):
+def assertion(S,P,scelle=False):
     try: cs=concl(S); cp=concl(P)
     except Exception: cs=cp=None
     if cs is not None and cs==cp: v='true'
     elif cs is not None and all(normale(u) for u in cs+cp): v='false'
     else: v='not verified'
-    assertions.append((v,S,P,cs,cp))
+    assertions.append((v,S,P,cs,cp,scelle))
     if AFFICHE[0] and not (v=='true' and SILENCE_VRAIES[0]): print(message_assertion(assertions[-1]))
+    if scelle and v=='true': return ('eq',cs[0],cs[1])
     return P
 def message_assertion(a):
-    v,S,P,cs,cp=a
+    v,S,P,cs,cp,scelle=a
+    a_=('Sealed a' if scelle else 'A')
     if v=='true':
-        return ('Assertion true : same conclusion for\n    %s\nand %s\nBoth prove :\n       %s\nequals %s'
-                % (show(S),show(P),show(cs[0]),show(cs[1])))
-    tete=('Assertion false :' if v=='false' else
-          'Assertion not verified (conclusions differ, not in normal form; use $ to compare after reduction) :')
+        return ('%sssertion true : same conclusion for\n    %s\nand %s\nBoth prove :\n       %s\nequals %s%s'
+                % (a_,show(S),show(P),show(cs[0]),show(cs[1]),
+                   '\nSealed : reads as the statement, not as the proof' if scelle else ''))
+    tete=(a_+'ssertion false :' if v=='false' else
+          a_+'ssertion not verified (conclusions differ, not in normal form; use $ to compare after reduction) :')
+    fin='\nNot sealed : reads as the proof' if scelle else ''
     if cs is None:
-        return tete+'\n(a conclusion could not be computed: reduction without end within the fuel)'
+        return tete+'\n(a conclusion could not be computed: reduction without end within the fuel)'+fin
     d=[cs[0]!=cp[0],cs[1]!=cp[1]]
     m=lambda u,i: show(u)+(' <===' if d[i] else '')
-    return '%s\n%s proves :\n       %s\nequals %s\n%s proves :\n       %s\nequals %s' % (
-        tete,show(S),m(cs[0],0),m(cs[1],1),show(P),m(cp[0],0),m(cp[1],1))
+    return '%s\n%s proves :\n       %s\nequals %s\n%s proves :\n       %s\nequals %s%s' % (
+        tete,show(S),m(cs[0],0),m(cs[1],1),show(P),m(cp[0],0),m(cp[1],1),fin)
 def code_assertions():
     """2 if an assertion is false, otherwise 3 if one is not verified, otherwise 0 (as pl-v15)."""
     vs=[a[0] for a in assertions]
@@ -183,7 +191,7 @@ def verifie_script(texte):
 if __name__=='__main__':
     args=[x for x in sys.argv[1:] if x!='-a']
     if len(args)!=1:
-        print('usage: python3 faith.py [-a] FILE.prf   (checks the assertions | S P of the script)'); sys.exit(1)
+        print('usage: python3 faith.py [-a] FILE.prf   (checks the assertions | S P and || S P of the script)'); sys.exit(1)
     SILENCE_VRAIES[0]='-a' in sys.argv[1:]; AFFICHE[0]=True
     try: texte=open(args[0]).read()
     except OSError: print('Cannot open file %s.' % args[0]); sys.exit(1)

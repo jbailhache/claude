@@ -57,6 +57,7 @@ void print_help (char *progname) {
 	printf(" + x     : print full definition of x\n");
 	printf(" ~ x     : reads the reduction of x\n");
 	printf(" | x y   : assertion : checks that x and y have the same conclusion, then reads as y\n");
+	printf(" || x y  : sealed assertion : same check, then reads as their conclusion (y if it fails)\n");
 	printf(" \"filename.prf\" : loads a file\n");
 	printf(" # ...   : comment\n");
 	printf("\n");
@@ -66,6 +67,9 @@ void print_help (char *progname) {
 	printf("Result : true, false (different conclusions in normal form) or not verified (different\n");
 	printf("conclusions, not in normal form). The exit code is 2 if an assertion is false, otherwise 3 if\n");
 	printf("an assertion is not verified, otherwise 0 (1 : file not found).\n");
+	printf("Sealed assertion || x y : if it is true, reads as the axiom l = r (their common conclusion) :\n");
+	printf("y is not used any more (opacity) ; ^a (|| x y) is a schema whose instances conclude x with a\n");
+	printf("replaced. If it is false or not verified, reads as y. Write | | x y for an assertion on | x y.\n");
 	printf("\n");
 	printf("Special characters ordered by ASCII code :\n");
 	printf(" ! x y z : let x = y in z\n");
@@ -95,6 +99,7 @@ void print_help (char *progname) {
 	printf(" ` x     : search for matching proof for transitivity\n");
 	printf(" { x y   : give name x to y\n");
 	printf(" | x y   : assertion : checks that x and y have the same conclusion, then reads as y\n");
+	printf(" || x y  : sealed assertion : same check, then reads as their conclusion (y if it fails)\n");
 	printf(" } x     : copy of x\n");
 	printf(" ~ x     : reads the reduction of x\n");
 	printf("\n");
@@ -966,7 +971,11 @@ void read_name (struct reader *reader, char *name) {
 /* ASSERTIONS : | S P checks that S (usually the statement, an axiom a = b) and P (its proof) have
    the same conclusion, exactly (hash-consed nodes : pointer comparison ; $ S and $ P compare them after
    reduction). Evaluated while reading, like ! % + : the kernel (left, right, reduce) is unchanged.
-   Always reads as P, a proof of something true even if the assertion fails. */
+   Always reads as P, a proof of something true even if the assertion fails.
+   SEALED ASSERTIONS : || S P makes the same check ; if the assertion is true, it reads as the axiom
+   l = r, where l = r is the common conclusion (opacity : P is not used any more, an instance of a sealed
+   schema ^x (|| S P) concludes S with x replaced, whatever P would compute) ; otherwise it reads as P,
+   like | S P (a statement that is not proved is never read). */
 
 int assert_quiet;              // -a : the assertions that are true are not displayed
 int n_assert_false = 0;
@@ -996,7 +1005,7 @@ void print_assert_side (proof x, int differs) {
 	printf("\n");
 }
 
-proof assertion (proof s, proof p) {
+proof assertion (proof s, proof p, int sealed) {
 	proof ls, rs, lp, rp;
 	int dl, dr;
 	ls = left(s);
@@ -1007,7 +1016,8 @@ proof assertion (proof s, proof p) {
 	dr = (rs != rp);
 	if (!dl && !dr) {
 		if (!assert_quiet) {
-			printf("\nAssertion true : same conclusion for\n    ");
+			if (sealed) printf("\nSealed assertion true : same conclusion for\n    ");
+			else printf("\nAssertion true : same conclusion for\n    ");
 			print_proof_to_stdout(s);
 			printf("\nand ");
 			print_proof_to_stdout(p);
@@ -1016,15 +1026,17 @@ proof assertion (proof s, proof p) {
 			printf("\nequals ");
 			print_proof_to_stdout(rs);
 			printf("\n");
+			if (sealed) printf("Sealed : reads as the statement, not as the proof\n");
 		}
+		if (sealed) return equ(ls, rs);
 		return p;
 	}
 	if (normal_form(ls) && normal_form(rs) && normal_form(lp) && normal_form(rp)) {
 		n_assert_false++;
-		printf("\nAssertion false :\n");
+		printf("\n%sssertion false :\n", sealed ? "Sealed a" : "A");
 	} else {
 		n_assert_not_verified++;
-		printf("\nAssertion not verified (conclusions differ, not in normal form; use $ to compare after reduction) :\n");
+		printf("\n%sssertion not verified (conclusions differ, not in normal form; use $ to compare after reduction) :\n", sealed ? "Sealed a" : "A");
 	}
 	print_proof_to_stdout(s);
 	printf(" proves :\n       ");
@@ -1036,6 +1048,7 @@ proof assertion (proof s, proof p) {
 	print_assert_side(lp, dl);
 	printf("equals ");
 	print_assert_side(rp, dr);
+	if (sealed) printf("Not sealed : reads as the proof\n");
 	return p;
 }
 
@@ -1130,9 +1143,14 @@ proof read_proof_1 (struct reader *reader) {
 			return copy_of_proof(x);
 		case '|' :
 			nextchar(reader);
+			i = 0;
+			if (cur_char == '|') {      // || S P : sealed assertion
+				nextchar(reader);
+				i = 1;
+			}
 			x = read_proof_1(reader);
 			y = read_proof_1(reader);
-			return assertion(x, y);
+			return assertion(x, y, i);
 		default :
 			if (cur_char == '0') {
 				i = 0;

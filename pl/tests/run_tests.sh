@@ -58,6 +58,9 @@ if [ "$VER" = pl-v15 ]; then
   "$BIN" -Qa ../tests/scripts/assert_vraies.prf > /dev/null 2>&1; codeok "assert_vraies" $? 0
   check "assert_non_verifiee (-a)" -Qa ../tests/scripts/assert_non_verifiee.prf assert_non_verifiee.a.txt
   "$BIN" -Qa ../tests/scripts/assert_non_verifiee.prf > /dev/null 2>&1; codeok "assert_non_verifiee" $? 3
+  # Assertions scellées || S P : se lisent comme l'énoncé si elles sont vraies, comme la preuve sinon
+  check "assert_scelle" -Q ../tests/scripts/assert_scelle.prf assert_scelle.default.txt
+  "$BIN" -Q ../tests/scripts/assert_scelle.prf > /dev/null 2>&1; codeok "assert_scelle" $? 2
   printf '| (f a = f a) (f a).\n| (f a = b) (f a).\n.\n' | "$BIN" > "$TMP/out" 2>&1; c=$?
   if cmp -s "$TMP/out" "$ROOT/tests/expected/pl-v15/assert_interactif.txt"; then echo "ok   assert (interactif)"
   else echo "FAIL assert (interactif)"; fail=1; fi
@@ -71,7 +74,7 @@ timeout 10 "$BIN" -Qf contrad_sans_barres.prf >/dev/null 2>&1
 cd "$ROOT/python"
 python3 lemma_check.py 2>&1 | tail -1
 # Assertions | S P dans faith.py (python3 faith.py [-a] FICHIER.prf) : mêmes verdicts et codes que pl-v15
-for a in "assert:" "assert_vraies:-a" "assert_non_verifiee:-a"; do
+for a in "assert:" "assert_vraies:-a" "assert_non_verifiee:-a" "assert_scelle:"; do
   n=${a%%:*}; o=${a#*:}
   python3 faith.py $o "../tests/scripts/$n.prf" > "$TMP/out" 2>&1; echo "exit code: $?" >> "$TMP/out"
   if cmp -s "$TMP/out" "$ROOT/tests/expected/faith/$n.txt"; then echo "ok   faith $n"; else echo "FAIL faith $n"; fail=1; fi
