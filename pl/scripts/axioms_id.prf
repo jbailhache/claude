@@ -1,0 +1,15 @@
+# Axioms of id.prf (written by python/axioms.py: the axioms and the term definitions they may
+# use; the proofs and the expressions to compute are left out).
+# Axiomes de id.prf (ecrit par python/axioms.py : les axiomes et les definitions de termes qu'ils
+# peuvent utiliser ; les demonstrations et les expressions a calculer sont ecartees).
+
+# Hilbert system: axioms K (AK), S (AS) and modus ponens (MP), without the prop guards
+# of deriv32.prf; theorem p -> p, written by hand and checked by an assertion (pl-v15,
+# faith.py). Same proof as id.mm (Metamath) and id.dk (Dedukti).
+# ----
+# Système de Hilbert : axiomes K (AK), S (AS) et modus ponens (MP), sans les gardes prop
+# de deriv32.prf ; théorème p -> p, écrit à la main et contrôlé par une assertion (pl-v15,
+# faith.py). Même preuve que id.mm (Metamath) et id.dk (Dedukti).
+& AK (^a ^b (thm (imp a (imp b a)) = [*])).
+& AS (^a ^b ^c (thm (imp (imp a (imp b c)) (imp (imp a b) (imp a c))) = [*])).
+& MP (^a ^b (thm (imp a b) (thm a (thm b)) = [*])).

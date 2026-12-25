@@ -1,0 +1,17 @@
+(; Hilbert system: axioms K, S and modus ponens; theorem p -> p. Same proof as id.prf
+   (Proof Logic) and id.mm (Metamath). Not checked by dkcheck. ;)
+Prop : Type.
+imp : Prop -> Prop -> Prop.
+Prf : Prop -> Type.
+
+ax1 : p : Prop -> q : Prop -> Prf (imp p (imp q p)).
+ax2 : p : Prop -> q : Prop -> r : Prop ->
+      Prf (imp (imp p (imp q r)) (imp (imp p q) (imp p r))).
+mp  : p : Prop -> q : Prop -> Prf (imp p q) -> Prf p -> Prf q.
+
+def imp_id : p : Prop -> Prf (imp p p) :=
+  p => mp (imp p (imp p p)) (imp p p)
+          (mp (imp p (imp (imp p p) p)) (imp (imp p (imp p p)) (imp p p))
+              (ax2 p (imp p p) p)
+              (ax1 p (imp p p)))
+          (ax1 p p).

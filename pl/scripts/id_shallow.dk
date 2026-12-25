@@ -1,0 +1,9 @@
+(; Same theorem as id.dk, with implication interpreted by a rewrite rule (lambda-Pi modulo
+   rewriting): the proof is the identity function. Not checked by dkcheck. ;)
+Prop : Type.
+imp : Prop -> Prop -> Prop.
+def Prf : Prop -> Type.
+[a, b] Prf (imp a b) --> Prf a -> Prf b.
+
+def ax1 : p : Prop -> q : Prop -> Prf (imp p (imp q p)) := p => q => x => y => x.
+def imp_id : p : Prop -> Prf (imp p p) := p => x => x.

@@ -34,6 +34,8 @@ grandparent-v10.prf: 3 axioms, 4 theorems, 1 expression; left out: conclusion, a
   -> axioms_grandparent-v10.prf
 grandparent-v9a.prf: 3 axioms, 1 expression; left out: $(gpAxiom1 (gpAxiom2 (grandparent allan 
   -> axioms_grandparent-v9a.prf
+id.prf: 3 axioms, 5 theorems, 2 expressions; left out: K1, K2, S1, L4, L5, L5., | ([*] = thm (imp p p)) L5.
+  -> axioms_id.prf
 int.prf: 4 terms; no axiom, not copied
 lob.prf: 9 axioms, 17 theorems; left out: Step3, Step4, Step5, Step6a, Step6, Step7a, Step7b, Step7c, Step7d, Step7e, Step7f, Step7g, Step7h, Step7, Step8, Step9, Proof
   -> axioms_lob.prf
