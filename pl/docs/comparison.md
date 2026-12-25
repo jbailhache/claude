@@ -72,7 +72,11 @@ Schemas, `wff` typing and guards are compared in [wff_vs_guards.md](wff_vs_guard
   `contrad_sans_barres.prf` concludes by default but does not terminate with `-f`. Neither Metamath nor Dedukti has
   this defect (for Dedukti, provided the rules terminate).
 - **No declared statements, no hypotheses, no opacity.** The conclusion is always computed again, and `|` only
-  checks it. A "theorem with hypotheses" written as a lambda has no fixed statement.
+  checks it. A "theorem with hypotheses" written as a lambda has no statement: the names of bound variables
+  exist only for the reader, and the kernel sees De Bruijn indices, whose conclusion is the index itself
+  (`'* = '*`). So `^h ^k (h ; k)` is read as `[['* ; *]]`, the `;` is blocked (`'*` and `*` differ), and it
+  concludes `[['* ; *]] = [['* ; *]]`; with `A1 (f a = g a)`, `A2 (g a = h a)`, `$(T A1 A2)` concludes
+  `f a ; g a = g a ; h a`, not `f a = h a`.
 - **The implicit orientation of `;`**: the four matching cases are convenient, but the direction of an equality is
   not visible when reading (the assertion of `id.prf` is `[*] = thm (imp p p)`).
 - **No library**, a single family of implementations, and extensions of pl-v12 not described in the report

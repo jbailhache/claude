@@ -78,7 +78,11 @@ Schémas, typage `wff` et gardes sont comparés dans [wff_vs_guards_fr.md](wff_v
   de boucle). `contrad_sans_barres.prf` conclut par défaut mais ne termine pas avec `-f`. Ni Metamath ni Dedukti
   n'ont ce défaut (pour Dedukti, sous réserve que les règles terminent).
 - **Pas d'énoncés déclarés, pas d'hypothèses, pas d'opacité.** La conclusion est toujours recalculée, et `|` ne
-  fait que la contrôler. Un « théorème à hypothèses » écrit comme une lambda n'a pas d'énoncé fixe.
+  fait que la contrôler. Un « théorème à hypothèses » écrit comme une lambda n'a pas d'énoncé : les noms des
+  variables liées n'existent que pour la lecture, le noyau voit des indices de De Bruijn, dont la conclusion est
+  l'indice lui-même (`'* = '*`). `^h ^k (h ; k)` est donc lu `[['* ; *]]`, le `;` est bloqué (`'*` et `*`
+  diffèrent), et il conclut `[['* ; *]] = [['* ; *]]` ; avec `A1 (f a = g a)`, `A2 (g a = h a)`, `$(T A1 A2)`
+  conclut `f a ; g a = g a ; h a`, et non `f a = h a`.
 - **L'orientation implicite de `;`** : les quatre cas d'appariement sont commodes, mais le sens d'une égalité n'est
   pas visible à la lecture (l'assertion de `id.prf` est `[*] = thm (imp p p)`).
 - **Pas de bibliothèque**, une seule famille d'implémentations, et des extensions de pl-v12 non décrites dans le
