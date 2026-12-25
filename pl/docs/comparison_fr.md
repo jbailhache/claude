@@ -14,6 +14,7 @@ langages :
 
 `scripts/hyp.mm` montre les hypothèses de Metamath (`$e` dans un bloc `${ $}`) : les règles `a1i` et `syl`
 sont démontrées, puis `syl` est utilisée deux fois (vérifié à la main).
+Schémas, typage `wff` et gardes sont comparés dans [wff_vs_guards_fr.md](wff_vs_guards_fr.md).
 
 ## Metamath
 

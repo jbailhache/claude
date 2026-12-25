@@ -573,7 +573,8 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   faith (assertion vraie ; copie `axioms_id.prf`), `id.mm` vérifié à la main, `id.dk` et `id_shallow.dk` (implication
   par réécriture, preuve `p => x => x`) non vérifiés (pas de dkcheck). `scripts/hyp.mm` (demande de l'auteur) : hypothèses
   `$e` de Metamath, règles `a1i` et `syl` démontrées puis `syl` utilisée deux fois (`chain`), vérifié à la main. Comparaison des trois systèmes (points forts et
-  faibles) : `docs/comparison.md`, `docs/comparison_fr.md`.
+  faibles) : `docs/comparison.md`, `docs/comparison_fr.md`. Schémas : typage `wff` de Metamath et gardes
+  de Proof Logic (avantages de chacun, gardes contrôlées conjecturées équivalentes) : `docs/wff_vs_guards.md`, `docs/wff_vs_guards_fr.md`.
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`
   (`pl-v12`) ou `sh tests/run_tests.sh pl-v13` / `pl-v14` / `pl-v15` (ajoute un test de `-p`). Sorties
   attendues dans `tests/expected/`, remplacées par `tests/expected/<version>/` quand il existe (`pl-v15`

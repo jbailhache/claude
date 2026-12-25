@@ -13,6 +13,7 @@ The same theorem, `p → p` in the Hilbert system (axioms K and S, modus ponens)
 
 `scripts/hyp.mm` shows Metamath hypotheses (`$e` in a `${ $}` block): the rules `a1i` and `syl` are
 proved, then `syl` is used twice (checked by hand).
+Schemas, `wff` typing and guards are compared in [wff_vs_guards.md](wff_vs_guards.md).
 
 ## Metamath
 
