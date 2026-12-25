@@ -12,7 +12,10 @@ The same theorem, `p → p` in the Hilbert system (axioms K and S, modus ponens)
 - `scripts/id_shallow.dk` (Dedukti, implication by rewriting, not checked).
 
 `scripts/hyp.mm` shows Metamath hypotheses (`$e` in a `${ $}` block): the rules `a1i` and `syl` are
-proved, then `syl` is used twice (checked by hand).
+proved, then `syl` is used twice (checked by hand). Its counterpart `scripts/hyp.prf` (checked by pl-v15 and
+faith) proves `a1i` as a sealed clause schema `A1I`, but not `syl`: chaining rules under open hypotheses is not
+derivable equationally, so `syl` is proved for hypotheses given as axioms on constants, and written again for
+`chain`.
 Schemas, `wff` typing and guards are compared in [wff_vs_guards.md](wff_vs_guards.md).
 
 ## Metamath

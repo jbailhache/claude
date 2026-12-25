@@ -572,7 +572,9 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `p -> p` en système de Hilbert (K, S, MP sans gardes `prop`) dans les trois langages ; `id.prf` vérifié par pl-v15 et
   faith (assertion vraie ; copie `axioms_id.prf`), `id.mm` vérifié à la main, `id.dk` et `id_shallow.dk` (implication
   par réécriture, preuve `p => x => x`) non vérifiés (pas de dkcheck). `scripts/hyp.mm` (demande de l'auteur) : hypothèses
-  `$e` de Metamath, règles `a1i` et `syl` démontrées puis `syl` utilisée deux fois (`chain`), vérifié à la main. Comparaison des trois systèmes (points forts et
+  `$e` de Metamath, règles `a1i` et `syl` démontrées puis `syl` utilisée deux fois (`chain`), vérifié à la main ; pendant `scripts/hyp.prf` (vérifié par pl-v15 et faith,
+  copie `axioms_hyp.prf`) : `a1i` en schéma de clause scellé `A1I` ; `syl` pas démontrable comme clause (enchaînement
+  sous hypothèses ouvertes : raisonnement par cas sur `thm x`), démontrée pour H1, H2 axiomes sur p, q, r, réécrite pour `chain`. Comparaison des trois systèmes (points forts et
   faibles) : `docs/comparison.md`, `docs/comparison_fr.md`. Schémas : typage `wff` de Metamath et gardes
   de Proof Logic (avantages de chacun, gardes contrôlées conjecturées équivalentes) : `docs/wff_vs_guards.md`, `docs/wff_vs_guards_fr.md`.
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`

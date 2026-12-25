@@ -13,7 +13,10 @@ langages :
 - `scripts/id_shallow.dk` (Dedukti, implication par réécriture, non vérifié).
 
 `scripts/hyp.mm` montre les hypothèses de Metamath (`$e` dans un bloc `${ $}`) : les règles `a1i` et `syl`
-sont démontrées, puis `syl` est utilisée deux fois (vérifié à la main).
+sont démontrées, puis `syl` est utilisée deux fois (vérifié à la main). Son pendant `scripts/hyp.prf` (vérifié
+par pl-v15 et faith) démontre `a1i` comme schéma de clause scellé `A1I`, mais pas `syl` : enchaîner des règles
+sous des hypothèses ouvertes ne se dérive pas équationnellement ; `syl` est donc démontrée pour des hypothèses
+données en axiomes sur des constantes, et réécrite pour `chain`.
 Schémas, typage `wff` et gardes sont comparés dans [wff_vs_guards_fr.md](wff_vs_guards_fr.md).
 
 ## Metamath

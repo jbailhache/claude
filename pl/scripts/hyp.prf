@@ -1,0 +1,63 @@
+# Counterpart of hyp.mm (Metamath hypotheses): Hilbert system with K (AK), S (AS) and
+# modus ponens (MP), without the prop guards of deriv32.prf, as in id.prf; checked by
+# pl-v15 and faith.py (all assertions true).
+# A rule with hypotheses is written as a clause, like MP: thm H (thm C) = [*].
+# - a1i is a true derived rule: the sealed schema A1I, its hypothesis discharged by K;
+#   used with the hypothesis H (thm p = [*]).
+# - syl cannot be proved as a clause: chaining two rules under open hypotheses needs a
+#   case analysis on thm x, which equational logic does not derive; and a lambda over the
+#   hypothesis proofs (^h1 ^h2 ...) has no statement (its ; is blocked on De Bruijn
+#   indices). So, as inside a Metamath ${ $} block, the hypotheses H1, H2 are axioms on
+#   the constants p, q, r, and SYL is the proof of syl in hyp.mm for them only.
+# - chain cannot reuse syl: the same proof is written again (SYL and H3 give p -> s).
+# ----
+# Pendant de hyp.mm (hypothèses de Metamath) : système de Hilbert avec K (AK), S (AS) et
+# modus ponens (MP), sans les gardes prop de deriv32.prf, comme id.prf ; vérifié par
+# pl-v15 et faith.py (assertions toutes vraies).
+# Une règle à hypothèses s'écrit comme une clause, comme MP : thm H (thm C) = [*].
+# - a1i est une vraie règle dérivée : le schéma scellé A1I, dont l'hypothèse est déchargée
+#   par K ; utilisé avec l'hypothèse H (thm p = [*]).
+# - syl ne se démontre pas comme une clause : enchaîner deux règles sous des hypothèses
+#   ouvertes demande un raisonnement par cas sur thm x, que la logique équationnelle ne
+#   dérive pas ; et une lambda sur les preuves des hypothèses (^h1 ^h2 ...) n'a pas
+#   d'énoncé (son ; est bloqué sur les indices de De Bruijn). Donc, comme dans un bloc
+#   ${ $} de Metamath, les hypothèses H1, H2 sont des axiomes sur les constantes p, q, r,
+#   et SYL est la preuve de syl de hyp.mm pour elles seulement.
+# - chain ne peut pas réutiliser syl : la même preuve est réécrite (SYL et H3 donnent p -> s).
+& AK (^a ^b (thm (imp a (imp b a)) = [*])).
+& AS (^a ^b ^c (thm (imp (imp a (imp b c)) (imp (imp a b) (imp a c))) = [*])).
+& MP (^a ^b (thm (imp a b) (thm a (thm b)) = [*])).
+
+# Rule a1i: from thm a, infer thm (imp b a). / Règle a1i : de thm a, déduire thm (imp b a).
+& A1I (^a ^b (|| (thm a (thm (imp b a)) = [*])
+                 ($(AK a b (thm a (thm (imp b a)))) ; $(MP a (imp b a))))).
+$(A1I p q).
+
+& H (thm p = [*]).
+& U1 ($(H (thm (imp q p))) ; $(A1I p q)).
+| (thm (imp q p) = [*]) U1.
+
+# syl for p, q, r. / syl pour p, q, r.
+& H1 (thm (imp p q) = [*]).
+& H2 (thm (imp q r) = [*]).
+& S1 ($(H2 (thm (imp p (imp q r)))) ; $(A1I (imp q r) p)).
+& S2 ($(AS p q r)).
+& S3 ($(MP (imp p (imp q r)) (imp (imp p q) (imp p r)))
+      ; $(S2 (thm (imp p (imp q r)) (thm (imp (imp p q) (imp p r)))))
+      ; $(S1 (thm (imp (imp p q) (imp p r))))).
+& SYL ($(MP (imp p q) (imp p r))
+       ; $(S3 (thm (imp p q) (thm (imp p r))))
+       ; $(H1 (thm (imp p r)))).
+| ([*] = thm (imp p r)) SYL.
+
+# chain: the proof of syl again, for p, r, s. / chain : la preuve de syl à nouveau, pour p, r, s.
+& H3 (thm (imp r s) = [*]).
+& T1 ($(H3 (thm (imp p (imp r s)))) ; $(A1I (imp r s) p)).
+& T2 ($(AS p r s)).
+& T3 ($(MP (imp p (imp r s)) (imp (imp p r) (imp p s)))
+      ; $(T2 (thm (imp p (imp r s)) (thm (imp (imp p r) (imp p s)))))
+      ; $(T1 (thm (imp (imp p r) (imp p s))))).
+& CHAIN ($(MP (imp p r) (imp p s))
+         ; $(T3 (thm (imp p r) (thm (imp p s))))
+         ; $(SYL (thm (imp p s)))).
+| ([*] = thm (imp p s)) CHAIN.
