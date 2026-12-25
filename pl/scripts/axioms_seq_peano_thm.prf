@@ -1,0 +1,216 @@
+# Peano arithmetic with the rule Thm (use a theorem): the calculus of axioms_seq_peano.prf (copied unchanged
+# below, see its header) plus a goal seqt L G D, where L is a list of theorems to use:
+#
+#    |- A     seqt L (A, G) D
+#   --------------------------  Thm          seq G D
+#        seqt (A :: L) G D                 -----------  ThmEnd
+#                                          seqt nil G D
+#
+# Each theorem A of L is proved on its own (seq nil (cons A nil), with its own eigenvariable counter) and
+# becomes a hypothesis of the sequent; then the ordinary rules use it (AllLi instantiates alli f, RwR1 and
+# RwR2 rewrite with the equation). Thm is a cut whose left premise has an empty context: it adds no theorem
+# (the formula A could be proved again inside the proof) but gives the lemmas that the search does not find
+# (axioms_seq_peano.prf, "Limits"). Only at the root: the theorems are listed in the goal, so the search does
+# not have to guess a cut formula. A formula that is not a theorem cannot be used: its premise fails.
+# The premise |- A can also come from a library (--library LIB.prf): a theorem proved before with
+# --lemma NAME is read as a fact and not searched again.
+# Each theorem is used once, like all and alli (no contraction): list it twice to use it twice.
+# Examples (from python/; --pl ../src/pl-v15 also checks with pl):
+#   all x ((0 + x) + 0 = x): with the theorem 0 + x = x (0.2 s), and without (definitive no):
+#     python3 backward_chaining.py ../scripts/axioms_seq_peano_thm.prf "seqt (cons (alli (eq (plus zero (v z)) (v z))) nil) nil (cons (all (eq (plus (plus zero (v z)) zero) (v z))) nil)" --term-depth 9
+#     python3 backward_chaining.py ../scripts/axioms_seq_peano_thm.prf "seq nil (cons (all (eq (plus (plus zero (v z)) zero) (v z))) nil)" --term-depth 9
+#   all x (0 + 0 * x = 0) with the theorems 0 + x = x and 0 * x = 0 (1 s):
+#     python3 backward_chaining.py ../scripts/axioms_seq_peano_thm.prf "seqt (cons (alli (eq (plus zero (v z)) (v z))) (cons (alli (eq (times zero (v z)) zero)) nil)) nil (cons (all (eq (plus zero (times zero (v z))) zero)) nil)" --term-depth 9
+#   a formula that is not a theorem, all x x = 0, cannot be used (definitive no):
+#     python3 backward_chaining.py ../scripts/axioms_seq_peano_thm.prf "seqt (cons (alli (eq (v z) zero)) nil) nil (cons (all (eq (v z) zero)) nil)" --term-depth 9
+#   0 + x = x kept in a library, then used without being searched again:
+#     python3 backward_chaining.py ../scripts/axioms_seq_peano_thm.prf "seq nil (cons (alli (eq (plus zero (v z)) (v z))) nil)" --term-depth 9 --library peano_lib.prf --lemma zero_plus
+#     python3 backward_chaining.py ../scripts/axioms_seq_peano_thm.prf "seqt (cons (alli (eq (plus zero (v z)) (v z))) nil) nil (cons (all (eq (plus (plus zero (v z)) zero) (v z))) nil)" --term-depth 9 --library peano_lib.prf
+#   1 + x = S x with the theorems 0 + x = x and S x + y = S (x + y): proved, but in about 30 s (the candidate
+#   instances of the two theorems multiply):
+#     python3 backward_chaining.py ../scripts/axioms_seq_peano_thm.prf "seqt (cons (alli (eq (plus zero (v z)) (v z))) (cons (all (alli (eq (plus (succ (v (s z))) (v z)) (succ (plus (v (s z)) (v z)))))) nil)) nil (cons (all (eq (plus (succ zero) (v z)) (succ (v z)))) nil)" --term-depth 8
+#
+# ------------------------------------------------------------------------------------------------
+#
+# Arithmétique de Peano avec la règle Thm (utiliser un théorème) : le calcul de axioms_seq_peano.prf (copié
+# sans changement ci-dessous, voir son en-tête) plus un but seqt L G D, où L est une liste de théorèmes à
+# utiliser :
+#
+#    |- A     seqt L (A, G) D
+#   --------------------------  Thm          seq G D
+#        seqt (A :: L) G D                 -----------  ThmEnd
+#                                          seqt nil G D
+#
+# Chaque théorème A de L est démontré à part (seq nil (cons A nil), avec son propre compteur de variables
+# propres) et devient une hypothèse du séquent ; les règles ordinaires s'en servent ensuite (AllLi instancie
+# alli f, RwR1 et RwR2 réécrivent avec l'équation). Thm est une coupure dont la prémisse gauche a un contexte
+# vide : elle n'ajoute aucun théorème (la formule A pourrait être redémontrée dans la preuve) mais fournit
+# les lemmes que la recherche ne trouve pas (axioms_seq_peano.prf, « Limites »). Seulement à la racine : les
+# théorèmes sont donnés dans le but, la recherche n'a pas à deviner une formule de coupure. Une formule qui
+# n'est pas un théorème ne peut pas servir : sa prémisse échoue.
+# La prémisse |- A peut aussi venir d'une bibliothèque (--library LIB.prf) : un théorème démontré avant avec
+# --lemma NOM est lu comme un fait et n'est pas recherché de nouveau.
+# Chaque théorème sert une fois, comme all et alli (pas de contraction) : le donner deux fois pour l'utiliser
+# deux fois.
+# Exemples (depuis python/ ; --pl ../src/pl-v15 vérifie aussi avec pl) : ceux de l'en-tête anglais
+# ci-dessus : (0 + x) + 0 = x avec le théorème 0 + x = x (0,2 s) et sans (non définitif) ; 0 + 0 * x = 0
+# avec 0 + x = x et 0 * x = 0 (1 s) ; x = 0 pour tout x, qui n'est pas un théorème, inutilisable (non
+# définitif) ; 0 + x = x gardé dans une bibliothèque puis utilisé sans être recherché ; 1 + x = S x avec
+# 0 + x = x et S x + y = S (x + y) : démontré, mais en 30 s environ (les instances candidates des deux
+# théorèmes se multiplient).
+
+# Goal: seq G D; internally sq n G D, n = number of the next eigenvariable par n
+# But : seq G D ; en interne sq n G D, n = numéro de la prochaine variable propre par n
+& Start ^g ^d (sq z g d (seq g d) = [*]).
+
+# Use a theorem (Thm): each theorem of the list is proved, then becomes a hypothesis; ThmEnd: the list is empty
+# Utiliser un théorème (Thm) : chaque théorème de la liste est démontré, puis devient une hypothèse ; ThmEnd : liste vide
+& Thm ^a ^l ^g ^d (seq nil (cons a nil) (seqt l (cons a g) d (seqt (cons a l) g d)) = [*]).
+& ThmEnd ^g ^d (seq g d (seqt nil g d) = [*]).
+
+# G3c calculus (as in axioms_seq_classical.prf, with the counter n) / calcul G3c (avec le compteur n)
+& M1 ^a ^g (mem a (cons a g) = [*]).
+& M2 ^a ^b ^g (mem a g (mem a (cons b g)) = [*]).
+& S1 ^a ^g (sel a (cons a g) g = [*]).
+& S2 ^a ^b ^g ^h (sel a g h (sel a (cons b g) (cons b h)) = [*]).
+& Ax ^n ^a ^g ^d (mem a g (mem a d (sq n g d)) = [*]).
+& BotL ^n ^g ^d (mem bot g (sq n g d) = [*]).
+& ImpL ^n ^a ^b ^g ^h ^d (sel (imp a b) g h (sq n h (cons a d) (sq n (cons b h) d (sq n g d))) = [*]).
+& ImpR ^n ^a ^b ^g ^d ^e (sel (imp a b) d e (sq n (cons a g) (cons b e) (sq n g d)) = [*]).
+& AndL ^n ^a ^b ^g ^h ^d (sel (and a b) g h (sq n (cons a (cons b h)) d (sq n g d)) = [*]).
+& AndR ^n ^a ^b ^g ^d ^e (sel (and a b) d e (sq n g (cons a e) (sq n g (cons b e) (sq n g d))) = [*]).
+& OrL ^n ^a ^b ^g ^h ^d (sel (or a b) g h (sq n (cons a h) d (sq n (cons b h) d (sq n g d))) = [*]).
+& OrR ^n ^a ^b ^g ^d ^e (sel (or a b) d e (sq n g (cons a (cons b e)) (sq n g d)) = [*]).
+& NotL ^n ^a ^g ^h ^d (sel (not a) g h (sq n h (cons a d) (sq n g d)) = [*]).
+& NotR ^n ^a ^g ^d ^e (sel (not a) d e (sq n (cons a g) e (sq n g d)) = [*]).
+
+# Equality and Peano axioms: reflexivity, injectivity of succ, zero is not a successor
+# Égalité et axiomes de Peano : réflexivité, injectivité de succ, zéro n'est pas un successeur
+& Refl ^n ^t ^g ^d (mem (eq t t) d (sq n g d) = [*]).
+& InjL ^n ^x ^y ^g ^h ^d (sel (eq (succ x) (succ y)) g h (sq n (cons (eq x y) h) d (sq n g d)) = [*]).
+& ZsL ^n ^x ^g ^d (mem (eq zero (succ x)) g (sq n g d) = [*]).
+& SzL ^n ^x ^g ^d (mem (eq (succ x) zero) g (sq n g d) = [*]).
+
+# Computation: one step of the defining equations of plus and times, anywhere in an equation (rd)
+# Calcul : un pas des équations de définition de plus et times, n'importe où dans une équation (rd)
+& DefR ^n ^x ^y ^a ^g ^d ^e (sel (eq x y) d e (rd (eq x y) a (sq n g (cons a e) (sq n g d))) = [*]).
+& DefL ^n ^x ^y ^a ^g ^h ^d (sel (eq x y) g h (rd (eq x y) a (sq n (cons a h) d (sq n g d))) = [*]).
+& Rd1 ^x (rd (plus x zero) x = [*]).
+& Rd2 ^x ^y (rd (plus x (succ y)) (succ (plus x y)) = [*]).
+& Rd3 ^x (rd (times x zero) zero = [*]).
+& Rd4 ^x ^y (rd (times x (succ y)) (plus (times x y) x) = [*]).
+& RdSucc ^x ^x2 (rd x x2 (rd (succ x) (succ x2)) = [*]).
+& RdPlus1 ^x ^y ^x2 (rd x x2 (rd (plus x y) (plus x2 y)) = [*]).
+& RdPlus2 ^x ^y ^y2 (rd y y2 (rd (plus x y) (plus x y2)) = [*]).
+& RdTimes1 ^x ^y ^x2 (rd x x2 (rd (times x y) (times x2 y)) = [*]).
+& RdTimes2 ^x ^y ^y2 (rd y y2 (rd (times x y) (times x y2)) = [*]).
+& RdEq1 ^x ^y ^x2 (rd x x2 (rd (eq x y) (eq x2 y)) = [*]).
+& RdEq2 ^x ^y ^y2 (rd y y2 (rd (eq x y) (eq x y2)) = [*]).
+
+# Rewriting the goal with a hypothesis eq u w, in either direction, towards a term of size smaller or equal
+# Réécriture du but avec une hypothèse eq u w, dans les deux sens, vers un terme de taille inférieure ou égale
+& RwR1 ^n ^u ^w ^i ^j ^x ^y ^a ^g ^d ^e (mem (eq u w) g (sz u i (sz w j (leq j i (sel (eq x y) d e (rp u w (eq x y) a (sq n g (cons a e) (sq n g d))))))) = [*]).
+& RwR2 ^n ^u ^w ^i ^j ^x ^y ^a ^g ^d ^e (mem (eq u w) g (sz u i (sz w j (leq i j (sel (eq x y) d e (rp w u (eq x y) a (sq n g (cons a e) (sq n g d))))))) = [*]).
+& Rp0 ^u ^w (rp u w u w = [*]).
+& RpSucc ^u ^w ^x ^x2 (rp u w x x2 (rp u w (succ x) (succ x2)) = [*]).
+& RpPlus1 ^u ^w ^x ^y ^x2 (rp u w x x2 (rp u w (plus x y) (plus x2 y)) = [*]).
+& RpPlus2 ^u ^w ^x ^y ^y2 (rp u w y y2 (rp u w (plus x y) (plus x y2)) = [*]).
+& RpTimes1 ^u ^w ^x ^y ^x2 (rp u w x x2 (rp u w (times x y) (times x2 y)) = [*]).
+& RpTimes2 ^u ^w ^x ^y ^y2 (rp u w y y2 (rp u w (times x y) (times x y2)) = [*]).
+& RpEq1 ^u ^w ^x ^y ^x2 (rp u w x x2 (rp u w (eq x y) (eq x2 y)) = [*]).
+& RpEq2 ^u ^w ^x ^y ^y2 (rp u w y y2 (rp u w (eq x y) (eq x y2)) = [*]).
+& Ad1 ^m (ad z m m = [*]).
+& Ad2 ^n ^m ^k (ad n m k (ad (s n) m (s k)) = [*]).
+& SzZero (sz zero (s z) = [*]).
+& SzPar ^m (sz (par m) (s z) = [*]).
+& SzSucc ^x ^i (sz x i (sz (succ x) (s i)) = [*]).
+& SzPlus ^x ^y ^i ^j ^k (sz x i (sz y j (ad i j k (sz (plus x y) (s k)))) = [*]).
+& SzTimes ^x ^y ^i ^j ^k (sz x i (sz y j (ad i j k (sz (times x y) (s k)))) = [*]).
+& Le1 ^n (leq n n = [*]).
+& Le2 ^m ^n (leq m n (leq m (s n)) = [*]).
+
+# Quantifiers: eigenvariables par n (AllR, ExL), induction on alli (Ind); all and ex used once,
+# allm n and exm n n+1 times; candidate instances (AllL, ExR)
+# Quantificateurs : variables propres par n (AllR, ExL), induction sur alli (Ind) ; all et ex servent une
+# fois, allm n et exm n n+1 fois ; instances candidates (AllL, ExR)
+& AllR ^n ^x ^k ^g ^d ^e (sel (all x) d e (sub z (par n) x k (sq (s n) g (cons k e) (sq n g d))) = [*]).
+& AllRm ^n ^m ^x ^k ^g ^d ^e (sel (allm m x) d e (sub z (par n) x k (sq (s n) g (cons k e) (sq n g d))) = [*]).
+& ExL ^n ^x ^k ^g ^h ^d (sel (ex x) g h (sub z (par n) x k (sq (s n) (cons k h) d (sq n g d))) = [*]).
+& ExLm ^n ^m ^x ^k ^g ^h ^d (sel (exm m x) g h (sub z (par n) x k (sq (s n) (cons k h) d (sq n g d))) = [*]).
+& Ind ^n ^x ^k0 ^k1 ^k2 ^g ^d ^e (sel (alli x) d e (sub z zero x k0 (sub z (par n) x k1 (sub z (succ (par n)) x k2 (sq n g (cons k0 e) (sq (s n) (cons k1 g) (cons k2 e) (sq n g d)))))) = [*]).
+& AllL ^n ^x ^t ^k ^g ^h ^d (sel (all x) g h (cand g d t (sub z t x k (sq n (cons k h) d (sq n g d)))) = [*]).
+& AllLi ^n ^x ^t ^k ^g ^h ^d (sel (alli x) g h (cand g d t (sub z t x k (sq n (cons k h) d (sq n g d)))) = [*]).
+& AllLm ^n ^m ^x ^t ^k ^g ^h ^d (sel (allm (s m) x) g h (cand g d t (sub z t x k (sq n (cons k (cons (allm m x) h)) d (sq n g d)))) = [*]).
+& AllLz ^n ^x ^t ^k ^g ^h ^d (sel (allm z x) g h (cand g d t (sub z t x k (sq n (cons k h) d (sq n g d)))) = [*]).
+& ExR ^n ^x ^t ^k ^g ^d ^e (sel (ex x) d e (cand g d t (sub z t x k (sq n g (cons k e) (sq n g d)))) = [*]).
+& ExRm ^n ^m ^x ^t ^k ^g ^d ^e (sel (exm (s m) x) d e (cand g d t (sub z t x k (sq n g (cons k (cons (exm m x) e)) (sq n g d)))) = [*]).
+& ExRz ^n ^x ^t ^k ^g ^d ^e (sel (exm z x) d e (cand g d t (sub z t x k (sq n g (cons k e) (sq n g d)))) = [*]).
+
+# Candidates: closed subterms of the arguments of the equations of the sequent, and zero
+# Candidates : sous-termes clos des arguments des équations du séquent, et zero
+& Ez (elem zero = [*]).
+& Cand1 ^t ^g ^d (ocl t g (cl z t (cand g d t)) = [*]).
+& Cand2 ^t ^g ^d (ocl t d (cl z t (cand g d t)) = [*]).
+& Cand3 ^t ^g ^d (elem t (cand g d t) = [*]).
+& Ocl1 ^t ^x ^g (oc t x (ocl t (cons x g)) = [*]).
+& Ocl2 ^t ^x ^g (ocl t g (ocl t (cons x g)) = [*]).
+& Ot1 ^t (ot t t = [*]).
+& OtSucc ^t ^u (ot t u (ot t (succ u)) = [*]).
+& OtPlus1 ^t ^u ^w (ot t u (ot t (plus u w)) = [*]).
+& OtPlus2 ^t ^u ^w (ot t w (ot t (plus u w)) = [*]).
+& OtTimes1 ^t ^u ^w (ot t u (ot t (times u w)) = [*]).
+& OtTimes2 ^t ^u ^w (ot t w (ot t (times u w)) = [*]).
+& OcEq1 ^t ^x ^y (ot t x (oc t (eq x y)) = [*]).
+& OcEq2 ^t ^x ^y (ot t y (oc t (eq x y)) = [*]).
+& OcAnd1 ^t ^x ^y (oc t x (oc t (and x y)) = [*]).
+& OcAnd2 ^t ^x ^y (oc t y (oc t (and x y)) = [*]).
+& OcOr1 ^t ^x ^y (oc t x (oc t (or x y)) = [*]).
+& OcOr2 ^t ^x ^y (oc t y (oc t (or x y)) = [*]).
+& OcImp1 ^t ^x ^y (oc t x (oc t (imp x y)) = [*]).
+& OcImp2 ^t ^x ^y (oc t y (oc t (imp x y)) = [*]).
+& OcNot ^t ^x (oc t x (oc t (not x)) = [*]).
+& OcAll ^t ^x (oc t x (oc t (all x)) = [*]).
+& OcEx ^t ^x (oc t x (oc t (ex x)) = [*]).
+& OcAllm ^t ^m ^x (oc t x (oc t (allm m x)) = [*]).
+& OcExm ^t ^m ^x (oc t x (oc t (exm m x)) = [*]).
+& OcAlli ^t ^x (oc t x (oc t (alli x)) = [*]).
+
+# Constants, indices, substitution sub n t F F', closed terms cl n t
+# Constantes, indices, substitution sub n t F F', termes clos cl n t
+& Czero (cst zero = [*]).
+& Cbot (cst bot = [*]).
+& Lt1 ^n (lt z (s n) = [*]).
+& Lt2 ^m ^n (lt m n (lt (s m) (s n)) = [*]).
+& SubC ^n ^t ^c (cst c (sub n t c c) = [*]).
+& SubV ^n ^t (sub n t (v n) t = [*]).
+& SubW ^n ^t ^m (lt m n (sub n t (v m) (v m)) = [*]).
+& SubSucc ^n ^t ^x ^x2 (sub n t x x2 (sub n t (succ x) (succ x2)) = [*]).
+& SubPlus ^n ^t ^x ^y ^x2 ^y2 (sub n t x x2 (sub n t y y2 (sub n t (plus x y) (plus x2 y2))) = [*]).
+& SubTimes ^n ^t ^x ^y ^x2 ^y2 (sub n t x x2 (sub n t y y2 (sub n t (times x y) (times x2 y2))) = [*]).
+& SubEq ^n ^t ^x ^y ^x2 ^y2 (sub n t x x2 (sub n t y y2 (sub n t (eq x y) (eq x2 y2))) = [*]).
+& SubAnd ^n ^t ^x ^y ^x2 ^y2 (sub n t x x2 (sub n t y y2 (sub n t (and x y) (and x2 y2))) = [*]).
+& SubOr ^n ^t ^x ^y ^x2 ^y2 (sub n t x x2 (sub n t y y2 (sub n t (or x y) (or x2 y2))) = [*]).
+& SubImp ^n ^t ^x ^y ^x2 ^y2 (sub n t x x2 (sub n t y y2 (sub n t (imp x y) (imp x2 y2))) = [*]).
+& SubNot ^n ^t ^x ^x2 (sub n t x x2 (sub n t (not x) (not x2)) = [*]).
+& SubAll ^n ^t ^x ^x2 (sub (s n) t x x2 (sub n t (all x) (all x2)) = [*]).
+& SubEx ^n ^t ^x ^x2 (sub (s n) t x x2 (sub n t (ex x) (ex x2)) = [*]).
+& SubAllm ^n ^t ^m ^x ^x2 (sub (s n) t x x2 (sub n t (allm m x) (allm m x2)) = [*]).
+& SubExm ^n ^t ^m ^x ^x2 (sub (s n) t x x2 (sub n t (exm m x) (exm m x2)) = [*]).
+& ClC ^n ^c (cst c (cl n c) = [*]).
+& ClV ^n ^m (lt m n (cl n (v m)) = [*]).
+& ClSucc ^n ^x (cl n x (cl n (succ x)) = [*]).
+& ClPlus ^n ^x ^y (cl n x (cl n y (cl n (plus x y))) = [*]).
+& ClTimes ^n ^x ^y (cl n x (cl n y (cl n (times x y))) = [*]).
+& ClEq ^n ^x ^y (cl n x (cl n y (cl n (eq x y))) = [*]).
+& ClAnd ^n ^x ^y (cl n x (cl n y (cl n (and x y))) = [*]).
+& ClOr ^n ^x ^y (cl n x (cl n y (cl n (or x y))) = [*]).
+& ClImp ^n ^x ^y (cl n x (cl n y (cl n (imp x y))) = [*]).
+& ClNot ^n ^x (cl n x (cl n (not x)) = [*]).
+& ClAll ^n ^x (cl (s n) x (cl n (all x)) = [*]).
+& ClEx ^n ^x (cl (s n) x (cl n (ex x)) = [*]).
+& ClAllm ^n ^m ^x (cl (s n) x (cl n (allm m x)) = [*]).
+& ClExm ^n ^m ^x (cl (s n) x (cl n (exm m x)) = [*]).
+& SubAlli ^n ^t ^x ^x2 (sub (s n) t x x2 (sub n t (alli x) (alli x2)) = [*]).
+& ClAlli ^n ^x (cl (s n) x (cl n (alli x)) = [*]).
+& SubPar ^n ^t ^m (sub n t (par m) (par m) = [*]).
+& ClPar ^n ^m (cl n (par m) = [*]).

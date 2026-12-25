@@ -167,6 +167,15 @@ bc pa_assoc         $Q "seq nil (cons (all (all (alli (eq (plus (plus (v (s (s z
 bc pa_un_fois       $Q "seq nil (cons (alli (eq (times (succ zero) (v z)) (v z))) nil)" --term-depth 10
 bc pa_pred          $Q "seq nil (cons (alli (or (eq (v z) zero) (ex (eq (v (s z)) (succ (v z)))))) nil)" --term-depth 9
 bc pa_non_all0      $Q "seq nil (cons (alli (eq (v z) zero)) nil)" --term-depth 9
+# Règle Thm (utiliser un théorème, scripts/axioms_seq_peano_thm.prf) : but seqt L G D, théorèmes de L démontrés
+# puis mis en hypothèses
+Q=../scripts/axioms_seq_peano_thm.prf
+PZ="(alli (eq (plus zero (v z)) (v z)))"; PT="(alli (eq (times zero (v z)) zero))"
+PG="(all (eq (plus (plus zero (v z)) zero) (v z)))"
+bc pth_sans         $Q "seq nil (cons $PG nil)" --term-depth 9
+bc pth_zero_plus    $Q "seqt (cons $PZ nil) nil (cons $PG nil)" --term-depth 9
+bc pth_deux         $Q "seqt (cons $PZ (cons $PT nil)) nil (cons (all (eq (plus zero (times zero (v z))) zero)) nil)" --term-depth 9
+bc pth_faux         $Q "seqt (cons (alli (eq (v z) zero)) nil) nil (cons (all (eq (v z) zero)) nil)" --term-depth 9
 # Théorie naïve des ensembles gardée (scripts/axioms_sets.prf) : compréhension, prop, Russell
 Q=../scripts/axioms_sets.prf
 bc ens_inter_comm   $Q "seq nil (cons (imp (in a (inter A B)) (in a (inter B A))) nil)" --term-depth 6
@@ -508,7 +517,10 @@ lem pv_variables     prove.py axioms_famille.prf "ancestor allan ?x" --library "
 lem pv_sans_bibliotheque  prove.py ../tests/scripts/axioms_groupe.prf "inv e" "e" --lemma inv_e
 if [ -f "$TMP/lib/err.prf" ]; then echo "FAIL lemma pas_de_bibliotheque (lib/err.prf written)"; fail=1
 else echo "ok   lemma pas_de_bibliotheque"; fi
-for b in groupe kb seq share famille cc hilbert prove; do
+# Règle Thm : 0 + x = x gardé dans une bibliothèque, puis prémisse de Thm lue dans la bibliothèque
+lem pth_garde        backward_chaining.py ../scripts/axioms_seq_peano_thm.prf "seq nil (cons $PZ nil)" --term-depth 9 --library "$TMP/lib/peano.prf" --lemma zero_plus
+lem pth_utilise      backward_chaining.py ../scripts/axioms_seq_peano_thm.prf "seqt (cons $PZ nil) nil (cons $PG nil)" --term-depth 9 --library "$TMP/lib/peano.prf"
+for b in groupe kb seq share famille cc hilbert prove peano; do
   if cmp -s "$TMP/lib/$b.prf" "$ROOT/tests/expected/lemma/lib_$b.prf"; then echo "ok   lemma lib_$b (bibliothèque écrite)"
   else echo "FAIL lemma lib_$b (bibliothèque écrite)"; fail=1; fi
 done

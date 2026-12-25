@@ -468,6 +468,15 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   droite, pas de lemme trouvé ; commutativité avec les deux lemmes en hypothèses : étape seule 15 s, but complet
   rien en 5 min. Axiome `^n (leq z n = [*])` ignoré par la lecture (variable seulement en dernière position) : écrit
   `leq n n` et `leq m n -> leq m (s n)`. 12 cas `bc pa_*`.
+  `scripts/axioms_seq_peano_thm.prf` (demande de l'auteur : règle « utiliser un théorème ») : calcul de
+  `axioms_seq_peano.prf` copié sans changement, plus le but `seqt L G D` (L : liste de théorèmes) ; Thm :
+  `seq nil (cons A nil)` et `seqt L (cons A G) D` donnent `seqt (cons A L) G D` (coupure à prémisse gauche de
+  contexte vide, seulement à la racine, formule de coupure donnée dans le but) ; ThmEnd : `seqt nil G D` si
+  `seq G D`. Chaque théorème sert une fois. `(0 + x) + 0 = x` (`all`, sans induction) : avec 0 + x = x 0,2 s,
+  sans : « non » définitif ; `0 + 0 * x = 0` avec deux théorèmes 1 s ; `x = 0` donné comme théorème : « non »
+  définitif ; prémisse lue dans une bibliothèque (`--lemma zero_plus`, puis `--library` : preuve deux fois plus
+  courte) ; `1 + x = S x` avec 0 + x = x et S x + y = S (x + y) : démontré en 30 s environ (hors tests).
+  4 cas `bc pth_*`, 2 cas `lem pth_*` (bibliothèque `tests/expected/lemma/lib_peano.prf`).
   `scripts/axioms_sets.prf` (demande de l'auteur : théorie naïve des ensembles gardée, version limitée sans
   quantificateurs) : calcul G3c de `axioms_seq_classical.prf`, appartenance `in t S`, compréhension au premier ordre
   `def (in t S) F` par constructeur (`inter`, `union`, `compl`, `diff`, `empty`, ensemble de Russell `R` :
