@@ -31,6 +31,15 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `mkproof`, `smb` et les noms ; mêmes sorties, beaucoup plus rapide sur de grandes tables de preuves).
 - `src/pl-v15.c` : copie de `pl-v14.c`, version en cours de développement (les modifications se font sur
   ce fichier sauf indication contraire). Même compilation (`-O2 -DGLOBAL`) et mêmes tests que `pl-v14`.
+  Assertions (demande de l'auteur) : `| S P` (`assertion`, évaluée à la lecture comme `!` `%` `+`, noyau
+  inchangé ; `|` termine un nom) compare exactement (pointeurs) les conclusions de S (l'énoncé, en général
+  `a = b`) et de P (sa preuve), `$` des deux côtés pour comparer après réduction ; se lit toujours comme P (pas
+  de scellement). Vraie ; fausse si les quatre côtés sont en forme normale (`normal_form` : pas de radical β/η,
+  ni `<` `>` `1` `2`) ; sinon non vérifiée. Messages avec `<===` ; `-a` masque les vraies ; code de sortie
+  0, 1 fichier introuvable, 2 une fausse, 3 une non vérifiée sans fausse (aussi en mode interactif). Même
+  vérification dans `faith.py` (`python3 faith.py [-a] FICHIER.prf`, `faith.assertions`). Tests
+  `tests/scripts/assert*.prf` (attendus `tests/expected/pl-v15/assert*`, `tests/expected/faith/`). Guide :
+  `docs/assertions.md`, `docs/assertions_fr.md`.
 - `src/core_funcs_reduit.c` : 203 lignes (hors commentaires et lignes vides) = mécanisme de base seul,
   version `sides`. Non autonome : remplace les fonctions de `shift` à `right` de `pl-v12.c`
   (`mkproof` reste celle de l'original). Même sortie que l'original sur `deriv32.prf` avec et sans `-f`.

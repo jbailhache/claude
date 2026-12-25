@@ -1,0 +1,13 @@
+
+The proof  : ax
+proves     : f a
+equals     : g a
+
+The proof  : ax
+proves     : f a
+equals     : g a
+
+The proof  : $([*] f a)
+proves     : f a
+equals     : f a
+

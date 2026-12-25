@@ -1,0 +1,21 @@
+
+The proof  : ax
+proves     : f a
+equals     : g a
+
+The proof  : ax
+proves     : f a
+equals     : g a
+
+Assertion not verified (conclusions differ, not in normal form; use $ to compare after reduction) :
+ax proves :
+       f a <===
+equals g a
+[*] f a = g a proves :
+       [*] f a <===
+equals g a
+
+The proof  : [*] f a = g a
+proves     : [*] f a
+equals     : g a
+

@@ -1,0 +1,27 @@
+# Assertions | S P (pl-v15, faith.py): S is the statement (usually an axiom a = b), P its proof.
+# Assertions | S P (pl-v15, faith.py) : S est l'énoncé (en général un axiome a = b), P sa preuve.
+& ax (f a = g a).
+& bx (g a = h a).
+
+# true: the proof concludes the statement exactly / vraie : la preuve conclut exactement l'énoncé
+| (f a = h a) (ax ; bx).
+
+# true after reduction, with $ on both sides / vraie après réduction, avec $ des deux côtés
+| $(f a = h a) $(([*] f) a = h a).
+
+# false: different conclusions in normal form / fausse : conclusions différentes en forme normale
+| (f a = h a) ax.
+
+# not verified: without $, the conclusion of the proof is not reduced
+# non vérifiée : sans $, la conclusion de la preuve n'est pas réduite
+| (f a = h a) (([*] f) a = h a).
+
+# named, and inside a lambda (x is an arbitrary symbol while reading)
+# nommée, et sous une lambda (x est un symbole quelconque pendant la lecture)
+& L | (f a = h a) (ax ; bx).
+L.
+^x | (k x = k x) (k x).
+
+# a name is read without parentheses / un nom se lit sans parenthèses
+& S1 (f a = h a).
+| S1 L.

@@ -46,12 +46,36 @@ if [ "$VER" = pl-v14 ] || [ "$VER" = pl-v15 ]; then
   check "order (ordre de calcul de ;)" -Q ../tests/scripts/order.prf order.default.txt
   check "reduce_unknown (réduction sans liaison d'inconnue)" -Q ../tests/scripts/reduce_unknown.prf reduce_unknown.default.txt
 fi
+# Assertions | S P (pl-v15) : sorties et codes de sortie (0 toutes vraies, 2 une fausse, 3 une non vérifiée
+# sans fausse), -a (assertions vraies non affichées), mode interactif (entrée redirigée)
+if [ "$VER" = pl-v15 ]; then
+  codeok () { # nom code_obtenu code_attendu
+    if [ "$2" -eq "$3" ]; then echo "ok   $1 (code $3)"; else echo "FAIL $1 (code $2 au lieu de $3)"; fail=1; fi
+  }
+  check "assert" -Q ../tests/scripts/assert.prf assert.default.txt
+  "$BIN" -Q ../tests/scripts/assert.prf > /dev/null 2>&1; codeok "assert" $? 2
+  check "assert_vraies (-a)" -Qa ../tests/scripts/assert_vraies.prf assert_vraies.a.txt
+  "$BIN" -Qa ../tests/scripts/assert_vraies.prf > /dev/null 2>&1; codeok "assert_vraies" $? 0
+  check "assert_non_verifiee (-a)" -Qa ../tests/scripts/assert_non_verifiee.prf assert_non_verifiee.a.txt
+  "$BIN" -Qa ../tests/scripts/assert_non_verifiee.prf > /dev/null 2>&1; codeok "assert_non_verifiee" $? 3
+  printf '| (f a = f a) (f a).\n| (f a = b) (f a).\n.\n' | "$BIN" > "$TMP/out" 2>&1; c=$?
+  if cmp -s "$TMP/out" "$ROOT/tests/expected/pl-v15/assert_interactif.txt"; then echo "ok   assert (interactif)"
+  else echo "FAIL assert (interactif)"; fail=1; fi
+  codeok "assert (interactif)" $c 2
+  "$BIN" -Q ../tests/scripts/absent.prf > /dev/null 2>&1; codeok "fichier absent" $? 1
+fi
 # Avec -f, contrad_sans_barres ne termine pas (comportement attendu, section 7 du rapport)
 timeout 10 "$BIN" -Qf contrad_sans_barres.prf >/dev/null 2>&1
 [ $? -eq 124 ] && echo "ok   contrad_sans_barres (-f ne termine pas)" || { echo "FAIL contrad_sans_barres -f"; fail=1; }
 # Réimplémentation Python
 cd "$ROOT/python"
 python3 lemma_check.py 2>&1 | tail -1
+# Assertions | S P dans faith.py (python3 faith.py [-a] FICHIER.prf) : mêmes verdicts et codes que pl-v15
+for a in "assert:" "assert_vraies:-a" "assert_non_verifiee:-a"; do
+  n=${a%%:*}; o=${a#*:}
+  python3 faith.py $o "../tests/scripts/$n.prf" > "$TMP/out" 2>&1; echo "exit code: $?" >> "$TMP/out"
+  if cmp -s "$TMP/out" "$ROOT/tests/expected/faith/$n.txt"; then echo "ok   faith $n"; else echo "FAIL faith $n"; fail=1; fi
+done
 # Recherche de preuve par chaînage arrière (python/backward_chaining.py), preuves reverifiees par
 # faith et par la version testée. Sortie et code de retour comparés à tests/expected/backward_chaining/.
 bc () { # nom script but [options...]

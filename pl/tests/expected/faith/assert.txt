@@ -1,0 +1,45 @@
+Assertion true : same conclusion for
+    (f a = h a)
+and ((f a = g a) ; (g a = h a))
+Both prove :
+       f a
+equals h a
+Assertion true : same conclusion for
+    $((f a = h a))
+and $(([*] f a = h a))
+Both prove :
+       f a
+equals h a
+Assertion false :
+(f a = h a) proves :
+       f a
+equals h a <===
+(f a = g a) proves :
+       f a
+equals g a <===
+Assertion not verified (conclusions differ, not in normal form; use $ to compare after reduction) :
+(f a = h a) proves :
+       f a <===
+equals h a
+([*] f a = h a) proves :
+       [*] f a <===
+equals h a
+Assertion true : same conclusion for
+    (f a = h a)
+and ((f a = g a) ; (g a = h a))
+Both prove :
+       f a
+equals h a
+Assertion true : same conclusion for
+    (k * = k *)
+and k *
+Both prove :
+       k *
+equals k *
+Assertion true : same conclusion for
+    (f a = h a)
+and ((f a = g a) ; (g a = h a))
+Both prove :
+       f a
+equals h a
+exit code: 2

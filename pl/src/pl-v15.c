@@ -23,6 +23,7 @@ void print_help (char *progname) {
 	printf(" -u : display only value of unknown\n");
 	printf(" -R : elementary reduction may reduce both subproofs of a proof\n");
 	printf(" -pN : stop reduction on a resemblance only if it persists N consecutive steps (default N = 5)\n");
+	printf(" -a : do not display the assertions that are true\n");
 	printf("\n");
 	printf("After starting the program, a prompt \"?\" is displayed. Type a proof ended by \".\", or just \".\" to quit. The reduction and the conclusion of this proof is displayed. \n");
 	printf("\n");
@@ -55,8 +56,16 @@ void print_help (char *progname) {
 	printf(" } x     : copy of x\n");
 	printf(" + x     : print full definition of x\n");
 	printf(" ~ x     : reads the reduction of x\n");
+	printf(" | x y   : assertion : checks that x and y have the same conclusion, then reads as y\n");
 	printf(" \"filename.prf\" : loads a file\n");
 	printf(" # ...   : comment\n");
+	printf("\n");
+	printf("Assertion | x y : x is usually the statement (an axiom a = b) and y its proof ; x and y are read\n");
+	printf("as operands (parentheses are needed unless they are names, [...] or prefixed expressions).\n");
+	printf("The conclusions are compared exactly : write $ x and $ y to compare them after reduction.\n");
+	printf("Result : true, false (different conclusions in normal form) or not verified (different\n");
+	printf("conclusions, not in normal form). The exit code is 2 if an assertion is false, otherwise 3 if\n");
+	printf("an assertion is not verified, otherwise 0 (1 : file not found).\n");
 	printf("\n");
 	printf("Special characters ordered by ASCII code :\n");
 	printf(" ! x y z : let x = y in z\n");
@@ -85,6 +94,7 @@ void print_help (char *progname) {
 	printf(" _       : unknown\n");
 	printf(" ` x     : search for matching proof for transitivity\n");
 	printf(" { x y   : give name x to y\n");
+	printf(" | x y   : assertion : checks that x and y have the same conclusion, then reads as y\n");
 	printf(" } x     : copy of x\n");
 	printf(" ~ x     : reads the reduction of x\n");
 	printf("\n");
@@ -946,11 +956,93 @@ void read_name (struct reader *reader, char *name) {
 	// Reads the whole name but keeps only its first NAMESIZE characters
 	for (;;) {
 		if (!cur_char) break;
-		if (cur_char == 0 || cur_char == -1 || strchr(" \t\n\r()[]#=;.}",cur_char)) break;
+		if (cur_char == 0 || cur_char == -1 || strchr(" \t\n\r()[]#=;.}|",cur_char)) break;
 		if (i < NAMESIZE) name[i++] = cur_char;
 		nextchar(reader);
 	}
 	name[i] = 0;
+}
+
+/* ASSERTIONS : | S P checks that S (usually the statement, an axiom a = b) and P (its proof) have
+   the same conclusion, exactly (hash-consed nodes : pointer comparison ; $ S and $ P compare them after
+   reduction). Evaluated while reading, like ! % + : the kernel (left, right, reduce) is unchanged.
+   Always reads as P, a proof of something true even if the assertion fails. */
+
+int assert_quiet;              // -a : the assertions that are true are not displayed
+int n_assert_false = 0;
+int n_assert_not_verified = 0;
+
+// x is in normal form if one step of reduction (reduce1step) leaves it unchanged : same redexes
+int normal_form (proof x) {
+	if (x == NULL) return 1;
+	switch (x->op) {
+		case SMB :
+		case ANY :
+			return 1;
+		case LFT :
+		case RGT :
+		case SP1 :
+		case SP2 :
+			return 0;
+	}
+	if (x->op == APL && x->sp1->op == FNC) return 0;
+	if (x->op == FNC && x->sp1->op == APL && x->sp1->sp2 == var && !occurs(var, x->sp1->sp1)) return 0;
+	return normal_form(x->sp1) && normal_form(x->sp2);
+}
+
+void print_assert_side (proof x, int differs) {
+	print_proof_to_stdout(x);
+	if (differs) printf(" <===");
+	printf("\n");
+}
+
+proof assertion (proof s, proof p) {
+	proof ls, rs, lp, rp;
+	int dl, dr;
+	ls = left(s);
+	rs = right(s);
+	lp = left(p);
+	rp = right(p);
+	dl = (ls != lp);
+	dr = (rs != rp);
+	if (!dl && !dr) {
+		if (!assert_quiet) {
+			printf("\nAssertion true : same conclusion for\n    ");
+			print_proof_to_stdout(s);
+			printf("\nand ");
+			print_proof_to_stdout(p);
+			printf("\nBoth prove :\n       ");
+			print_proof_to_stdout(ls);
+			printf("\nequals ");
+			print_proof_to_stdout(rs);
+			printf("\n");
+		}
+		return p;
+	}
+	if (normal_form(ls) && normal_form(rs) && normal_form(lp) && normal_form(rp)) {
+		n_assert_false++;
+		printf("\nAssertion false :\n");
+	} else {
+		n_assert_not_verified++;
+		printf("\nAssertion not verified (conclusions differ, not in normal form; use $ to compare after reduction) :\n");
+	}
+	print_proof_to_stdout(s);
+	printf(" proves :\n       ");
+	print_assert_side(ls, dl);
+	printf("equals ");
+	print_assert_side(rs, dr);
+	print_proof_to_stdout(p);
+	printf(" proves :\n       ");
+	print_assert_side(lp, dl);
+	printf("equals ");
+	print_assert_side(rp, dr);
+	return p;
+}
+
+int assert_exit_code (void) {
+	if (n_assert_false) return 2;
+	if (n_assert_not_verified) return 3;
+	return 0;
 }
 
 proof read_proof_2 (struct reader *reader, int options);
@@ -1036,6 +1128,11 @@ proof read_proof_1 (struct reader *reader) {
 			nextchar(reader);
 			x = read_proof_1(reader);
 			return copy_of_proof(x);
+		case '|' :
+			nextchar(reader);
+			x = read_proof_1(reader);
+			y = read_proof_1(reader);
+			return assertion(x, y);
 		default :
 			if (cur_char == '0') {
 				i = 0;
@@ -1332,6 +1429,7 @@ void init_args (int argc, char *argv[]) {
 	full_red = 0;
 	conclusion_only = 0;
 	print_value_of_unknown = 0;
+	assert_quiet = 0;
 	if (argc > 1) {
 		if (argv[1][0] == '-') {
 			if (argc > 2) strcpy(filename, argv[2]);
@@ -1347,6 +1445,7 @@ void init_args (int argc, char *argv[]) {
 			if (strchr(argv[1],'c')) conclusion_only = 1;
 			if (strchr(argv[1],'u')) print_value_of_unknown = 1;
 			if (strchr(argv[1],'R')) orig_reduce1 = 1;
+			if (strchr(argv[1],'a')) assert_quiet = 1;
 			if (strchr(argv[1],'p')) {
 				persist = atoi(strchr(argv[1],'p')+1);
 				if (persist <= 0) persist = 5;
@@ -1449,12 +1548,12 @@ void main_loop (void)
 		}
 		printf("\n");
 	}
-	exit(0);
+	exit(assert_exit_code());
 }
 
 int main (int argc, char *argv[])
 {
 	init_args(argc, argv);
 	main_loop();
-	return 0;
+	return assert_exit_code();
 }

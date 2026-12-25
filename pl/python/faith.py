@@ -92,7 +92,7 @@ def concl(e):
         return (e,e)
 # ---- parseur (variables nommees via ^x ; macros via &)
 macros={}
-def tok(s): return re.findall(r"\[|\]|\(|\)|\*|'|=|;|\$|\^|[A-Za-z_][A-Za-z0-9_]*",s)
+def tok(s): return re.findall(r"\[|\]|\(|\)|\*|'|=|;|\$|\^|\||[A-Za-z_][A-Za-z0-9_]*",s)
 def parse(s):
     ts=tok(s); pos=[0]
     def peek(): return ts[pos[0]] if pos[0]<len(ts) else None
@@ -114,6 +114,7 @@ def parse(s):
         t=peek()
         if t=='$': nxt(); return ('dol',prefix(env))
         if t=='^': nxt(); x=nxt(); return ('l',prefix([x]+env))
+        if t=='|': nxt(); S=prefix(env); P=prefix(env); return assertion(S,P)
         return atom(env)
     def app(env):
         e=prefix(env)
@@ -128,3 +129,62 @@ def parse(s):
         while peek()==';': nxt(); e=('semi',e,eq(env))
         return e
     e=seq([]); assert pos[0]==len(ts),(ts,pos[0]); return e
+
+# ---- assertions | S P (as in pl-v15): S (usually the statement, an axiom a = b) and P (its proof) must
+# have the same conclusion, exactly ($ S and $ P compare them after reduction). Checked while parsing; the
+# result is P, a proof of something true even if the assertion fails. Verdicts: 'true', 'false'
+# (different conclusions in normal form), 'not verified' (different, not in normal form, or a reduction
+# that does not end within the fuel of nf).
+# ---- assertions | S P (comme dans pl-v15), verifiees a la lecture ; le resultat est P.
+assertions=[]        # (verdict, S, P, conclusion of S, conclusion of P), in reading order
+AFFICHE=[False]      # True: print each assertion when it is read (python3 faith.py)
+SILENCE_VRAIES=[False]   # -a: do not print the assertions that are true
+def normale(t): return step(t) is None and eta(t) is None
+def assertion(S,P):
+    try: cs=concl(S); cp=concl(P)
+    except Exception: cs=cp=None
+    if cs is not None and cs==cp: v='true'
+    elif cs is not None and all(normale(u) for u in cs+cp): v='false'
+    else: v='not verified'
+    assertions.append((v,S,P,cs,cp))
+    if AFFICHE[0] and not (v=='true' and SILENCE_VRAIES[0]): print(message_assertion(assertions[-1]))
+    return P
+def message_assertion(a):
+    v,S,P,cs,cp=a
+    if v=='true':
+        return ('Assertion true : same conclusion for\n    %s\nand %s\nBoth prove :\n       %s\nequals %s'
+                % (show(S),show(P),show(cs[0]),show(cs[1])))
+    tete=('Assertion false :' if v=='false' else
+          'Assertion not verified (conclusions differ, not in normal form; use $ to compare after reduction) :')
+    if cs is None:
+        return tete+'\n(a conclusion could not be computed: reduction without end within the fuel)'
+    d=[cs[0]!=cp[0],cs[1]!=cp[1]]
+    m=lambda u,i: show(u)+(' <===' if d[i] else '')
+    return '%s\n%s proves :\n       %s\nequals %s\n%s proves :\n       %s\nequals %s' % (
+        tete,show(S),m(cs[0],0),m(cs[1],1),show(P),m(cp[0],0),m(cp[1],1))
+def code_assertions():
+    """2 if an assertion is false, otherwise 3 if one is not verified, otherwise 0 (as pl-v15)."""
+    vs=[a[0] for a in assertions]
+    return 2 if 'false' in vs else 3 if 'not verified' in vs else 0
+def verifie_script(texte):
+    """Reads the definitions '& name expr.' and expressions 'expr.' of a script (comments # removed),
+    checking its assertions; returns the exit code (1 if a statement cannot be read)."""
+    code=0
+    for enonce in re.sub(r'#[^\n]*','',texte).split('.'):
+        enonce=enonce.strip()
+        if not enonce: continue
+        m=re.match(r'[&{]\s*([A-Za-z_][A-Za-z0-9_]*)\s+(.*)$',enonce,re.S)
+        try:
+            if m: macros[m.group(1)]=parse(m.group(2))
+            else: parse(enonce)
+        except Exception:
+            print('cannot read: '+' '.join(enonce.split())); code=1
+    return code or code_assertions()
+if __name__=='__main__':
+    args=[x for x in sys.argv[1:] if x!='-a']
+    if len(args)!=1:
+        print('usage: python3 faith.py [-a] FILE.prf   (checks the assertions | S P of the script)'); sys.exit(1)
+    SILENCE_VRAIES[0]='-a' in sys.argv[1:]; AFFICHE[0]=True
+    try: texte=open(args[0]).read()
+    except OSError: print('Cannot open file %s.' % args[0]); sys.exit(1)
+    sys.exit(verifie_script(texte))

@@ -1,0 +1,4 @@
+# An assertion not verified, none false: exit code 3 / une assertion non vérifiée, aucune fausse : code 3
+& ax (f a = g a).
+| (f a = g a) ax.
+| (f a = g a) ([*] f a = g a).

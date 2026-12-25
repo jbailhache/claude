@@ -1,0 +1,31 @@
+Welcome to Proof Logic !
+Type a proof ended by ".", and type just "." to quit.
+
+? 
+Assertion true : same conclusion for
+    f a = f a
+and f a
+Both prove :
+       f a
+equals f a
+
+The proof  : f a
+reduces to : f a
+and proves : f a
+equals     : f a
+
+? 
+Assertion false :
+f a = b proves :
+       f a
+equals b <===
+f a proves :
+       f a
+equals f a <===
+
+The proof  : f a
+reduces to : f a
+and proves : f a
+equals     : f a
+
+? 

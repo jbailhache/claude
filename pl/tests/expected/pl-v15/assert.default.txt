@@ -1,0 +1,96 @@
+
+The proof  : ax
+proves     : f a
+equals     : g a
+
+The proof  : bx
+proves     : g a
+equals     : h a
+
+Assertion true : same conclusion for
+    f a = h a
+and ax ; bx
+Both prove :
+       f a
+equals h a
+
+The proof  : ax ; bx
+proves     : f a
+equals     : h a
+
+Assertion true : same conclusion for
+    $(f a = h a)
+and $([*] f a = h a)
+Both prove :
+       f a
+equals h a
+
+The proof  : $([*] f a = h a)
+proves     : f a
+equals     : h a
+
+Assertion false :
+f a = h a proves :
+       f a
+equals h a <===
+ax proves :
+       f a
+equals g a <===
+
+The proof  : ax
+proves     : f a
+equals     : g a
+
+Assertion not verified (conclusions differ, not in normal form; use $ to compare after reduction) :
+f a = h a proves :
+       f a <===
+equals h a
+[*] f a = h a proves :
+       [*] f a <===
+equals h a
+
+The proof  : [*] f a = h a
+proves     : [*] f a
+equals     : h a
+
+Assertion true : same conclusion for
+    f a = h a
+and ax ; bx
+Both prove :
+       f a
+equals h a
+
+The proof  : L
+proves     : f a
+equals     : h a
+
+The proof  : L
+proves     : f a
+equals     : h a
+
+Assertion true : same conclusion for
+    k x = k x
+and k x
+Both prove :
+       k x
+equals k x
+
+The proof  : k
+proves     : k
+equals     : k
+
+The proof  : S1
+proves     : f a
+equals     : h a
+
+Assertion true : same conclusion for
+    S1
+and L
+Both prove :
+       f a
+equals h a
+
+The proof  : L
+proves     : f a
+equals     : h a
+

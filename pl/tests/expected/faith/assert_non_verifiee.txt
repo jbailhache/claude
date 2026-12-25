@@ -1,0 +1,8 @@
+Assertion not verified (conclusions differ, not in normal form; use $ to compare after reduction) :
+(f a = g a) proves :
+       f a <===
+equals g a
+([*] f a = g a) proves :
+       [*] f a <===
+equals g a
+exit code: 3

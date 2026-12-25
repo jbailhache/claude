@@ -1,0 +1,4 @@
+# Assertions that are all true: exit code 0 / assertions toutes vraies : code de sortie 0
+& ax (f a = g a).
+| (f a = g a) ax.
+| $(f a = f a) $([*] f a).
