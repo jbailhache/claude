@@ -153,6 +153,31 @@ bc seqq_buveur1     $Q "seq nil (cons (ex (imp (p (v z)) (all (p (v z))))) nil)"
 bc seqq_buveur      $Q "seq nil (cons (exm (s z) (imp (p (v z)) (all (p (v z))))) nil)" --term-depth 9
 bc seqq_deux1       $Q "seq nil (cons (imp (all (imp (p (v z)) (p (f (v z))))) (imp (p a) (p (f (f a))))) nil)" --term-depth 10
 bc seqq_deux        $Q "seq nil (cons (imp (allm (s z) (imp (p (v z)) (p (f (v z))))) (imp (p a) (p (f (f a))))) nil)" --term-depth 10
+# Ordre supérieur (--higher-order) : unification des motifs de Miller, bêta-réduction après unification
+O=$T/axioms_ordre_sup.prf
+bc os_comprehension "$O" "in b (set (^x (not (q x))))" --higher-order
+bc os_russell       "$O" "in a R" --higher-order
+bc os_russell_po    "$O" "in a R"
+bc os_motif         "$O" "all (^x (and (p x) (q x)))" --higher-order
+bc os_permute       "$O" "all (^y (all (^x (r x y))))" --higher-order
+bc os_inst          "$O" "p c" --higher-order
+bc os_inst_non      "$O" "in b R" --higher-order
+bc os_reponse       "$O" "ok ?g" --higher-order
+bc os_echappement   "$O" "bad ?y" --higher-order
+bc os_simp          "$O" "p c" --higher-order --simp
+# Le calcul de axioms_seq_quant.prf avec des lambdas (all (^x ...)) et un compteur de variables propres
+Q=../scripts/axioms_seq_ho.prf
+bc seqho_inst       $Q "seq nil (cons (imp (all (^x (p x))) (p a)) nil)" --higher-order
+bc seqho_distr      $Q "seq nil (cons (imp (all (^x (imp (p x) (q x)))) (imp (all (^x (p x))) (all (^x (q x))))) nil)" --higher-order
+bc seqho_exall      $Q "seq nil (cons (imp (ex (^x (all (^y (r x y))))) (all (^y (ex (^x (r x y)))))) nil)" --higher-order
+bc seqho_allex_non  $Q "seq nil (cons (imp (all (^y (ex (^x (r x y))))) (ex (^x (all (^y (r x y)))))) nil)" --higher-order
+bc seqho_negall     $Q "seq nil (cons (imp (not (all (^x (p x)))) (ex (^x (not (p x))))) nil)" --higher-order
+bc seqho_const_dom  $Q "seq nil (cons (imp (all (^x (or P (q x)))) (or P (all (^x (q x))))) nil)" --higher-order
+bc seqho_and_all    $Q "seq nil (cons (imp (all (^x (and (p x) (q x)))) (and (all (^x (p x))) (all (^x (q x))))) nil)" --higher-order
+bc seqho_buveur1    $Q "seq nil (cons (ex (^x (imp (p x) (all (^y (p y)))))) nil)" --higher-order
+bc seqho_buveur     $Q "seq nil (cons (exm (s z) (^x (imp (p x) (all (^y (p y)))))) nil)" --higher-order
+bc seqho_deux       $Q "seq nil (cons (imp (allm (s z) (^x (imp (p x) (p (f x))))) (imp (p a) (p (f (f a))))) nil)" --higher-order
+bc seqho_sans_os    $Q "seq nil (cons (imp (all (^x (imp (p x) (q x)))) (imp (all (^x (p x))) (all (^x (q x))))) nil)"
 # Arithmétique de Peano (scripts/axioms_seq_peano.prf) : égalité, calcul, réécriture, induction (alli)
 Q=../scripts/axioms_seq_peano.prf
 bc pa_2plus2        $Q "seq nil (cons (eq (plus (succ (succ zero)) (succ (succ zero))) (succ (succ (succ (succ zero))))) nil)" --term-depth 8
@@ -556,6 +581,10 @@ for b in groupe kb seq share famille cc hilbert prove peano; do
   if cmp -s "$TMP/lib/$b.prf" "$ROOT/tests/expected/lemma/lib_$b.prf"; then echo "ok   lemma lib_$b (bibliothèque écrite)"
   else echo "FAIL lemma lib_$b (bibliothèque écrite)"; fail=1; fi
 done
+# Unification d'ordre supérieur (motifs de Miller) de backward_chaining.py --higher-order
+python3 "$ROOT/tests/scripts/ordre_sup.py" > "$TMP/os" 2>&1
+if cmp -s "$TMP/os" "$ROOT/tests/expected/backward_chaining/ordre_sup_unification.txt"; then echo "ok   backward_chaining ordre_sup_unification"
+else echo "FAIL backward_chaining ordre_sup_unification"; fail=1; fi
 # Fonction recherche_preuve des trois programmes (résultat structuré, pour les enchaîner)
 python3 "$ROOT/tests/scripts/recherche_preuve.py" "$BIN" > "$TMP/api" 2>&1
 if cmp -s "$TMP/api" "$ROOT/tests/expected/recherche_preuve/api.txt"; then echo "ok   recherche_preuve api"
@@ -624,6 +653,9 @@ pvr run_simp        "../tests/scripts/axioms_groupe.prf" "mul (mul e a) (mul (in
 pvr run_simp_recolle "../tests/scripts/axioms_groupe.prf" "inv (inv (mul e a))" "mul a e"
 pv simp_mixte        "../tests/scripts/axioms_simp_mixte.prf" "bon (plus zero (succ (succ zero)))" --plan
 pvr run_simp_mixte   "../tests/scripts/axioms_simp_mixte.prf" "bon (plus zero (succ (succ zero)))"
+pv ordre_sup         ../scripts/axioms_seq_ho.prf "seq nil (cons (imp (all (^x (p x))) (ex (^x (p x)))) nil)" --plan
+pvr run_ordre_sup    ../scripts/axioms_seq_ho.prf "seq nil (cons (imp (all (^x (p x))) (ex (^x (p x)))) nil)"
+pvr run_ordre_sup_os "../tests/scripts/axioms_ordre_sup.prf" "all (^y (all (^x (r x y))))"
 pvr run_constante  ../scripts/axioms_safe_logic.prf "imp ?x ?x"
 pvr run_style_noyau ../scripts/axioms_prop-v10.prf "imp p p"
 pvr run_hilbert     ../scripts/axioms_ltn.prf "f"

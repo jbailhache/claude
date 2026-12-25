@@ -1,0 +1,2 @@
+--higher-order and --simp cannot be combined
+exit code: 2

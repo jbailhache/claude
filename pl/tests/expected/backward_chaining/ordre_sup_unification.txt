@@ -1,0 +1,24 @@
+all (^x (?P x))  =?=  all (^x (and (p x) (q x)))
+  P = [and (p *) (q *)]
+all (^x (and (?P x) (?Q x)))  =?=  all (^x (and (p x) (q x)))
+  P = p, Q = q
+all (^x (all (^y (?F y x))))  =?=  all (^x (all (^y (r x y))))
+  F = [[r * '*]]
+all (^x (?Y))  =?=  all (^x (p x))
+  no unifier
+all (^x (?F x x))  =?=  all (^x (p x))
+  F = [p]   (incomplete case)
+all (^x (all (^y (?F x y))))  =?=  all (^x (all (^y (?F y x))))
+  F = [[?H0]]
+all (^x (all (^y (?F x))))  =?=  all (^x (all (^y (?G y))))
+  F = [?H0], G = [?H0]
+all (^x (?F x))  =?=  all p
+  F = p
+ex ?F  =?=  ex (^x (r x a))
+  F = [r * a]
+?F a  =?=  p a
+  F = p   (incomplete case)
+all (^x (?F x))  =?=  all (^x (?F (f x)))
+  no unifier   (incomplete case)
+pair ?F (?F a)  =?=  pair (^x (g x x)) ?Z
+  F = [g * *], Z = g a a

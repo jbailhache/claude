@@ -1,0 +1,26 @@
+# Higher-order clauses for backward_chaining.py --higher-order (Miller patterns, beta-reduction after unification).
+# Comp: comprehension, t is in set f if f t (f a lambda: the premise f t is beta-reduced). R: Russell's set.
+# Dist: a pattern under a binder, all (^x (and (P x) (Q x))) gives P and Q. Swap: two bound variables, in the
+# other order. Inst: a conclusion f t (not a pattern: first-order reading, the "no" is not definitive).
+# Esc: all (^x (r y)) cannot match all (^x (r x)) (y would capture the bound variable).
+# ----
+# Clauses d'ordre supérieur pour backward_chaining.py --higher-order (motifs de Miller, bêta-réduction après
+# unification). Comp : compréhension, t est dans set f si f t (f une lambda : la prémisse f t est bêta-réduite).
+# R : l'ensemble de Russell. Dist : un motif sous un lieur, all (^x (and (P x) (Q x))) donne P et Q. Swap : deux
+# variables liées, dans l'autre ordre. Inst : une conclusion f t (hors motif : lecture du premier ordre, le
+# « non » n'est pas définitif). Esc : all (^x (r y)) ne peut pas filtrer all (^x (r x)) (y capturerait la
+# variable liée).
+& Comp ^t ^f (f t (in t (set f)) = [*]).
+& R (set (^x (not (in x x)))).
+& Hb (p b = [*]).
+& Hnb (not (q b) = [*]).
+& Hnaa (not (in a a) = [*]).
+& Dist ^P ^Q (all P (all Q (all (^x (and (P x) (Q x))))) = [*]).
+& Ap (all p = [*]).
+& Aq (all (^x (q x)) = [*]).
+& Swap ^F (all (^x (all (^y (F x y)))) (all (^y (all (^x (F x y))))) = [*]).
+& Rxy (all (^x (all (^y (r x y)))) = [*]).
+& Inst ^f ^t (all f (f t) = [*]).
+& E ^f (ex (^x (f x)) (ok f) = [*]).
+& W (ex (^x (s x a)) = [*]).
+& Esc ^y (all (^x (r y)) (bad y) = [*]).

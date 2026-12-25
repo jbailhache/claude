@@ -1,0 +1,96 @@
+# Classical first-order logic in higher-order abstract syntax, for backward_chaining.py --higher-order:
+# the sequent calculus G3c of axioms_seq_quant.prf, with the quantifiers written as lambdas,
+# all (^x (p x)), ex (^x (r x a)), instead of de Bruijn indices v z and the explicit substitution sub n t F F'.
+# Instantiation is application: the premise f t of AllL becomes, once f is a lambda, its beta-normal form
+# (the search beta-reduces after unification).
+# Eigenvariables (AllR, ExL): par n, numbered by a counter in the sequent as in axioms_seq_peano.prf
+# (sq n G D; the goal seq G D starts it at z): par n is not in G nor D, since every par m of the sequent
+# has m < n. Instances (AllL, ExR): candidates cand G D t, the closed terms of the atoms of the sequent,
+# or the declared element a (non-empty domain). To look under a quantifier all f, the occurrence relation
+# opens it with the placeholder constant o (oc t (f o)); a term containing o is not closed (cl) and is
+# not a candidate.
+# all and ex are used once, allm n f and exm n f n + 1 times (per branch), as in axioms_seq_quant.prf.
+# Goal: seq G D (lists nil / cons), a theorem F is seq nil (cons F nil). Examples (from python/):
+#   python3 backward_chaining.py ../scripts/axioms_seq_ho.prf "seq nil (cons (imp (all (^x (p x))) (p a)) nil)" --higher-order
+#   python3 backward_chaining.py ../scripts/axioms_seq_ho.prf "seq nil (cons (imp (ex (^x (all (^y (r x y))))) (all (^y (ex (^x (r x y)))))) nil)" --higher-order
+# ------------------------------------------------------------------------------------------------
+# Logique classique du premier ordre en syntaxe abstraite d'ordre supérieur, pour backward_chaining.py
+# --higher-order : le calcul G3c de axioms_seq_quant.prf, avec les quantificateurs écrits comme des lambdas,
+# all (^x (p x)), ex (^x (r x a)), au lieu des indices de De Bruijn v z et de la substitution explicite
+# sub n t F F'. L'instanciation est une application : la prémisse f t de AllL devient, une fois f une lambda,
+# sa forme normale (la recherche bêta-réduit après unification).
+# Variables propres (AllR, ExL) : par n, numérotées par un compteur dans le séquent comme dans
+# axioms_seq_peano.prf (sq n G D ; le but seq G D le part de z) : par n n'est ni dans G ni dans D, car toute
+# par m du séquent a m < n. Instances (AllL, ExR) : candidates cand G D t, les termes clos des atomes du
+# séquent, ou l'élément déclaré a (domaine non vide). Pour regarder sous un quantificateur all f, la relation
+# d'occurrence l'ouvre avec la constante o (oc t (f o)) ; un terme qui contient o n'est pas clos (cl) et
+# n'est pas une candidate.
+# all et ex servent une fois, allm n f et exm n f n + 1 fois (par branche), comme dans axioms_seq_quant.prf.
+
+# Goal: seq G D; internally sq n G D / But : seq G D ; en interne sq n G D
+& Start ^g ^d (sq z g d (seq g d) = [*]).
+
+# Lists / listes
+& M1 ^a ^g (mem a (cons a g) = [*]).
+& M2 ^a ^b ^g (mem a g (mem a (cons b g)) = [*]).
+& S1 ^a ^g (sel a (cons a g) g = [*]).
+& S2 ^a ^b ^g ^h (sel a g h (sel a (cons b g) (cons b h)) = [*]).
+
+# Propositional rules / règles propositionnelles
+& Ax ^n ^a ^g ^d (mem a g (mem a d (sq n g d)) = [*]).
+& BotL ^n ^g ^d (mem bot g (sq n g d) = [*]).
+& ImpL ^n ^a ^b ^g ^h ^d (sel (imp a b) g h (sq n h (cons a d) (sq n (cons b h) d (sq n g d))) = [*]).
+& ImpR ^n ^a ^b ^g ^d ^e (sel (imp a b) d e (sq n (cons a g) (cons b e) (sq n g d)) = [*]).
+& AndL ^n ^a ^b ^g ^h ^d (sel (and a b) g h (sq n (cons a (cons b h)) d (sq n g d)) = [*]).
+& AndR ^n ^a ^b ^g ^d ^e (sel (and a b) d e (sq n g (cons a e) (sq n g (cons b e) (sq n g d))) = [*]).
+& OrL ^n ^a ^b ^g ^h ^d (sel (or a b) g h (sq n (cons a h) d (sq n (cons b h) d (sq n g d))) = [*]).
+& OrR ^n ^a ^b ^g ^d ^e (sel (or a b) d e (sq n g (cons a (cons b e)) (sq n g d)) = [*]).
+& NotL ^n ^a ^g ^h ^d (sel (not a) g h (sq n h (cons a d) (sq n g d)) = [*]).
+& NotR ^n ^a ^g ^d ^e (sel (not a) d e (sq n (cons a g) e (sq n g d)) = [*]).
+
+# Right of all, left of ex: eigenvariable par n / à droite de all, à gauche de ex : variable propre par n
+& AllR ^n ^f ^g ^d ^e (sel (all f) d e (sq (s n) g (cons (f (par n)) e) (sq n g d)) = [*]).
+& AllRm ^n ^m ^f ^g ^d ^e (sel (allm m f) d e (sq (s n) g (cons (f (par n)) e) (sq n g d)) = [*]).
+& ExL ^n ^f ^g ^h ^d (sel (ex f) g h (sq (s n) (cons (f (par n)) h) d (sq n g d)) = [*]).
+& ExLm ^n ^m ^f ^g ^h ^d (sel (exm m f) g h (sq (s n) (cons (f (par n)) h) d (sq n g d)) = [*]).
+
+# Left of all, right of ex: instance t, a candidate / à gauche de all, à droite de ex : instance t, une candidate
+& AllL ^n ^f ^t ^g ^h ^d (sel (all f) g h (cand g d t (sq n (cons (f t) h) d (sq n g d))) = [*]).
+& AllLm ^n ^m ^f ^t ^g ^h ^d (sel (allm (s m) f) g h (cand g d t (sq n (cons (f t) (cons (allm m f) h)) d (sq n g d))) = [*]).
+& AllLz ^n ^f ^t ^g ^h ^d (sel (allm z f) g h (cand g d t (sq n (cons (f t) h) d (sq n g d))) = [*]).
+& ExR ^n ^f ^t ^g ^d ^e (sel (ex f) d e (cand g d t (sq n g (cons (f t) e) (sq n g d))) = [*]).
+& ExRm ^n ^m ^f ^t ^g ^d ^e (sel (exm (s m) f) d e (cand g d t (sq n g (cons (f t) (cons (exm m f) e)) (sq n g d))) = [*]).
+& ExRz ^n ^f ^t ^g ^d ^e (sel (exm z f) d e (cand g d t (sq n g (cons (f t) e) (sq n g d))) = [*]).
+
+# Candidates: closed terms of the atoms of the sequent, and the element a
+# Candidates : termes clos des atomes du séquent, et l'élément a
+& Ea (elem a = [*]).
+& Cand1 ^t ^g ^d (ocl t g (cl t (cand g d t)) = [*]).
+& Cand2 ^t ^g ^d (ocl t d (cl t (cand g d t)) = [*]).
+& Cand3 ^t ^g ^d (elem t (cand g d t) = [*]).
+& Ocl1 ^t ^x ^g (oc t x (ocl t (cons x g)) = [*]).
+& Ocl2 ^t ^x ^g (ocl t g (ocl t (cons x g)) = [*]).
+& Ot1 ^t (ot t t = [*]).
+& Ot2 ^t ^u (ot t u (ot t (f u)) = [*]).
+& OcP ^t ^x (ot t x (oc t (p x)) = [*]).
+& OcQ ^t ^x (ot t x (oc t (q x)) = [*]).
+& OcR1 ^t ^x ^y (ot t x (oc t (r x y)) = [*]).
+& OcR2 ^t ^x ^y (ot t y (oc t (r x y)) = [*]).
+& OcAnd1 ^t ^x ^y (oc t x (oc t (and x y)) = [*]).
+& OcAnd2 ^t ^x ^y (oc t y (oc t (and x y)) = [*]).
+& OcOr1 ^t ^x ^y (oc t x (oc t (or x y)) = [*]).
+& OcOr2 ^t ^x ^y (oc t y (oc t (or x y)) = [*]).
+& OcImp1 ^t ^x ^y (oc t x (oc t (imp x y)) = [*]).
+& OcImp2 ^t ^x ^y (oc t y (oc t (imp x y)) = [*]).
+& OcNot ^t ^x (oc t x (oc t (not x)) = [*]).
+# under a quantifier: opened with the placeholder o / sous un quantificateur : ouvert avec la constante o
+& OcAll ^t ^f (oc t (f o) (oc t (all f)) = [*]).
+& OcEx ^t ^f (oc t (f o) (oc t (ex f)) = [*]).
+& OcAllm ^t ^m ^f (oc t (f o) (oc t (allm m f)) = [*]).
+& OcExm ^t ^m ^f (oc t (f o) (oc t (exm m f)) = [*]).
+# closed terms (without o) / termes clos (sans o)
+& ClA (cl a = [*]).
+& ClB (cl b = [*]).
+& ClC (cl c = [*]).
+& ClPar ^n (cl (par n) = [*]).
+& ClF ^x (cl x (cl (f x)) = [*]).

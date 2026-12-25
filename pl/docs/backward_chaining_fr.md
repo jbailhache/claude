@@ -267,6 +267,14 @@ python3 backward_chaining.py ../tests/scripts/axioms_court.prf "ch a ?y" --short
 python3 backward_chaining.py axioms_famille.prf "ancestor allan eve" --shortest
 ```
 
+### `--higher-order`
+
+Unifie les motifs d'ordre supérieur (Miller) et bêta-réduit après unification : les clauses et
+les buts peuvent contenir des lambdas, les quantificateurs s'écrivent `all (^x (p x))` et s'instancient par
+application (`f t`). Hors motif, l'unification reste du premier ordre et le « non » n'est alors pas définitif.
+Détails, exemples et limites : [higher_order_fr.md](higher_order_fr.md) (`scripts/axioms_seq_ho.prf`,
+`tests/scripts/axioms_ordre_sup.prf`).
+
 ### `--simp`
 
 Simplifie d'abord le but et les clauses avec les équations du script orientées par la LPO

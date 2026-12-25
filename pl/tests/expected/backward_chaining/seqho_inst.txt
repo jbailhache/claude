@@ -1,0 +1,4 @@
+proof (depth 7, 1 passes): $($($(S1 (imp (all p) (p a)) nil) ($($(S1 (all p) nil) ($($($($(Ot1 a) (oc a (p a)) ; OcP a a) (ocl a (cons (p a) nil)) ; Ocl1 a (p a) nil) (ClA (cand (cons (all p) nil) (cons (p a) nil) a)) ; Cand2 a (cons (all p) nil) (cons (p a) nil)) ($($(M1 (p a) nil) ($(M1 (p a) nil) (sq z (cons (p a) nil) (cons (p a) nil))) ; Ax z (p a) (cons (p a) nil) (cons (p a) nil)) (sq z (cons (all p) nil) (cons (p a) nil)))) ; AllL z p a (cons (all p) nil) nil (cons (p a) nil)) (sq z nil (cons (imp (all p) (p a)) nil))) ; ImpR z (all p) (p a) nil (cons (imp (all p) (p a)) nil) nil) (seq nil (cons (imp (all p) (p a)) nil)) ; Start nil (cons (imp (all p) (p a)) nil))
+faith check: ok
+pl check: ok
+exit code: 0

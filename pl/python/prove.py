@@ -125,7 +125,19 @@ class Analyse:
         self.aussi_clauses, self.autres, self.sans_fn = [], [], []
         self.clauses, self.eqs, self.vals = [], [], set()
         axs = bc.lire_axiomes(texte)
-        lus = [(nom, bc.en_clause(nom, t), es.en_equation(nom, t)) for nom, t in axs]
+        # ordre superieur (backward_chaining.py --higher-order) : lambda ou variable appliquee dans un argument
+        self.lambdas = []
+        for nom, t in axs:
+            n, corps = 0, t
+            while corps[0] == 'l':
+                corps, n = corps[1], n + 1
+            if corps[0] == 'eq' and any(bc.clause_ordre_superieur(bc.vers_logique(u, n, 0)) for u in corps[1:]):
+                self.lambdas.append(nom)
+        bc.ORDRE_SUP[0] = bool(self.lambdas)
+        try:
+            lus = [(nom, bc.en_clause(nom, t), es.en_equation(nom, t)) for nom, t in axs]
+        finally:
+            bc.ORDRE_SUP[0] = False
         # une clause de valeur ... = V (V clos) n'en est une que si V est une marque, comme top dans
         # safe_logic.prf : un terme qui n'apparait nulle part ailleurs ; sinon (mul (inv x) x = e, e etant
         # aussi dans mul e x = x) c'est une equation
@@ -171,6 +183,7 @@ class Analyse:
         l, noms_l = bc.lire_but(l_txt)
         r, noms_r = bc.lire_but(r_txt)
         self.l, self.r = l, r
+        self.but_lambda = bc.ordre_superieur(l) or bc.ordre_superieur(r)
         self.noms = noms_l + [x for x in noms_r if x not in noms_l]
         self.relationnel = r == IDENT or (r in self.vals and not noms_r)
         self.but_po = all(es.premier_ordre(es.map_vars(t, lambda i: ('?', i))) for t in (l, r)) \
@@ -273,7 +286,10 @@ def plan(a):
             for n in profs:
                 essais.append((fc, {'prof_termes': n, 'magic': True}, 'goal-directed saturation, terms bounded'))
                 essais.append((bc, {'prof_termes': n, 'max': MAX_PREMIERS}, 'terms bounded'))
-        if a.simp_but or a.simp_clauses:
+        if a.lambdas or a.but_lambda:
+            # ordre superieur : chainage arriere avec --higher-order ; le chainage avant ne beta-reduit pas
+            essais = [(m, dict(o, ordre_sup=True) if m is bc else o, r) for m, o, r in essais if m is not fc]
+        elif a.simp_but or a.simp_clauses:
             # but ou clauses simplifiables : les chainages travaillent sur les formes simplifiees
             essais = [(m, dict(o, simp=True) if m in (bc, fc) else o, r) for m, o, r in essais]
         if a.equations and not a.noms:
@@ -318,7 +334,8 @@ def ligne_commande(module, opts, fichier, a):
             parties += [option, str(opts[cle])]
     if opts.get('exclus'):
         parties += ['--exclude', ','.join(sorted(opts['exclus']))]
-    for cle, option in (('magic', '--magic'), ('ordered', '--ordered'), ('court', '--shortest'), ('simp', '--simp')):
+    for cle, option in (('magic', '--magic'), ('ordered', '--ordered'), ('court', '--shortest'), ('simp', '--simp'),
+                        ('ordre_sup', '--higher-order')):
         if opts.get(cle):
             parties.append(option)
     if opts.get('complete') and not opts.get('ordered'):
@@ -341,6 +358,7 @@ def affiche_analyse(a):
     liste('guarded clauses', a.gardees)
     liste('value clauses', a.valeurs)
     liste('clauses with a variable premise', a.ordre_sup)
+    liste('higher-order axioms (lambda, or variable applied in an argument: --higher-order)', a.lambdas)
     liste('equations', a.equations)
     liste('  not first-order', a.non_po)
     liste('  permutative', a.permutatives)
@@ -357,7 +375,8 @@ def affiche_analyse(a):
     sorte = 'relational (r = %s)' % a.r_txt if a.relationnel else 'equational'
     print('goal: %s = %s: %s%s%s%s' % (a.l_txt, a.r_txt, sorte,
           ', variables %s' % ', '.join('?' + x for x in a.noms) if a.noms else ', closed',
-          '' if a.but_po else ', not first-order', ', can be simplified' if a.simp_but else ''))
+          '' if a.but_po else ', not first-order', ', can be simplified' if a.simp_but else '')
+          + (', higher-order' if a.but_lambda else ''))
     if a.relationnel and a.vraies_clauses:
         if a.datalog:
             print('relevant clauses: no function symbol (Datalog)')

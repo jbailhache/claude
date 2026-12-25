@@ -1,0 +1,4 @@
+proof (depth 2, 1 passes): $(Ap (p c) ; Inst p c)
+faith check: ok
+pl check: ok
+exit code: 0

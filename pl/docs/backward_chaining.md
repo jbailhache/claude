@@ -260,6 +260,13 @@ python3 backward_chaining.py ../tests/scripts/axioms_court.prf "ch a ?y" --short
 python3 backward_chaining.py axioms_famille.prf "ancestor allan eve" --shortest
 ```
 
+### `--higher-order`
+
+Unifies higher-order patterns (Miller) and beta-reduces after unification: clauses and goals can
+contain lambdas, quantifiers can be written `all (^x (p x))` and instantiated by application (`f t`). Outside the
+patterns, unification stays first-order and the "no" is then not definitive. Details, examples and limits:
+[higher_order.md](higher_order.md) (`scripts/axioms_seq_ho.prf`, `tests/scripts/axioms_ordre_sup.prf`).
+
 ### `--simp`
 
 Simplifies the goal and the clauses first with the equations of the script oriented by the LPO

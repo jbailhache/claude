@@ -229,6 +229,10 @@ commande qui le lancerait seul, et avec sa raison.
 
 **Modus ponens écrit pour le noyau** (but `l = [*]`) : d'abord `hilbert.py --max 1000` (section 1).
 
+**Axiomes d'ordre supérieur** ([higher_order_fr.md](higher_order_fr.md)) : si une clause applique une variable à
+l'intérieur d'un argument (`cons (f t) h`) ou contient une lambda qui contient une variable, les essais du
+chaînage arrière reçoivent `--higher-order`, et ceux du chaînage avant sont retirés (il ne bêta-réduit pas).
+
 **Simplification** ([simp_fr.md](simp_fr.md)) : les équations du premier ordre que la LPO oriente sont des
 règles de simplification (ligne `simplification rules` de l'analyse). Un but équationnel clos qu'elles
 réécrivent (`can be simplified`) est d'abord donné à `simp.py` (formes normales, 0,01 s en général), et les

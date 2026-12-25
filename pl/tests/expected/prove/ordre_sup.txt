@@ -1,0 +1,21 @@
+axioms:
+  Horn clauses (53): Start, M1, M2, S1, S2, Ax, BotL, ImpL, ImpR, AndL, AndR, OrL, OrR, NotL, NotR, AllR, AllRm, ExL, ExLm, AllL, AllLm, AllLz, ExR, ExRm, ExRz, Ea, Cand1, Cand2, Cand3, Ocl1, Ocl2, Ot1, Ot2, OcP, OcQ, OcR1, OcR2, OcAnd1, OcAnd2, OcOr1, OcOr2, OcImp1, OcImp2, OcNot, OcAll, OcEx, OcAllm, OcExm, ClA, ClB, ClC, ClPar, ClF
+  higher-order axioms (lambda, or variable applied in an argument: --higher-order) (14): AllR, AllRm, ExL, ExLm, AllL, AllLm, AllLz, ExR, ExRm, ExRz, OcAll, OcEx, OcAllm, OcExm
+goal: seq nil (cons (imp (all (^x (p x))) (ex (^x (p x)))) nil) = [*]: relational (r = [*]), closed
+relevant clauses: function symbols all, allm, and, cons, ex, exm, f, imp, not, or, p, par, q, r, s; deepest argument 4
+constants absent from the goal: a, b, bot, c (z kept: the goal has no constant)
+plan:
+  1. python3 backward_chaining.py ../scripts/axioms_seq_ho.prf "seq nil (cons (imp (all (^x (p x))) (ex (^x (p x)))) nil)" --term-depth 4 --max 20000 --exclude a,b,bot,c --higher-order
+     (terms bounded, constants absent from the goal excluded)
+  2. python3 backward_chaining.py ../scripts/axioms_seq_ho.prf "seq nil (cons (imp (all (^x (p x))) (ex (^x (p x)))) nil)" --term-depth 5 --max 20000 --exclude a,b,bot,c --higher-order
+     (terms bounded, constants absent from the goal excluded)
+  3. python3 backward_chaining.py ../scripts/axioms_seq_ho.prf "seq nil (cons (imp (all (^x (p x))) (ex (^x (p x)))) nil)" --term-depth 6 --max 20000 --exclude a,b,bot,c --higher-order
+     (terms bounded, constants absent from the goal excluded)
+  4. python3 backward_chaining.py ../scripts/axioms_seq_ho.prf "seq nil (cons (imp (all (^x (p x))) (ex (^x (p x)))) nil)" --term-depth 4 --max 20000 --higher-order
+     (terms bounded)
+  5. python3 backward_chaining.py ../scripts/axioms_seq_ho.prf "seq nil (cons (imp (all (^x (p x))) (ex (^x (p x)))) nil)" --term-depth 5 --max 20000 --higher-order
+     (terms bounded)
+  6. python3 backward_chaining.py ../scripts/axioms_seq_ho.prf "seq nil (cons (imp (all (^x (p x))) (ex (^x (p x)))) nil)" --term-depth 6 --max 20000 --higher-order
+     (terms bounded)
+the plan stops at the first proof or at a definitive "no"
+exit code: 0

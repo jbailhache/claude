@@ -1,0 +1,2 @@
+0 answer(s), list possibly incomplete (tabling complete, but higher-order unification incomplete (non-pattern case): 5 calls, 0 answers, 2 passes)
+exit code: 1

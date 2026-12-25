@@ -1,0 +1,4 @@
+proof (depth 2, 1 passes): $(Hnaa (in a (set [not (in * *)])) ; Comp a [not (in * *)])
+faith check: ok
+pl check: ok
+exit code: 0

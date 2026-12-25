@@ -1,0 +1,13 @@
+attempt 1/6: python3 backward_chaining.py ../scripts/axioms_seq_ho.prf "seq nil (cons (imp (all (^x (p x))) (ex (^x (p x)))) nil)" --term-depth 4 --max 20000 --exclude a,b,bot,c --higher-order --pl PL
+  -> no proof found (answers with terms deeper than 4 or with an excluded symbol (a, b, bot, c) discarded; 58 calls, 10 answers, 2 passes)
+attempt 2/6: python3 backward_chaining.py ../scripts/axioms_seq_ho.prf "seq nil (cons (imp (all (^x (p x))) (ex (^x (p x)))) nil)" --term-depth 5 --max 20000 --exclude a,b,bot,c --higher-order --pl PL
+  -> no proof found (answers with terms deeper than 5 or with an excluded symbol (a, b, bot, c) discarded; 58 calls, 10 answers, 2 passes)
+attempt 3/6: python3 backward_chaining.py ../scripts/axioms_seq_ho.prf "seq nil (cons (imp (all (^x (p x))) (ex (^x (p x)))) nil)" --term-depth 6 --max 20000 --exclude a,b,bot,c --higher-order --pl PL
+  -> no proof found (answers with terms deeper than 6 or with an excluded symbol (a, b, bot, c) discarded; 58 calls, 10 answers, 2 passes)
+attempt 4/6: python3 backward_chaining.py ../scripts/axioms_seq_ho.prf "seq nil (cons (imp (all (^x (p x))) (ex (^x (p x)))) nil)" --term-depth 4 --max 20000 --higher-order --pl PL
+  -> proof found
+proof (depth 8, 1 passes): $($($(S1 (imp (all p) (ex p)) nil) ($($(S1 (all p) nil) ($(Ea (cand (cons (all p) nil) (cons (ex p) nil) a) ; Cand3 a (cons (all p) nil) (cons (ex p) nil)) ($($(S1 (ex p) nil) ($($($($(Ot1 a) (oc a (p a)) ; OcP a a) (ocl a (cons (p a) nil)) ; Ocl1 a (p a) nil) (ClA (cand (cons (p a) nil) (cons (ex p) nil) a)) ; Cand1 a (cons (p a) nil) (cons (ex p) nil)) ($($(M1 (p a) nil) ($(M1 (p a) nil) (sq z (cons (p a) nil) (cons (p a) nil))) ; Ax z (p a) (cons (p a) nil) (cons (p a) nil)) (sq z (cons (p a) nil) (cons (ex p) nil)))) ; ExR z p a (cons (p a) nil) (cons (ex p) nil) nil) (sq z (cons (all p) nil) (cons (ex p) nil)))) ; AllL z p a (cons (all p) nil) nil (cons (ex p) nil)) (sq z nil (cons (imp (all p) (ex p)) nil))) ; ImpR z (all p) (ex p) nil (cons (imp (all p) (ex p)) nil) nil) (seq nil (cons (imp (all p) (ex p)) nil)) ; Start nil (cons (imp (all p) (ex p)) nil))
+faith check: ok
+pl check: ok
+proof found by attempt 4: python3 backward_chaining.py ../scripts/axioms_seq_ho.prf "seq nil (cons (imp (all (^x (p x))) (ex (^x (p x)))) nil)" --term-depth 4 --max 20000 --higher-order --pl PL
+exit code: 0

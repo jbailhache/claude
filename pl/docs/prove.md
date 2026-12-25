@@ -220,6 +220,10 @@ command line that would run it alone, and with the reason for it.
 
 **Modus ponens written for the kernel** (goal `l = [*]`): first `hilbert.py --max 1000` (section 1).
 
+**Higher-order axioms** ([higher_order.md](higher_order.md)): if a clause applies a variable inside an argument
+(`cons (f t) h`) or has a lambda that contains a variable, the attempts of the backward chaining get
+`--higher-order`, and those of the forward chaining are left out (it does not beta-reduce).
+
 **Simplification** ([simp.md](simp.md)): the first-order equations that the LPO orients are simplification
 rules (line `simplification rules` of the analysis). A closed equational goal that they rewrite (`can be
 simplified`) is first given to `simp.py` (normal forms, 0.01 s in general), and the attempts of

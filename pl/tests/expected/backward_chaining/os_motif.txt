@@ -1,0 +1,4 @@
+proof (depth 2, 1 passes): $(Ap (Aq (all [and (p *) (q *)])) ; Dist p q)
+faith check: ok
+pl check: ok
+exit code: 0

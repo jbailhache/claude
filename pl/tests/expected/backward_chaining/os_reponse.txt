@@ -1,0 +1,6 @@
+answer 1: ok [s * a]   (g = [s * a])
+proof (depth 2): $(W (ok [s * a]) ; E [s * a])
+faith check: ok
+pl check: ok
+1 answer(s), list possibly incomplete (tabling complete, but higher-order unification incomplete (non-pattern case): 6 calls, 2 answers, 2 passes)
+exit code: 0

@@ -1,0 +1,4 @@
+proof (depth 2, 1 passes): $(Hnb (in b (set [not (q *)])) ; Comp b [not (q *)])
+faith check: ok
+pl check: ok
+exit code: 0

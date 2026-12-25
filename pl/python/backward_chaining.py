@@ -172,6 +172,40 @@ def contient_lambda(t):
         return True
     return t[0] not in ('v', 's', '?') and any(contient_lambda(u) for u in t[1:])
 
+def ordre_superieur(t, dans_argument=False):
+    """t (corps d'un axiome ou but) demande-t-il --higher-order ? Une variable appliquee a l'interieur d'un
+    argument (cons (f t) h ; pas en tete d'une premisse, comme p q dans MP de safe_logic.prf), ou une lambda
+    qui contient une variable (all (^x (and (P x) (Q x)))). Une lambda close ([*], une definition) est une
+    constante pour le premier ordre."""
+    if t[0] in ('v', 's', '?'):
+        return False
+    if t[0] == 'l':
+        return apparait_var(t)
+    if t[0] == 'a':
+        h, args = epine(t)
+        if h[0] == '?' and dans_argument:
+            return True
+        if h[0] == 'l' and apparait_var(h):
+            return True
+        rigide = h[0] == 's'
+        return any(ordre_superieur(a, dans_argument or rigide) for a in args)
+    return any(ordre_superieur(u, dans_argument) for u in t[1:])
+
+def clause_ordre_superieur(corps):
+    """Comme ordre_superieur pour le corps P1 (P2 (... C)) d'une clause : chaque premisse Pi et la
+    conclusion C (le dernier argument d'une premisse est la suite de la clause, pas un argument)."""
+    t = corps
+    while t[0] == 'a':
+        if ordre_superieur(t[1]):
+            return True
+        t = t[2]
+    return ordre_superieur(t)
+
+def contient_ident(t):
+    if t == IDENT:
+        return True
+    return t[0] not in ('v', 's', '?') and any(contient_ident(u) for u in t[1:])
+
 def en_clause(nom, t):
     """Comme en_clause_brute, mais None si un terme lambda (comme [*]) est dans la clause : axiome ecrit
     pour le noyau, comme MP (imp [*] = [*]) de lob.prf, lu sinon comme le fait inutile imp [*] ; le
@@ -181,7 +215,7 @@ def en_clause(nom, t):
     c = en_clause_brute(nom, t)
     # une conclusion qui est elle-meme une lambda (& I [*]., ^x (mul x e = x)) ne gene pas : elle ne
     # s'unifie avec aucun but ; seule une lambda sous une application (imp [*]) donne un fait trompeur
-    if c is not None and c[2][0] != 'l' and contient_lambda(c[2]):
+    if c is not None and c[2][0] != 'l' and (contient_ident(c[2]) if ORDRE_SUP[0] else contient_lambda(c[2])):
         if nom not in STYLE_NOYAU:
             STYLE_NOYAU.append(nom)
         return None
@@ -247,7 +281,8 @@ def queues(corps):
         else:
             # une variable en tete (?p ?q) s'unifierait avec n'importe quelle application : on la lit
             # comme une premisse ?p suivie de la conclusion ?q, pas comme une conclusion
-            ok = epine(t)[0][0] != '?'
+            # (--higher-order : ?f t... peut conclure, ?f := une lambda ; essai hors motif, incomplet)
+            ok = epine(t)[0][0] != '?' or (ORDRE_SUP[0] and t[0] == 'a')
         if ok:
             res.append((list(premisses), t))
         if t[0] != 'a':
@@ -366,6 +401,8 @@ def apparait(v, t, s):
 
 def unifie(a, b, s):
     """Renvoie la substitution etendue (nouveau dictionnaire) ou None."""
+    if ORDRE_SUP[0]:
+        return unifie_os(a, b, s)
     a, b = marche(a, s), marche(b, s)
     if a == b:
         return s
@@ -384,10 +421,242 @@ def unifie(a, b, s):
     return s
 
 def resout(t, s):
+    if ORDRE_SUP[0]:
+        return resout_os(t, s)
+    return resout_po(t, s)
+
+def resout_po(t, s):
     t = marche(t, s)
     if t[0] in ('?', 'v', 's'):
         return t
-    return (t[0],) + tuple(resout(u, s) for u in t[1:])
+    return (t[0],) + tuple(resout_po(u, s) for u in t[1:])
+
+# ---------------------------------------------------------------- ordre superieur (--higher-order)
+# Unification des motifs de Miller, avec beta-reduction apres substitution. Les termes sont en indices de
+# De Bruijn ('v', i), i >= 1 ; une variable logique ('?', n) ne recoit jamais un terme contenant un indice
+# libre (elle est close pour les lieurs du terme). Sous k lieurs, un motif est ?F x1 ... xn, xi indices
+# distincts des k lieurs locaux : ?F =?= t a pour solution la plus generale ?F := ^x1 ... ^xn t (les xi
+# deviennent les nouveaux lieurs ; un autre indice local dans t : pas de solution, ou elagage necessaire
+# sous une variable : cas non traite, marque INCOMPLET). Lambda contre non-lambda : eta-dilatation. Hors
+# motif (?F applique a autre chose que des indices locaux distincts) : unification du premier ordre sur la
+# structure de l'application, comme sans l'option (MP de safe_logic.prf : ?p ?q), marquee INCOMPLET (les
+# autres solutions, comme ?F := ^x t, sont perdues). Une conclusion de clause ?f t... est permise. Les termes resolus sont en forme normale beta-eta (resout_os), comme les buts et les axiomes.
+# Le "non" n'est plus definitif si un cas incomplet a ete rencontre (INCOMPLET).
+ORDRE_SUP = [False]
+INCOMPLET = [False]
+PAS_OS = 100000                 # etapes de beta-reduction au plus par normalisation
+FRAIS_OS = [10 ** 9]            # variables creees par l'unification (elagage) : au-dela des autres
+
+class SansFormeNormale(Exception):
+    pass
+
+def decale(t, d, c=0):
+    """Ajoute d aux indices libres de t (superieurs a c)."""
+    k = t[0]
+    if k == 'v':
+        return ('v', t[1] + d) if t[1] > c else t
+    if k in ('s', '?'):
+        return t
+    if k == 'l':
+        return ('l', decale(t[1], d, c + 1))
+    return (k,) + tuple(decale(u, d, c) for u in t[1:])
+
+def substitue(t, j, u):
+    """t avec u a la place de l'indice j (u vu au niveau du lieur supprime) ; indices > j diminues de 1."""
+    k = t[0]
+    if k == 'v':
+        i = t[1]
+        if i == j:
+            return decale(u, j - 1) if j > 1 else u
+        return ('v', i - 1) if i > j else t
+    if k in ('s', '?'):
+        return t
+    if k == 'l':
+        return ('l', substitue(t[1], j + 1, u))
+    return (k,) + tuple(substitue(x, j, u) for x in t[1:])
+
+def libre(t, j):
+    """L'indice j est-il libre dans t ?"""
+    k = t[0]
+    if k == 'v':
+        return t[1] == j
+    if k in ('s', '?'):
+        return False
+    if k == 'l':
+        return libre(t[1], j + 1)
+    return any(libre(u, j) for u in t[1:])
+
+def contient_l(t):
+    if t[0] == 'l':
+        return True
+    return t[0] not in ('v', 's', '?') and any(contient_l(u) for u in t[1:])
+
+def nf_os(t, pas=None):
+    """Forme normale beta-eta (ordre normal) ; SansFormeNormale au-dela de PAS_OS etapes."""
+    if pas is None:
+        if not contient_l(t):
+            return t
+        pas = [PAS_OS]
+    k = t[0]
+    if k == 'a':
+        f = nf_os(t[1], pas)
+        if f[0] == 'l':
+            pas[0] -= 1
+            if pas[0] < 0:
+                raise SansFormeNormale()
+            return nf_os(substitue(f[1], 1, t[2]), pas)
+        return ('a', f, nf_os(t[2], pas))
+    if k == 'l':
+        b = nf_os(t[1], pas)
+        if b[0] == 'a' and b[2] == ('v', 1) and not libre(b[1], 1):
+            return decale(b[1], -1)              # eta
+        return ('l', b)
+    if k in ('v', 's', '?'):
+        return t
+    return (k,) + tuple(nf_os(u, pas) for u in t[1:])
+
+def resout_os(t, s):
+    t2 = resout_po(t, s)
+    try:
+        return nf_os(t2)
+    except SansFormeNormale:
+        INCOMPLET[0] = True
+        return t2
+
+def tete_os(t, s):
+    """t avec sa tete resolue : tant que la tete est une variable liee, elle est remplacee et le terme
+    beta-reduit (forme normale de tete suffisante pour comparer les tetes)."""
+    while True:
+        h, args = epine(t)
+        if h[0] != '?' or h[1] not in s:
+            return t
+        u = recompose(s[h[1]], args)
+        t = nf_os(u) if args and s[h[1]][0] == 'l' else u
+
+def motif(args, k):
+    """Les arguments sont-ils des indices distincts des k lieurs locaux ? Renvoie leurs numeros ou None."""
+    vus = []
+    for a in args:
+        if a[0] != 'v' or a[1] > k or a[1] in vus:
+            return None
+        vus.append(a[1])
+    return vus
+
+def abstrait_motif(t, vus, k, F):
+    """Corps de la solution ^x1 ... ^xn t de ?F x1 ... xn =?= t (t resolu, sous k lieurs locaux) : les
+    indices locaux de vus deviennent les n nouveaux lieurs ; None si un autre indice local apparait ou si
+    ?F apparait (test d'occurrence)."""
+    n = len(vus)
+    def va(u, c, sous_var):
+        kk = u[0]
+        if kk == 'v':
+            i = u[1]
+            if i <= c:
+                return u                          # lie dans t
+            j = i - c                             # lieur local j (1 = le plus proche)
+            if j in vus:
+                return ('v', c + n - vus.index(j))
+            if sous_var:
+                INCOMPLET[0] = True               # elagage necessaire : non traite
+            return None
+        if kk == 's':
+            return u
+        if kk == '?':
+            if u[1] == F:
+                if sous_var:
+                    INCOMPLET[0] = True
+                return None
+            return u
+        if kk == 'l':
+            b = va(u[1], c + 1, sous_var)
+            return None if b is None else ('l', b)
+        if kk == 'a':
+            sv = sous_var or epine(u)[0][0] == '?'
+            f = va(u[1], c, sous_var)
+            if f is None:
+                return None
+            x = va(u[2], c, sv)
+            return None if x is None else ('a', f, x)
+        parts = [va(x, c, sous_var) for x in u[1:]]
+        return None if any(x is None for x in parts) else (kk,) + tuple(parts)
+    return va(t, 0, False)
+
+def lie(F, n, corps, s):
+    sol = corps
+    for _ in range(n):
+        sol = ('l', sol)
+    try:
+        sol = nf_os(sol)
+    except SansFormeNormale:
+        INCOMPLET[0] = True
+        return None
+    s2 = dict(s); s2[F] = sol
+    return s2
+
+def flexible(F, vus, t, s, k):
+    """?F x1 ... xn (motif, vus) =?= t sous k lieurs locaux."""
+    h, args = epine(t)
+    if h[0] == '?':
+        vus2 = motif(args, k)
+        if h[1] == F:
+            if vus2 == vus:
+                return s
+            if vus2 is None:
+                INCOMPLET[0] = True; return None
+            # elagage : ?F x... = ?F y... -> ?F := ^... ?H (positions egales)
+            H = FRAIS_OS[0]; FRAIS_OS[0] += 1
+            n = len(vus)
+            garde = [('v', n - p) for p in range(n) if vus[p] == vus2[p]]
+            return lie(F, n, recompose(('?', H), garde), s)
+        if vus2 is not None and not set(vus2) <= set(vus):
+            # ?F x... = ?G y... avec des y hors des x : ?F := ^x... ?H z..., ?G := ^y... ?H z... (z commun)
+            H = FRAIS_OS[0]; FRAIS_OS[0] += 1
+            commun = [j for j in vus if j in vus2]
+            n, m = len(vus), len(vus2)
+            s = lie(F, n, recompose(('?', H), [('v', n - vus.index(j)) for j in commun]), s)
+            return None if s is None else lie(h[1], m, recompose(('?', H), [('v', m - vus2.index(j)) for j in commun]), s)
+    corps = abstrait_motif(resout_os(t, s), vus, k, F)
+    if corps is None:
+        return None
+    return lie(F, len(vus), corps, s)
+
+def unifie_os(a, b, s, k=0):
+    """Unification d'ordre superieur (motifs de Miller) de a et b sous k lieurs locaux."""
+    try:
+        a, b = tete_os(a, s), tete_os(b, s)
+    except SansFormeNormale:
+        INCOMPLET[0] = True
+        return None
+    if a == b:
+        return s
+    if a[0] == 'l' and b[0] == 'l':
+        return unifie_os(a[1], b[1], s, k + 1)
+    if a[0] == 'l':
+        return unifie_os(a[1], ('a', decale(b, 1), ('v', 1)), s, k + 1)
+    if b[0] == 'l':
+        return unifie_os(('a', decale(a, 1), ('v', 1)), b[1], s, k + 1)
+    ha, aa = epine(a)
+    hb, ab = epine(b)
+    for (h, args, t) in ((ha, aa, b), (hb, ab, a)):
+        if h[0] == '?':
+            vus = motif(args, k)
+            if vus is not None:
+                return flexible(h[1], vus, t, s, k)
+    if ha[0] == '?' or hb[0] == '?':
+        # hors motif : structure de l'application (premier ordre) ; d'autres solutions (?F := ^x t,
+        # projections) sont perdues : le "non" n'est plus definitif
+        INCOMPLET[0] = True
+        if a[0] == 'a' and b[0] == 'a':
+            s = unifie_os(a[1], b[1], s, k)
+            return None if s is None else unifie_os(a[2], b[2], s, k)
+        return None
+    if a[0] != b[0] or a[0] in ('v', 's'):
+        return None
+    for u, v in zip(a[1:], b[1:]):
+        s = unifie_os(u, v, s, k)
+        if s is None:
+            return None
+    return s
 
 def canonique(t, noms):
     """Renomme les variables dans l'ordre d'apparition (0, 1, ...) en completant le dictionnaire noms :
@@ -469,17 +738,19 @@ def prof_but(t):
     t = deballe(t)[0]
     return max([prof_terme(a) for a in epine(t)[1]] or [0])
 
-def abstrait(t, d, frais):
+def abstrait(t, d, frais, k=0):
     """Generalise t en un terme de profondeur au plus d : les sous-termes qui depasseraient sont
-    remplaces par des variables fraiches."""
+    remplaces par des variables fraiches. Sous k lieurs (--higher-order), un sous-terme contenant des
+    indices locaux devient le motif ?G x... (une variable seule ne peut pas les contenir)."""
     h, args = epine(t)
     if not args and h[0] != 'l' and d >= 1:
         return t                      # symbole ou variable : profondeur 1
     if d <= 1:
-        return ('?', frais(1))
+        locaux = [j for j in range(1, k + 1) if libre(t, j)]
+        return recompose(('?', frais(1)), [('v', j) for j in locaux])
     if h[0] == 'l':
-        h = ('l', abstrait(h[1], d - 1, frais))
-    return recompose(h, [abstrait(a, d - 1, frais) for a in args])
+        h = ('l', abstrait(h[1], d - 1, frais, k + 1))
+    return recompose(h, [abstrait(a, d - 1, frais, k) for a in args])
 
 # ---------------------------------------------------------------- tabulation
 def map_arbre(f, arbre):
@@ -871,6 +1142,10 @@ class Tabulation:
                     return reps, False, self.message_ecartees(passes)
                 if self.avant_incomplet:
                     return reps, False, self.avant_incomplet
+                if ORDRE_SUP[0] and INCOMPLET[0]:
+                    return reps, False, ('tabling complete, but higher-order unification incomplete'
+                                         ' (non-pattern case): %d calls, %d answers, %d passes'
+                                         % (len(self.table), self.nb_reponses, passes))
                 return reps, True, ('tabling complete: %d calls, %d answers, %d passes'
                                     % (len(self.table), self.nb_reponses, passes))
 
@@ -909,6 +1184,10 @@ class Tabulation:
                     return None, 'no proof found (%s)' % self.message_ecartees(passes)
                 if self.avant_incomplet:
                     return None, 'no proof found (%s)' % self.avant_incomplet
+                if ORDRE_SUP[0] and INCOMPLET[0]:
+                    return None, ('no proof found (tabling complete, but higher-order unification incomplete'
+                                  ' (non-pattern case): %d calls, %d answers, %d passes)'
+                                  % (len(self.table), self.nb_reponses, passes))
                 return None, ('no proof (tabling complete: %d calls, %d answers, %d passes)'
                               % (len(self.table), self.nb_reponses, passes))
 
@@ -1024,6 +1303,8 @@ def cherche(clauses, l, prof_max=20, trace=False):
         for s, arbre in r.prouve(l, {}, prof, []):
             return texte_preuve(arbre, s), prof
         if not r.limite_atteinte:
+            if ORDRE_SUP[0] and INCOMPLET[0]:
+                return None, 'no proof found (higher-order unification incomplete, depth %d)' % prof
             return None, 'no proof (search space exhausted at depth %d)' % prof
     return None, 'no proof found up to depth %d' % prof_max
 
@@ -1360,7 +1641,8 @@ def options_defaut():
     return {'prof': 20, 'pl': None, 'trace': False, 'id': False, 'max': 100000, 'court': False,
             'write': None, 'ecrits': [], 'share': False, 'lemmes': '',
             'why': False, 'prof_termes': None, 'exclus': frozenset(), 'avant': (),
-            'max_avant': 5000, 'lemma': None, 'library': None, 'generalize': [], 'simp': False}
+            'max_avant': 5000, 'lemma': None, 'library': None, 'generalize': [], 'simp': False,
+            'ordre_sup': False}
 
 def main(argv):
     args, opts, i = [], options_defaut(), 0
@@ -1372,6 +1654,7 @@ def main(argv):
         elif argv[i] == '--write': opts['write'] = argv[i + 1]; i += 2
         elif argv[i] == '--share': opts['share'] = True; i += 1
         elif argv[i] == '--simp': opts['simp'] = True; i += 1
+        elif argv[i] == '--higher-order': opts['ordre_sup'] = True; i += 1
         elif argv[i] == '--why': opts['why'] = True; i += 1
         elif argv[i] == '--term-depth': opts['prof_termes'] = int(argv[i + 1]); i += 2
         elif argv[i] == '--exclude': opts['exclus'] = frozenset(x for x in argv[i + 1].split(',') if x); i += 2
@@ -1384,10 +1667,17 @@ def main(argv):
         elif argv[i] == '--generalize': opts['generalize'] = [x for x in argv[i + 1].split(',') if x]; i += 2
         else: args.append(argv[i]); i += 1
     if len(args) < 2:
-        print('usage: python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--simp] [--trace] [--max N] [--shortest] [--share] [--why] [--term-depth N] [--exclude S1,S2,...] [--forward P1,P2,... [--forward-max N]] [--write OUT.prf] [--library LIB.prf [--lemma NAME [--generalize C1,C2,...]]] [--id [--depth N]]'); return 2
+        print('usage: python3 backward_chaining.py FILE.prf "l" ["r"] [--pl PATH_TO_PL] [--simp] [--higher-order] [--trace] [--max N] [--shortest] [--share] [--why] [--term-depth N] [--exclude S1,S2,...] [--forward P1,P2,... [--forward-max N]] [--write OUT.prf] [--library LIB.prf [--lemma NAME [--generalize C1,C2,...]]] [--id [--depth N]]'); return 2
     return recherche_preuve(args[0], args[1], args[2] if len(args) > 2 else '[*]', opts).code
 
 def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
+    """Comme recherche_preuve_os ; --higher-order ne vaut que pour cet appel."""
+    try:
+        return recherche_preuve_os(fichier, l_txt, r_txt, opts)
+    finally:
+        ORDRE_SUP[0] = False
+
+def recherche_preuve_os(fichier, l_txt, r_txt='[*]', opts=None):
     """Cherche une preuve de l = r (ou les reponses d'un but a variables) avec les axiomes du script fichier,
     affiche comme le programme et renvoie un Resultat. opts : options (celles qui manquent : par defaut)."""
     o = options_defaut()
@@ -1395,6 +1685,9 @@ def recherche_preuve(fichier, l_txt, r_txt='[*]', opts=None):
     opts, res = o, Resultat()
     if opts['write'] and os.path.exists(opts['write']) and os.path.samefile(opts['write'], fichier):
         print('--write: the output file must differ from the input script'); return res.fin(2)
+    ORDRE_SUP[0], INCOMPLET[0] = opts['ordre_sup'], False
+    if opts['ordre_sup'] and opts['simp']:
+        print('--higher-order and --simp cannot be combined'); return res.fin(2)
     erreur = prepare_bibliotheque(fichier, opts, l_txt, r_txt)
     if erreur:
         print(erreur); return res.fin(2)

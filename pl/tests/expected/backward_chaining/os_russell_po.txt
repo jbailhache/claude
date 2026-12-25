@@ -1,0 +1,8 @@
+axiom ignored (a lambda term such as [*] in the clause, as in imp [*] = [*]): R
+axiom ignored (a lambda term such as [*] in the clause, as in imp [*] = [*]): Dist
+axiom ignored (a lambda term such as [*] in the clause, as in imp [*] = [*]): Swap
+axiom ignored (a lambda term such as [*] in the clause, as in imp [*] = [*]): Rxy
+axiom ignored (a lambda term such as [*] in the clause, as in imp [*] = [*]): W
+axiom ignored (a lambda term such as [*] in the clause, as in imp [*] = [*]): Esc
+no proof (tabling complete: 2 calls, 0 answers, 2 passes)
+exit code: 1

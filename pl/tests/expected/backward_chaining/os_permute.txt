@@ -1,0 +1,4 @@
+proof (depth 2, 1 passes): $(Rxy (all [all [r * '*]]) ; Swap r)
+faith check: ok
+pl check: ok
+exit code: 0

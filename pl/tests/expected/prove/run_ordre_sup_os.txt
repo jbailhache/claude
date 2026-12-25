@@ -1,0 +1,7 @@
+attempt 1/1: python3 backward_chaining.py ../tests/scripts/axioms_ordre_sup.prf "all (^y (all (^x (r x y))))" --higher-order --pl PL
+  -> proof found
+proof (depth 2, 1 passes): $(Rxy (all [all [r * '*]]) ; Swap r)
+faith check: ok
+pl check: ok
+proof found by attempt 1: python3 backward_chaining.py ../tests/scripts/axioms_ordre_sup.prf "all (^y (all (^x (r x y))))" --higher-order --pl PL
+exit code: 0

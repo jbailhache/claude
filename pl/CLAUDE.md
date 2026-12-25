@@ -417,6 +417,29 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `lem pv_lu`/`pv_plan` (`inv_mul` de la bibliothèque : `simp.py` à l'essai 1, même preuve). Script
   `tests/scripts/axioms_simp_mixte.prf` ; 11 cas `sp` (attendus `tests/expected/simp/`, dont `ecrit.prf`), 3 `eqs`,
   4 `bc`, 2 `fc`, 4 `pv`/`pvr` `simp*`. Guide : `docs/simp.md`, `docs/simp_fr.md`.
+  Ordre supérieur (demande de l'auteur : unification de Miller, bêta-réduction, compteur) : `backward_chaining.py
+  --higher-order` (`ORDRE_SUP`, remis à faux après chaque `recherche_preuve`) : `unifie` → `unifie_os` (motifs de
+  Miller sous k lieurs : `?F x1 … xn`, xi indices locaux distincts, solution `^x1 … ^xn t` ; autre indice local :
+  pas de solution ; êta-dilatation lambda contre non-lambda ; élagage `?F x… = ?F y…` et intersection pour deux
+  variables, variables fraîches `FRAIS_OS` ≥ 10⁹), `resout` → `resout_os` (forme normale βη, `nf_os`, borne
+  `PAS_OS`) ; hors motif (`?F a`, `?f ?t`, `?F x x`) : unification structurelle comme sans l'option (MP de
+  `safe_logic.prf`), marquée `INCOMPLET` (« non » et liste de réponses non définitifs, message « higher-order
+  unification incomplete (non-pattern case) ») ; conclusion `?f t…` permise ; clause ignorée seulement pour `[*]` sous
+  une application (`contient_ident`) ; `--term-depth` : sous un lieur, sous-terme à indices locaux généralisé en motif
+  `?G x…`. Incompatible avec `--simp` (code 2) ; pas dans `forward_chaining.py`. Sans l'option, `Comp ^t ^f (f t (in t
+  (set f)) = [*])` donne un « non » définitif faux pour `in a R` (prémisse non réduite ; mode du premier ordre
+  inchangé). `scripts/axioms_seq_ho.prf` : calcul de `axioms_seq_quant.prf` en syntaxe d'ordre supérieur
+  (`all (^x (p x))`, instance `f t`), variables propres `par n` par compteur (`sq n G D`, comme Peano), candidates
+  `cand` (termes clos des atomes, quantificateur ouvert par la constante `o`, `cl` sans `o`) ; plus de `sub`, `v z`,
+  `ce f` ; mêmes verdicts que `axioms_seq_quant.prf` sans `--term-depth` (0,07 à 1 s ; `deux` 1 s) ; sans l'option,
+  `distr` : « non » définitif faux. `prove.py` : axiomes d'ordre supérieur (`bc.clause_ordre_superieur` : variable
+  appliquée dans un argument, prémisse par prémisse, ou lambda contenant une variable ; lambda close = constante)
+  → essais du chaînage arrière avec `--higher-order`, chaînage avant retiré ; seuls `axioms_seq_ho.prf` et
+  `axioms_ordre_sup.prf` détectés. Tests : `tests/scripts/axioms_ordre_sup.prf` (10 cas `bc os_*`), 11 cas `bc seqho_*`,
+  `tests/scripts/ordre_sup.py` (12 paires, attendu `tests/expected/backward_chaining/ordre_sup_unification.txt`), `pv
+  ordre_sup`, `pvr run_ordre_sup` (essai 4 : l'exclusion de `a` gêne), `pvr run_ordre_sup_os` ; `prove axioms` : ligne
+  de `axioms_seq_ho.prf` ajoutée. Preuves vérifiées par pl-v12 à pl-v15. Guide : `docs/higher_order.md`,
+  `docs/higher_order_fr.md`.
   `prove_eval.py` : les affectations du fichier de tests (`Q=…`, `PZ="…"; PT="…"`, `SG=…`) sont maintenant suivies
   (`affecte` ; avant, `$Q` des scripts de séquents restait tel quel : 53 buts illisibles comptés « 0 → 1 ») ; valeurs
   fixes de `VARIABLES` (`T`, `ROOT`, `TMP`…) gardées. 176 buts : 0 → 0 : 118, 0 → 1 : 4 (séquents testés à
