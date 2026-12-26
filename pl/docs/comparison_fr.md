@@ -13,10 +13,20 @@ langages :
 - `scripts/id_shallow.dk` (Dedukti, implication par réécriture, non vérifié).
 
 `scripts/hyp.mm` montre les hypothèses de Metamath (`$e` dans un bloc `${ $}`) : les règles `a1i` et `syl`
-sont démontrées, puis `syl` est utilisée deux fois (vérifié à la main). Son pendant `scripts/hyp.prf` (vérifié
-par pl-v15 et faith) démontre `a1i` comme schéma de clause scellé `A1I`, mais pas `syl` : enchaîner des règles
-sous des hypothèses ouvertes ne se dérive pas équationnellement ; `syl` est donc démontrée pour des hypothèses
-données en axiomes sur des constantes, et réécrite pour `chain`.
+sont démontrées, puis `syl` est utilisée deux fois (vérifié à la main). Il a deux pendants en Proof Logic, tous
+deux vérifiés par pl-v15 et faith :
+- `scripts/hyp.prf` écrit une règle comme une clause, comme le modus ponens (`thm H (thm C) = [*]`). `a1i` est
+  démontrée comme schéma de clause scellé `A1I`, parce que K décharge son hypothèse. `syl` ne se démontre pas
+  comme une clause : enchaîner des règles sous des hypothèses ouvertes demande un raisonnement par cas sur
+  `thm x`, que la logique équationnelle ne dérive pas. `syl` est donc démontrée pour des hypothèses données en
+  axiomes sur des constantes, et réécrite pour `chain`.
+- `scripts/hyp_schema.prf` (de l'auteur) écrit `syl` comme un **schéma de démonstration**, une lambda sur les
+  preuves de ses hypothèses et sur ses formules, `& schemaSYL ^H1 ^H2 ^p ^q ^r (…)`, et l'instancie avec `@` :
+  `@(schemaSYL Hyp1 Hyp2 P Q R)`. `@` réduit la preuve avant d'en calculer la conclusion, donc chaque instance
+  est vérifiée avec les vraies hypothèses. La preuve de `syl` est écrite une fois et réutilisée : `chain` est
+  `@(schemaSYL ImpPR Hyp3 P R S)`, avec `ImpPR` la première instance. De mauvaises hypothèses donnent un terme
+  bloqué, pas un théorème faux. Avec `$` au lieu de `@`, l'instance est bloquée elle aussi, parce que la
+  conclusion de l'abstraction a été calculée une seule fois, sur les indices de De Bruijn.
 Schémas, typage `wff` et gardes sont comparés dans [wff_vs_guards_fr.md](wff_vs_guards_fr.md).
 
 ## Metamath
@@ -69,6 +79,9 @@ Schémas, typage `wff` et gardes sont comparés dans [wff_vs_guards_fr.md](wff_v
   compréhension `set f` est directe. C'est maintenant aussi exploitable par la recherche (`--higher-order`).
 - **Une logique libre** : propositionnelle, séquents, Peano, ensembles, types simples, toutes écrites comme des
   clauses.
+- **Des règles dérivées comme des fonctions**, à la manière de LCF : un schéma de démonstration à hypothèses,
+  instancié avec `@`, produit une preuve que le noyau vérifie. Quels que soient les arguments, on obtient un
+  théorème des axiomes passés, ou un terme bloqué (`hyp_schema.prf`).
 - **Une recherche de preuve outillée et extérieure au noyau** : chaînages arrière et avant, réécriture, complétion,
   clôture par congruence, simp, ordre supérieur, `prove.py`. Chaque preuve trouvée est revérifiée par faith et pl.
   Metamath et Dedukti ont des outils externes, mais pas d'ensemble intégré comparable.
@@ -80,12 +93,21 @@ Schémas, typage `wff` et gardes sont comparés dans [wff_vs_guards_fr.md](wff_v
 - **La vérification peut ne pas terminer**, et son résultat dépend d'heuristiques d'arrêt (`-f`, `-p`, détection
   de boucle). `contrad_sans_barres.prf` conclut par défaut mais ne termine pas avec `-f`. Ni Metamath ni Dedukti
   n'ont ce défaut (pour Dedukti, sous réserve que les règles terminent).
-- **Pas d'énoncés déclarés, pas d'hypothèses, pas d'opacité.** La conclusion est toujours recalculée, et `|` ne
-  fait que la contrôler. Un « théorème à hypothèses » écrit comme une lambda n'a pas d'énoncé : les noms des
-  variables liées n'existent que pour la lecture, le noyau voit des indices de De Bruijn, dont la conclusion est
-  l'indice lui-même (`'* = '*`). `^h ^k (h ; k)` est donc lu `[['* ; *]]`, le `;` est bloqué (`'*` et `*`
-  diffèrent), et il conclut `[['* ; *]] = [['* ; *]]` ; avec `A1 (f a = g a)`, `A2 (g a = h a)`, `$(T A1 A2)`
-  conclut `f a ; g a = g a ; h a`, et non `f a = h a`.
+- **Des hypothèses sans énoncé.** Les règles à hypothèses peuvent s'écrire comme des schémas de démonstration
+  utilisés avec `@`, mais elles diffèrent des `$e` de Metamath sur trois points :
+  - Le schéma n'a pas d'énoncé propre : ce qu'il démontre n'est connu que pour une instance. Sa conclusion est
+    calculée sur les indices de De Bruijn, et les noms des variables liées n'existent que pour la lecture :
+    `^h ^k (h ; k)` est donc lu `[['* ; *]]`, le `;` est bloqué, et il conclut `[['* ; *]] = [['* ; *]]`.
+  - Chaque instance revérifie toute la preuve développée, schémas imbriqués compris, alors que Metamath vérifie
+    `syl` une seule fois.
+  - Un mauvais usage passe inaperçu : il donne un terme bloqué, pas une erreur, sauf si une assertion énonce le
+    résultat attendu.
+
+  L'opacité existe pour une preuve sans hypothèses : `|| S P` vérifie P, puis se lit comme l'axiome S. Une
+  instance vérifiée peut être scellée (`& ImpPR (|| ([*] = thm (imp P R)) @(schemaSYL Hyp1 Hyp2 P Q R)).`), mais
+  pas un schéma à hypothèses. Par ailleurs, dans pl, `^x N`, où N est un nom déjà défini qui contient le symbole
+  x, abstrait x à l'intérieur de N, axiomes compris, ce qui change un axiome sur x en schéma (faith ne le fait
+  pas) : `hyp_schema.prf` l'évite en utilisant des symboles distincts pour les variables et pour les valeurs.
 - **L'orientation implicite de `;`** : les quatre cas d'appariement sont commodes, mais le sens d'une égalité n'est
   pas visible à la lecture (l'assertion de `id.prf` est `[*] = thm (imp p p)`).
 - **Pas de bibliothèque**, une seule famille d'implémentations, et des extensions de pl-v12 non décrites dans le
@@ -100,14 +122,16 @@ Schémas, typage `wff` et gardes sont comparés dans [wff_vs_guards_fr.md](wff_v
 | Terminaison de la vérification | toujours | si les règles terminent | non garantie, heuristiques |
 | Calcul | aucun | réécriture | β/η et transitivité |
 | Lieurs | `$d` | HOAS typé | HOAS sans types |
-| Énoncés, hypothèses, opacité | oui, oui, oui | oui, oui (λ), `thm` | non, non, non |
+| Énoncés, hypothèses, opacité | oui, oui, oui | oui, oui (λ), `thm` | par assertion (`\| S P`), schémas de démonstration avec `@` (sans énoncé, vérifiés à chaque usage), scellement `\|\| S P` (sans hypothèses) |
 | Concision des preuves | faible | bonne | bonne |
 | Bibliothèque | très grande | traductions | aucune |
 | Recherche de preuve intégrée | outils externes | outils externes | prototypes intégrés, revérifiés |
 
 **Ce que Proof Logic pourrait emprunter** :
-- À Metamath, les énoncés déclarés, les hypothèses et le scellement. Cela corrigerait à la fois le coût de la
-  revérification et l'absence d'énoncé.
+- À Metamath, les énoncés déclarés pour les règles à hypothèses : un énoncé fait d'hypothèses et d'une conclusion,
+  vérifié une fois pour le schéma, puis utilisé à chaque instance sans revérifier la preuve. Le scellement existe
+  déjà pour les preuves sans hypothèses (`|| S P`), et les schémas de démonstration avec `@` permettent déjà de
+  réutiliser des règles. Ce qui manque, c'est un énoncé pour un schéma, vérifié une seule fois.
 - À Dedukti, l'idée que le calcul autorisé doit être justifié à part. Pour Proof Logic, cela voudrait dire
   mécaniser l'argument de cohérence, ou donner une condition syntaxique suffisante sur les scripts. C'est son point
   le plus faible.

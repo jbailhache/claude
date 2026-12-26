@@ -12,10 +12,19 @@ The same theorem, `p → p` in the Hilbert system (axioms K and S, modus ponens)
 - `scripts/id_shallow.dk` (Dedukti, implication by rewriting, not checked).
 
 `scripts/hyp.mm` shows Metamath hypotheses (`$e` in a `${ $}` block): the rules `a1i` and `syl` are
-proved, then `syl` is used twice (checked by hand). Its counterpart `scripts/hyp.prf` (checked by pl-v15 and
-faith) proves `a1i` as a sealed clause schema `A1I`, but not `syl`: chaining rules under open hypotheses is not
-derivable equationally, so `syl` is proved for hypotheses given as axioms on constants, and written again for
-`chain`.
+proved, then `syl` is used twice (checked by hand). It has two counterparts in Proof Logic, both checked by
+pl-v15 and faith:
+- `scripts/hyp.prf` writes a rule as a clause, like modus ponens (`thm H (thm C) = [*]`). `a1i` is proved as a
+  sealed clause schema `A1I`, because K discharges its hypothesis. `syl` cannot be proved as a clause: chaining
+  rules under open hypotheses needs a case analysis on `thm x`, which equational logic does not derive. So `syl`
+  is proved for hypotheses given as axioms on constants, and written again for `chain`.
+- `scripts/hyp_schema.prf` (by the author) writes `syl` as a **schema of proof**, a lambda over the proofs of its
+  hypotheses and over its formulas, `& schemaSYL ^H1 ^H2 ^p ^q ^r (…)`, and instantiates it with `@`:
+  `@(schemaSYL Hyp1 Hyp2 P Q R)`. `@` reduces the proof before its conclusion is computed, so each instance is
+  checked with the actual hypotheses. The proof of `syl` is written once and reused: `chain` is
+  `@(schemaSYL ImpPR Hyp3 P R S)`, with `ImpPR` the first instance. Wrong hypotheses give a blocked term, not a
+  false theorem. With `$` instead of `@`, the instance is blocked too, because the conclusion of the abstraction
+  was computed once, on De Bruijn indices.
 Schemas, `wff` typing and guards are compared in [wff_vs_guards.md](wff_vs_guards.md).
 
 ## Metamath
@@ -63,6 +72,9 @@ Schemas, `wff` typing and guards are compared in [wff_vs_guards.md](wff_vs_guard
 - **Untyped, with lambdas**: as in Dedukti, quantifiers are written in HOAS (`all (^x (p x))`), and comprehension
   `set f` is direct. The search can now use it too (`--higher-order`).
 - **A free choice of logic**: propositional, sequents, Peano, sets, simple types, all written as clauses.
+- **Derived rules as functions**, in the style of LCF: a schema of proof with hypotheses, instantiated with `@`,
+  produces a proof that the kernel checks. Whatever the arguments, the result is a theorem of the axioms passed,
+  or a blocked term (`hyp_schema.prf`).
 - **A proof search toolset outside the kernel**: backward and forward chaining, rewriting, completion, congruence
   closure, simp, higher order, `prove.py`. Every proof found is checked again by faith and pl. Metamath and Dedukti
   have external tools, but no comparable integrated set.
@@ -74,12 +86,20 @@ Schemas, `wff` typing and guards are compared in [wff_vs_guards.md](wff_vs_guard
 - **Checking may not terminate**, and its result depends on stopping heuristics (`-f`, `-p`, loop detection).
   `contrad_sans_barres.prf` concludes by default but does not terminate with `-f`. Neither Metamath nor Dedukti has
   this defect (for Dedukti, provided the rules terminate).
-- **No declared statements, no hypotheses, no opacity.** The conclusion is always computed again, and `|` only
-  checks it. A "theorem with hypotheses" written as a lambda has no statement: the names of bound variables
-  exist only for the reader, and the kernel sees De Bruijn indices, whose conclusion is the index itself
-  (`'* = '*`). So `^h ^k (h ; k)` is read as `[['* ; *]]`, the `;` is blocked (`'*` and `*` differ), and it
-  concludes `[['* ; *]] = [['* ; *]]`; with `A1 (f a = g a)`, `A2 (g a = h a)`, `$(T A1 A2)` concludes
-  `f a ; g a = g a ; h a`, not `f a = h a`.
+- **Hypotheses without statements.** Rules with hypotheses can be written as schemas of proof used with `@`,
+  but they differ from Metamath's `$e` in three ways:
+  - The schema has no statement of its own: what it proves is known only for an instance. Its conclusion is
+    computed on De Bruijn indices, and the names of bound variables exist only for the reader, so
+    `^h ^k (h ; k)` is read as `[['* ; *]]`, the `;` is blocked, and it concludes `[['* ; *]] = [['* ; *]]`.
+  - Each instance checks the whole expanded proof again, nested schemas included, whereas Metamath checks `syl`
+    once.
+  - A misuse is silent: it gives a blocked term, not an error, unless an assertion states the expected result.
+
+  Opacity exists for a proof without hypotheses: `|| S P` checks P and then reads as the axiom S. A checked
+  instance can be sealed (`& ImpPR (|| ([*] = thm (imp P R)) @(schemaSYL Hyp1 Hyp2 P Q R)).`), but a schema with
+  hypotheses cannot. Also, in pl, `^x N`, where N is an already defined name that contains the symbol x,
+  abstracts x inside N, axioms included, which turns an axiom about x into a schema (faith does not do this):
+  `hyp_schema.prf` avoids it by using distinct symbols for the variables and for the values.
 - **The implicit orientation of `;`**: the four matching cases are convenient, but the direction of an equality is
   not visible when reading (the assertion of `id.prf` is `[*] = thm (imp p p)`).
 - **No library**, a single family of implementations, and extensions of pl-v12 not described in the report
@@ -94,14 +114,16 @@ Schemas, `wff` typing and guards are compared in [wff_vs_guards.md](wff_vs_guard
 | Termination of checking | always | if the rules terminate | not guaranteed, heuristics |
 | Computation | none | rewriting | β/η and transitivity |
 | Binders | `$d` | typed HOAS | untyped HOAS |
-| Statements, hypotheses, opacity | yes, yes, yes | yes, yes (λ), `thm` | no, no, no |
+| Statements, hypotheses, opacity | yes, yes, yes | yes, yes (λ), `thm` | by assertion (`\| S P`), schemas of proof with `@` (no statement, checked at each use), sealing `\|\| S P` (without hypotheses) |
 | Conciseness of proofs | low | good | good |
 | Library | very large | translations | none |
 | Integrated proof search | external tools | external tools | integrated prototypes, rechecked |
 
 **What Proof Logic could borrow**:
-- From Metamath, declared statements, hypotheses and sealing. This would fix both the cost of checking again and
-  the lack of a statement.
+- From Metamath, declared statements for rules with hypotheses: a statement made of hypotheses and a conclusion,
+  checked once for the schema, then used at each instance without checking the proof again. Sealing already
+  exists for proofs without hypotheses (`|| S P`), and schemas of proof with `@` already allow rules to be
+  reused. What is missing is a statement for a schema, and checking it only once.
 - From Dedukti, the idea that the allowed computation must be justified separately. For Proof Logic, this would
   mean mechanizing the consistency argument, or giving a sufficient syntactic condition on scripts. It is its
   weakest point.
