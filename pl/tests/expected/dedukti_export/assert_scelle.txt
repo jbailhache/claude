@@ -1,0 +1,7 @@
+assert_scelle.dk: 10 symbols, 5 axioms, 15 theorems
+  axiom ax1: f a = g a
+  axiom ax2: g a = h a
+  axiom ax3: thm (imp '* (imp * '*)) = [*] (schema over 2 terms)
+  axiom ax4: * = c (schema over 1 term)
+  axiom ax5: d = c
+exit code: 0

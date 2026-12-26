@@ -582,7 +582,16 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   `abstraction`, `abstrait`) : v expression quelconque (symbole, nom défini, terme), occurrences remplacées aussi dans
   les noms définis avant (capture), êta à la lecture ; avant, portée lexicale (pl et faith divergeaient) ; affichage
   sous une lambda maintenant `k x` comme pl (attendus faith `assert`, `assert_scelle`). Test
-  `tests/scripts/abstraction.prf` (pl-v15 et faith, code 0). Guide de `@` et de `^v b` : `docs/red.md`, `docs/red_fr.md`. Comparaison des trois systèmes (points forts et
+  `tests/scripts/abstraction.prf` (pl-v15 et faith, code 0). Guide de `@` et de `^v b` : `docs/red.md`, `docs/red_fr.md`. Export vers Dedukti (demande de l'auteur : interopérabilité) :
+  `python/dedukti_export.py FICHIER.prf [-o SORTIE.dk] [--check DK] [--fuel N]` : théorie du noyau (`tm`, `app`, `lam` en
+  HOAS, `equ` `semi` `dol` `red`, jugement `eq L R`, `refl` `sym` `trans`, congruences, `beta`, `eta`), un axiome-schéma par
+  nœud axiome (sur ses indices libres), un théorème par définition et expression (type = conclusion de faith ; `$` = étapes
+  β/η, `;` = cas d'appariement) ; `@` : nœuds axiomes remplacés par des marques avant la réduction, instance = schéma
+  appliqué ; lemme scellé démontré par sa preuve (aussi sous lambda et sous `@` : `abstrait` de faith enveloppé) ; refusés
+  (code 2) : opérateurs que faith ne lit pas (`/ \ ? ~ ` ! % +`, `_`), pas de forme normale en N étapes. 80 des 102 scripts
+  acceptés par Dedukti (`dk check`, compilé depuis les sources GitHub avec le dune 3.14 d'Ubuntu). 15 cas `dedukti_export`
+  (attendus `tests/expected/dedukti_export/`, script `tests/scripts/export_scelle.prf`) ; `DK=…/dk sh tests/run_tests.sh`
+  vérifie aussi chaque fichier par Dedukti. Guide : `docs/dedukti_export.md`, `docs/dedukti_export_fr.md`. Comparaison des trois systèmes (points forts et
   faibles) : `docs/comparison.md`, `docs/comparison_fr.md`. Schémas : typage `wff` de Metamath et gardes
   de Proof Logic (avantages de chacun, gardes contrôlées conjecturées équivalentes) : `docs/wff_vs_guards.md`, `docs/wff_vs_guards_fr.md`.
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`

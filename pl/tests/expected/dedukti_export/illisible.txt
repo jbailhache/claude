@@ -1,0 +1,2 @@
+error: cannot read: & B ^x (q x (p = [*])
+exit code: 2

@@ -1,0 +1,2 @@
+error: not read by faith (_): & L2 $(L1 _ ; Nec _)
+exit code: 2

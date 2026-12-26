@@ -1,0 +1,12 @@
+# Sealed lemma inside a schema, instantiated by $ and by @: exported to Dedukti with its proof, not as an
+# axiom (python/dedukti_export.py).
+# ----
+# Lemme scelle dans un schema, instancie par $ et par @ : exporte vers Dedukti avec sa preuve, pas comme
+# un axiome (python/dedukti_export.py).
+& A ^x (f x = g x).
+& B ^x (g x = h x).
+& S ^x (|| (f x = h x) $(A x ; B x)).
+| (f a = h a) $(S a).
+| (f b = h b) @(S b).
+& C (|| (f c = h c) $(A c ; B c)).
+| (h c = h c) (C ; C).

@@ -1,0 +1,4 @@
+paradoxes.dk: 1 symbols, 2 axioms, 7 theorems
+  axiom ax1: '* (* '*) = [*] (schema over 2 terms)
+  axiom ax2: * [[*]] (* [[*]]) = [*] (schema over 1 term)
+exit code: 0

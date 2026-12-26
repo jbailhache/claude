@@ -1,0 +1,5 @@
+id.dk: 3 symbols, 3 axioms, 8 theorems
+  axiom ax1: thm (imp '* (imp * '*)) = [*] (schema over 2 terms)
+  axiom ax2: thm (imp (imp ''* (imp '* *)) (imp (imp ''* '*) (imp ''* *))) = [*] (schema over 3 terms)
+  axiom ax3: thm (imp '* *) (thm '* (thm *)) = [*] (schema over 2 terms)
+exit code: 0

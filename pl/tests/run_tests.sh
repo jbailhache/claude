@@ -694,6 +694,39 @@ rm -f "$TMP/ecrit.prf"
 hb ecrit            ../scripts/axioms_ltn.prf "f" --write "$TMP/ecrit.prf"
 if cmp -s "$TMP/ecrit.prf" "$ROOT/tests/expected/hilbert/ecrit.prf"; then echo "ok   hilbert ecrit (script écrit)"
 else echo "FAIL hilbert ecrit (script écrit)"; fail=1; fi
+# Export vers Dedukti (python/dedukti_export.py) : sortie et fichier .dk comparés aux attendus ; si la
+# variable DK donne le programme dk de Dedukti, chaque fichier écrit est aussi vérifié par « dk check ».
+dke () { # nom script [options...] ; fichier .dk comparé s'il est attendu
+  nom=$1; f=$2; shift 2
+  rm -f "$TMP/$nom.dk"
+  python3 dedukti_export.py "$f" -o "$TMP/$nom.dk" "$@" > "$TMP/dke" 2>&1
+  echo "exit code: $?" >> "$TMP/dke"
+  sed -e "s#$TMP/##" "$TMP/dke" > "$TMP/out"
+  r=ok
+  cmp -s "$TMP/out" "$ROOT/tests/expected/dedukti_export/$nom.txt" || r=FAIL
+  if [ -f "$ROOT/tests/expected/dedukti_export/$nom.dk" ]; then
+    cmp -s "$TMP/$nom.dk" "$ROOT/tests/expected/dedukti_export/$nom.dk" || r=FAIL
+  fi
+  if [ -n "$DK" ] && [ -f "$TMP/$nom.dk" ]; then
+    "$DK" check "$TMP/$nom.dk" > /dev/null 2>&1 || r=FAIL
+  fi
+  if [ $r = ok ]; then echo "ok   dedukti_export $nom"; else echo "FAIL dedukti_export $nom"; fail=1; fi
+}
+dke id               ../scripts/id.prf
+dke abstraction      ../tests/scripts/abstraction.prf
+dke assert_scelle    ../tests/scripts/assert_scelle.prf
+dke export_scelle    ../tests/scripts/export_scelle.prf
+dke hyp              ../scripts/hyp.prf
+dke hyp_schema       ../scripts/hyp_schema.prf
+dke assert_red       ../tests/scripts/assert_red.prf
+dke deriv32          ../scripts/deriv32.prf
+dke paradoxes        ../scripts/paradoxes.prf
+dke extension_pl_v12 ../scripts/mp.prf
+dke inconnue         ../scripts/ltn.prf
+dke sans_forme_normale ../scripts/contrad_sans_barres.prf --fuel 2000
+dke illisible        ../tests/scripts/illisible.prf
+dke fichier_absent   ../scripts/absent.prf
+dke option_inconnue  ../scripts/id.prf --fuell 3
 # Exemples avec la règle RPA de scripts/safe_logic.prf (tests/rpa_tests.sh), avec la version testée
 sh "$ROOT/tests/rpa_tests.sh" "$VER" > "$TMP/rpa" 2>&1 || fail=1
 grep -v "^RPA tests with" "$TMP/rpa" | sed -e 's/^ok   /ok   rpa /' -e 's/^FAIL /FAIL rpa /'

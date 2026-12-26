@@ -1,0 +1,2 @@
+unknown option: --fuell
+exit code: 2

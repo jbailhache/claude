@@ -1,0 +1,4 @@
+export_scelle.dk: 6 symbols, 2 axioms, 8 theorems
+  axiom ax1: f * = g * (schema over 1 term)
+  axiom ax2: g * = h * (schema over 1 term)
+exit code: 0

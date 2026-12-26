@@ -1,0 +1,7 @@
+abstraction.dk: 11 symbols, 5 axioms, 10 theorems
+  axiom ax1: f x = g x
+  axiom ax2: f * = g * (schema over 1 term)
+  axiom ax3: h a = k a
+  axiom ax4: u = v
+  axiom ax5: g * = h * (schema over 1 term)
+exit code: 0

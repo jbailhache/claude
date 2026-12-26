@@ -1,0 +1,75 @@
+(; Exported from Proof Logic by dedukti_export.py. ;)
+(; Theory of the kernel of Proof Logic: terms, the judgment eq L R, and its rules. ;)
+tm : Type.
+app : tm -> tm -> tm.
+lam : (tm -> tm) -> tm.
+equ : tm -> tm -> tm.
+semi : tm -> tm -> tm.
+dol : tm -> tm.
+red : tm -> tm.
+eq : tm -> tm -> Type.
+refl : a : tm -> eq a a.
+sym : a : tm -> b : tm -> eq a b -> eq b a.
+trans : a : tm -> b : tm -> c : tm -> eq a b -> eq b c -> eq a c.
+capp : a : tm -> b : tm -> c : tm -> d : tm -> eq a b -> eq c d -> eq (app a c) (app b d).
+clam : f : (tm -> tm) -> g : (tm -> tm) -> (x : tm -> eq (f x) (g x)) -> eq (lam f) (lam g).
+cequ : a : tm -> b : tm -> c : tm -> d : tm -> eq a b -> eq c d -> eq (equ a c) (equ b d).
+csemi : a : tm -> b : tm -> c : tm -> d : tm -> eq a b -> eq c d -> eq (semi a c) (semi b d).
+cdol : a : tm -> b : tm -> eq a b -> eq (dol a) (dol b).
+cred : a : tm -> b : tm -> eq a b -> eq (red a) (red b).
+beta : f : (tm -> tm) -> a : tm -> eq (app (lam f) a) (f a).
+eta : a : tm -> eq (lam (x => app a x)) a.
+
+(; Symbols and axioms of the script. ;)
+f : tm.
+x : tm.
+g : tm.
+ax1 : eq (app f x) (app g x).
+ax2 : y1 : tm -> eq (app f y1) (app g y1).
+y : tm.
+h : tm.
+a : tm.
+k : tm.
+ax3 : eq (app h a) (app k a).
+c : tm.
+u : tm.
+v : tm.
+ax4 : eq u v.
+ax5 : y1 : tm -> eq (app g y1) (app h y1).
+b : tm.
+(; ax1 : f x = g x ;)
+(; ax2 : f * = g * (schema over 1 term) ;)
+(; ax3 : h a = k a ;)
+(; ax4 : u = v ;)
+(; ax5 : g * = h * (schema over 1 term) ;)
+
+(; f x = g x ;)
+thm A : eq (app f x) (app g x)
+  := ax1.
+(; [f *] = [g *] ;)
+thm G : eq (lam (x0 => (app f x0))) (lam (x0 => (app g x0)))
+  := (clam (x0 => (app f x0)) (x0 => (app g x0)) (x0 : tm => (ax2 x0))).
+(; f y = g y ;)
+thm expr1 : eq (app f y) (app g y)
+  := (trans (app f y) (app (lam (x0 => (app f x0))) y) (app g y) (sym (app (lam (x0 => (app f x0))) y) (app f y) (beta (x0 => (app f x0)) y)) (trans (app (lam (x0 => (app f x0))) y) (app (lam (x0 => (app g x0))) y) (app g y) (capp (lam (x0 => (app f x0))) (lam (x0 => (app g x0))) y y G (refl y)) (beta (x0 => (app g x0)) y))).
+(; h a = k a ;)
+thm B : eq (app h a) (app k a)
+  := ax3.
+(; [* c] = [* c] ;)
+thm H : eq (lam (x0 => (app x0 c))) (lam (x0 => (app x0 c)))
+  := (clam (x0 => (app x0 c)) (x0 => (app x0 c)) (x0 : tm => (capp x0 x0 c c (refl x0) (refl c)))).
+(; h a c = k a c ;)
+thm expr2 : eq (app (app h a) c) (app (app k a) c)
+  := (trans (app (app h a) c) (app (lam (x0 => (app x0 c))) (app h a)) (app (app k a) c) (sym (app (lam (x0 => (app x0 c))) (app h a)) (app (app h a) c) (beta (x0 => (app x0 c)) (app h a))) (trans (app (lam (x0 => (app x0 c))) (app h a)) (app (lam (x0 => (app x0 c))) (app k a)) (app (app k a) c) (capp (lam (x0 => (app x0 c))) (lam (x0 => (app x0 c))) (app h a) (app k a) H B) (beta (x0 => (app x0 c)) (app k a)))).
+(; u c = v c ;)
+thm expr3 : eq (app u c) (app v c)
+  := (trans (app u c) (app (lam (x0 => (app x0 c))) u) (app v c) (sym (app (lam (x0 => (app x0 c))) u) (app u c) (beta (x0 => (app x0 c)) u)) (trans (app (lam (x0 => (app x0 c))) u) (app (lam (x0 => (app x0 c))) v) (app v c) (capp (lam (x0 => (app x0 c))) (lam (x0 => (app x0 c))) u v H ax4) (beta (x0 => (app x0 c)) v))).
+(; f = f ;)
+thm expr4 : eq f f
+  := (refl f).
+(; [g *] = [h *] ;)
+thm C : eq (lam (x0 => (app g x0))) (lam (x0 => (app h x0)))
+  := (clam (x0 => (app g x0)) (x0 => (app h x0)) (x0 : tm => (ax5 x0))).
+(; g b = h b ;)
+thm expr5 : eq (app g b) (app h b)
+  := (trans (app g b) (app (lam (x0 => (app g x0))) b) (app h b) (sym (app (lam (x0 => (app g x0))) b) (app g b) (beta (x0 => (app g x0)) b)) (trans (app (lam (x0 => (app g x0))) b) (app (lam (x0 => (app h x0))) b) (app h b) (capp (lam (x0 => (app g x0))) (lam (x0 => (app h x0))) b b C (refl b)) (beta (x0 => (app h x0)) b))).

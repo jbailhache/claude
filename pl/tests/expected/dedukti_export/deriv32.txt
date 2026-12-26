@@ -1,0 +1,7 @@
+deriv32.dk: 4 symbols, 5 axioms, 37 theorems
+  axiom ax1: prop (imp '* *) = [*] (schema over 2 terms)
+  axiom ax2: thm (imp '* (imp * '*)) = [*] (schema over 2 terms)
+  axiom ax3: thm (imp (imp ''* (imp '* *)) (imp (imp ''* '*) (imp ''* *))) = [*] (schema over 3 terms)
+  axiom ax4: thm * = [*] (schema over 1 term)
+  axiom ax5: prop p1 = [*]
+exit code: 0

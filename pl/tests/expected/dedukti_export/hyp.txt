@@ -1,0 +1,9 @@
+hyp.dk: 6 symbols, 7 axioms, 18 theorems
+  axiom ax1: thm (imp '* (imp * '*)) = [*] (schema over 2 terms)
+  axiom ax2: thm (imp (imp ''* (imp '* *)) (imp (imp ''* '*) (imp ''* *))) = [*] (schema over 3 terms)
+  axiom ax3: thm (imp '* *) (thm '* (thm *)) = [*] (schema over 2 terms)
+  axiom ax4: thm p = [*]
+  axiom ax5: thm (imp p q) = [*]
+  axiom ax6: thm (imp q r) = [*]
+  axiom ax7: thm (imp r s) = [*]
+exit code: 0

@@ -1,0 +1,2 @@
+Cannot open file ../scripts/absent.prf.
+exit code: 1

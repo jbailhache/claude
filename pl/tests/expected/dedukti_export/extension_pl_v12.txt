@@ -1,0 +1,2 @@
+error: not read by faith (~): ~(MP A1 A2 a b c d)
+exit code: 2
