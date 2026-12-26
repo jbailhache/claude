@@ -1,0 +1,31 @@
+# @ (RED): the conclusion of @P is that of the reduced proof P. A schema of proof with hypotheses
+# (variant of scripts/hyp_schema.prf), instantiated with @: the instances are checked on the
+# reduced proof, so wrong hypotheses give a blocked term, not a false theorem. Same verdicts
+# in pl-v15 and faith.py; exit code 2 (the last assertion is false).
+# ----
+# @ (RED) : la conclusion de @P est celle de la preuve P réduite. Un schéma de démonstration à
+# hypothèses (variante de scripts/hyp_schema.prf), instancié avec @ : les instances sont vérifiées
+# sur la preuve réduite, donc de mauvaises hypothèses donnent un terme bloqué, pas un théorème faux.
+# Mêmes verdicts dans pl-v15 et faith.py ; code de sortie 2 (la dernière assertion est fausse).
+& AK (^a ^b (thm (imp a (imp b a)) = [*])).
+& AS (^a ^b ^c (thm (imp (imp a (imp b c)) (imp (imp a b) (imp a c))) = [*])).
+& MP (^a ^b (thm (imp a b) (thm a (thm b)) = [*])).
+& A1I (^a ^b (|| (thm a (thm (imp b a)) = [*])
+                 ($(AK a b (thm a (thm (imp b a)))) ; $(MP a (imp b a))))).
+& Hyp1 (thm (imp P Q) = [*]).
+& Hyp2 (thm (imp Q R) = [*]).
+& Hyp3 (thm (imp R S) = [*]).
+& schemaS1 ^H1 ^H2 ^p ^q ^r ($(H2 (thm (imp p (imp q r)))) ; $(A1I (imp q r) p)).
+& schemaS3 ^H1 ^H2 ^p ^q ^r
+     ($(MP (imp p (imp q r)) (imp (imp p q) (imp p r)))
+      ; $(AS p q r (thm (imp p (imp q r)) (thm (imp (imp p q) (imp p r)))))
+      ; $(@(schemaS1 H1 H2 p q r) (thm (imp (imp p q) (imp p r))))).
+& schemaSYL ^H1 ^H2 ^p ^q ^r
+      ($(MP (imp p q) (imp p r))
+       ; $(@(schemaS3 H1 H2 p q r) (thm (imp p q) (thm (imp p r))))
+       ; $(H1 (thm (imp p r)))).
+| (thm (imp P (imp Q R)) = [*]) @(schemaS1 Hyp1 Hyp2 P Q R).
+& ImpPR (|| ([*] = thm (imp P R)) @(schemaSYL Hyp1 Hyp2 P Q R)).
+| ([*] = thm (imp Q S)) @(schemaSYL Hyp2 Hyp3 Q R S).
+| ([*] = thm (imp P S)) @(schemaSYL ImpPR Hyp3 P R S).
+| ([*] = thm (imp X Z)) @(schemaSYL junk1 junk2 X Y Z).

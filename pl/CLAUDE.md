@@ -574,7 +574,11 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   par réécriture, preuve `p => x => x`) non vérifiés (pas de dkcheck). `scripts/hyp.mm` (demande de l'auteur) : hypothèses
   `$e` de Metamath, règles `a1i` et `syl` démontrées puis `syl` utilisée deux fois (`chain`), vérifié à la main ; pendant `scripts/hyp.prf` (vérifié par pl-v15 et faith,
   copie `axioms_hyp.prf`) : `a1i` en schéma de clause scellé `A1I` ; `syl` pas démontrable comme clause (enchaînement
-  sous hypothèses ouvertes : raisonnement par cas sur `thm x`), démontrée pour H1, H2 axiomes sur p, q, r, réécrite pour `chain`. Comparaison des trois systèmes (points forts et
+  sous hypothèses ouvertes : raisonnement par cas sur `thm x`), démontrée pour H1, H2 axiomes sur p, q, r, réécrite pour `chain`. `scripts/hyp_schema.prf` (auteur) : schémas
+  à hypothèses `^H1 ^H2 ^p … (…)` instanciés par `@` (RED : conclusion de la preuve réduite, vérifiée avec les vraies
+  hypothèses ; mauvaises hypothèses : terme bloqué ; `$` : bloqué), copie `axioms_hyp_schema.prf`. `@` ajouté à
+  `faith.py` (demande de l'auteur : nœud `('red', P)`, `concl(nf(P))`) ; test `tests/scripts/assert_red.prf` (pl-v15
+  et faith, code 2), section 5 de `docs/assertions*.md`. Comparaison des trois systèmes (points forts et
   faibles) : `docs/comparison.md`, `docs/comparison_fr.md`. Schémas : typage `wff` de Metamath et gardes
   de Proof Logic (avantages de chacun, gardes contrôlées conjecturées équivalentes) : `docs/wff_vs_guards.md`, `docs/wff_vs_guards_fr.md`.
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`

@@ -1,0 +1,13 @@
+# Axioms of hyp_schema.prf (written by python/axioms.py: the axioms and the term definitions they may
+# use; the proofs and the expressions to compute are left out).
+# Axiomes de hyp_schema.prf (ecrit par python/axioms.py : les axiomes et les definitions de termes qu'ils
+# peuvent utiliser ; les demonstrations et les expressions a calculer sont ecartees).
+
+& AK (^a ^b (thm (imp a (imp b a)) = [*])).
+& AS (^a ^b ^c (thm (imp (imp a (imp b c)) (imp (imp a b) (imp a c))) = [*])).
+& MP (^a ^b (thm (imp a b) (thm a (thm b)) = [*])).
+
+# syl for p, q, r. / syl pour p, q, r.
+& Hyp1 (thm (imp P Q) = [*]).
+& Hyp2 (thm (imp Q R) = [*]).
+& Hyp3 (thm (imp R S) = [*]).

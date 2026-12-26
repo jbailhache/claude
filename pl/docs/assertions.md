@@ -109,6 +109,12 @@ Bruijn index (`k *`) where pl prints the symbol (`k x`). A reduction that does n
 `nf` gives "not verified". Read by the search programs (a library, for example), the assertions are
 checked and recorded without being printed.
 
+faith also reads `@P` (RED of pl-v12 to pl-v15): its conclusion is that of the proof `P` reduced (βη, as
+`reduce` in pl). This is what makes a schema of proof with hypotheses usable, `& S ^h1 ^h2 ^p … (…)` then
+`@(S H1 H2 P …)`: the instance is checked on the reduced proof, with the actual hypotheses; wrong hypotheses
+give a blocked term, not a false theorem (`$(S …)` is blocked: the conclusion of `S` was computed on the
+indices). Examples: `scripts/hyp_schema.prf`, test `tests/scripts/assert_red.prf` (pl-v15 and faith).
+
 ## 6. Sealed assertions `|| S P`
 
 ```

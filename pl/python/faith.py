@@ -1,15 +1,15 @@
 # Implementation fidele (autant que je la comprends) de left/right de la logique demonstrative
 import re, sys
 sys.setrecursionlimit(20000)
-# noeuds: ('v',n) ('s',nom) ('l',b) ('a',f,x) ('eq',a,b) ('semi',x,y) ('dol',x)
+# noeuds: ('v',n) ('s',nom) ('l',b) ('a',f,x) ('eq',a,b) ('semi',x,y) ('dol',x) ('red',x)
 def kids(t):
     k=t[0]
     if k in('v','s'): return []
-    if k in('l','dol'): return [t[1]]
+    if k in('l','dol','red'): return [t[1]]
     return [t[1],t[2]]
 def rebuild(t,ks):
     k=t[0]
-    if k in('l','dol'): return (k,ks[0])
+    if k in('l','dol','red'): return (k,ks[0])
     return (k,ks[0],ks[1])
 def shift(d,c,t):
     if t[0]=='v': return ('v',t[1]+d) if t[1]>=c else t
@@ -65,13 +65,14 @@ def show(t):
     if k=='a':
         f,x=t[1],t[2]
         fs=show(f)
-        if f[0] in('eq','semi','dol'): fs='('+fs+')'
+        if f[0] in('eq','semi','dol','red'): fs='('+fs+')'
         xs=show(x)
-        if x[0] in('a','eq','semi','dol'): xs='('+xs+')'
+        if x[0] in('a','eq','semi','dol','red'): xs='('+xs+')'
         return fs+' '+xs
     if k=='eq': return show(t[1])+' = '+show(t[2]) if False else '('+show(t[1])+' = '+show(t[2])+')'
     if k=='semi': return '('+show(t[1])+' ; '+show(t[2])+')'
     if k=='dol': return '$('+show(t[1])+')'
+    if k=='red': return '@('+show(t[1])+')'
 # ---- conclusion
 def concl(e):
     k=e[0]
@@ -83,6 +84,8 @@ def concl(e):
     if k=='eq': return (e[1],e[2])
     if k=='dol':
         L,R=concl(e[1]); return (nf(L),nf(R))
+    if k=='red':   # @ (RED of pl-v12 to pl-v15): conclusion of the reduced proof
+        return concl(nf(e[1]))
     if k=='semi':
         a,b=concl(e[1]); c,d=concl(e[2])
         if equiv(a,c): return (b,d)
@@ -92,7 +95,7 @@ def concl(e):
         return (e,e)
 # ---- parseur (variables nommees via ^x ; macros via &)
 macros={}
-def tok(s): return re.findall(r"\[|\]|\(|\)|\*|'|=|;|\$|\^|\|\||\||[A-Za-z_][A-Za-z0-9_]*",s)
+def tok(s): return re.findall(r"\[|\]|\(|\)|\*|'|=|;|\$|@|\^|\|\||\||[A-Za-z_][A-Za-z0-9_]*",s)
 def parse(s):
     ts=tok(s); pos=[0]
     def peek(): return ts[pos[0]] if pos[0]<len(ts) else None
@@ -113,6 +116,7 @@ def parse(s):
     def prefix(env):
         t=peek()
         if t=='$': nxt(); return ('dol',prefix(env))
+        if t=='@': nxt(); return ('red',prefix(env))
         if t=='^': nxt(); x=nxt(); return ('l',prefix([x]+env))
         if t=='|': nxt(); S=prefix(env); P=prefix(env); return assertion(S,P)
         if t=='||': nxt(); S=prefix(env); P=prefix(env); return assertion(S,P,True)

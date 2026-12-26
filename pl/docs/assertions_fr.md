@@ -109,6 +109,12 @@ Bruijn (`k *`) là où pl affiche le symbole (`k x`). Une réduction qui ne fini
 donne « non vérifiée ». Lues par les programmes de recherche (une bibliothèque, par exemple), les assertions
 sont vérifiées et enregistrées sans être affichées.
 
+faith lit aussi `@P` (RED de pl-v12 à pl-v15) : sa conclusion est celle de la preuve `P` réduite (βη, comme
+`reduce` dans pl). C'est ce qui rend utilisable un schéma de démonstration à hypothèses, `& S ^h1 ^h2 ^p … (…)`
+puis `@(S H1 H2 P …)` : l'instance est vérifiée sur la preuve réduite, avec les vraies hypothèses ; de mauvaises
+hypothèses donnent un terme bloqué, pas un théorème faux (`$(S …)` est bloqué : la conclusion de `S` a été
+calculée sur les indices). Exemples : `scripts/hyp_schema.prf`, test `tests/scripts/assert_red.prf` (pl-v15 et faith).
+
 ## 6. Assertions scellées `|| S P`
 
 ```
