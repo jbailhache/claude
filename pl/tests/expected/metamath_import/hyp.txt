@@ -1,0 +1,2 @@
+hyp.prf: 1 syntax axioms, 3 axioms, 3 theorems, 1 with the statement of an earlier one (end of the file)
+exit code: 0

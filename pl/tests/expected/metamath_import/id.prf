@@ -1,0 +1,8 @@
+# Propositional calculus imported from id.mm by metamath_import.py (end of the file).
+# 1 syntax axioms, 3 axioms, 1 theorems (0 with the statement of an earlier one); |- F is
+# thm F = [*], a theorem with hypotheses e1 ... en is in deduction form thm (wi e1 (... (wi en C))) = [*].
+
+& ax_1 ^ph ^ps (thm (wi ph (wi ps ph)) = [*]).
+& ax_2 ^ph ^ps ^ch (thm (wi (wi ph (wi ps ch)) (wi (wi ph ps) (wi ph ch))) = [*]).
+& ax_mp ^ph ^ps (thm (wi ph ps) (thm ph (thm ps)) = [*]).
+& id ^ph (|| (thm (wi ph ph) = [*]) ((thm (wi ph ph)) ; ($(ax_mp (wi ph (wi ph ph)) (wi ph ph)) ; $((($(ax_mp (wi ph (wi (wi ph ph) ph)) (wi (wi ph (wi ph ph)) (wi ph ph))) ; $(($(ax_2 ph (wi ph ph) ph)) (thm (wi ph (wi (wi ph ph) ph)) (thm (wi (wi ph (wi ph ph)) (wi ph ph))))) ; $(($(ax_1 ph (wi ph ph))) (thm (wi (wi ph (wi ph ph)) (wi ph ph)))))) (thm (wi ph (wi ph ph)) (thm (wi ph ph)))) ; $(($(ax_1 ph ph)) (thm (wi ph ph)))))).

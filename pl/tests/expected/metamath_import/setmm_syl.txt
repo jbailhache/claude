@@ -1,0 +1,2 @@
+setmm_syl.prf: 2 syntax axioms, 4 axioms, 12 theorems, 5 with the statement of an earlier one (end of the file)
+exit code: 0

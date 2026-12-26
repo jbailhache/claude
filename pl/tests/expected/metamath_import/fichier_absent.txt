@@ -1,0 +1,2 @@
+Cannot open file ../scripts/absent.mm.
+exit code: 1

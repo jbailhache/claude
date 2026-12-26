@@ -1,0 +1,2 @@
+max.prf: 2 syntax axioms, 4 axioms, 3 theorems, 1 with the statement of an earlier one (last theorem asked (mp2))
+exit code: 0

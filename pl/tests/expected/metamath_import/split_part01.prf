@@ -1,0 +1,24 @@
+# Propositional calculus imported from setmm_syl.mm by metamath_import.py (end of the file).
+# 2 syntax axioms, 4 axioms, 12 theorems (5 with the statement of an earlier one); |- F is
+# thm F = [*], a theorem with hypotheses e1 ... en is in deduction form thm (wi e1 (... (wi en C))) = [*].
+
+# Part 1 of 3: theorems idi to dd_K2.
+
+# Axioms.
+& ax_mp ^ph ^ps (thm (wi ph ps) (thm ph (thm ps)) = [*]).
+& ax_1 ^ph ^ps (thm (wi ph (wi ps ph)) = [*]).
+& ax_2 ^ph ^ps ^ch (thm (wi (wi ph (wi ps ch)) (wi (wi ph ps) (wi ph ch))) = [*]).
+& ax_3 ^ph ^ps (thm (wi (wi (wn ph) (wn ps)) (wi ps ph)) = [*]).
+
+# Theorems of this part.
+& idi ^ph (|| (thm (wi ph ph) = [*]) ((thm (wi ph ph)) ; ($(ax_mp (wi ph (wi ph ph)) (wi ph ph)) ; $((($(ax_mp (wi ph (wi (wi ph ph) ph)) (wi (wi ph (wi ph ph)) (wi ph ph))) ; $(($(ax_2 ph (wi ph ph) ph)) (thm (wi ph (wi (wi ph ph) ph)) (thm (wi (wi ph (wi ph ph)) (wi ph ph))))) ; $(($(ax_1 ph (wi ph ph))) (thm (wi (wi ph (wi ph ph)) (wi ph ph)))))) (thm (wi ph (wi ph ph)) (thm (wi ph ph)))) ; $(($(ax_1 ph ph)) (thm (wi ph ph)))))).
+# dd_K1: helper for the discharge of 1 hypothesis (x -> G(x))
+& dd_K1 ^dh1 ^dx (|| (thm (wi dx (wi dh1 dx)) = [*]) ((thm (wi dx (wi dh1 dx))) ; ($(ax_mp (wi dx dx) (wi dx (wi dh1 dx))) ; $((($(ax_mp (wi dx (wi dx (wi dh1 dx))) (wi (wi dx dx) (wi dx (wi dh1 dx)))) ; $(($(ax_2 dx dx (wi dh1 dx))) (thm (wi dx (wi dx (wi dh1 dx))) (thm (wi (wi dx dx) (wi dx (wi dh1 dx)))))) ; $((($(ax_mp (wi dx (wi dh1 dx)) (wi dx (wi dx (wi dh1 dx)))) ; $(($(ax_1 (wi dx (wi dh1 dx)) dx)) (thm (wi dx (wi dh1 dx)) (thm (wi dx (wi dx (wi dh1 dx)))))) ; $(($(ax_1 dx dh1)) (thm (wi dx (wi dx (wi dh1 dx))))))) (thm (wi (wi dx dx) (wi dx (wi dh1 dx))))))) (thm (wi dx dx) (thm (wi dx (wi dh1 dx))))) ; $(($(idi dx)) (thm (wi dx (wi dh1 dx))))))).
+# a1ii: same statement as ax_1
+| (thm (wi ph (wi ps ph)) = [*]) ((thm (wi ph (wi ps ph))) ; $(ax_1 ph ps)).
+# dd_P2_2: helper for the discharge of 2 hypotheses (G(h2))
+& dd_P2_2 ^dh1 ^dh2 (|| (thm (wi dh1 (wi dh2 dh2)) = [*]) ((thm (wi dh1 (wi dh2 dh2))) ; ($(ax_mp (wi dh2 dh2) (wi dh1 (wi dh2 dh2))) ; $(($(ax_1 (wi dh2 dh2) dh1)) (thm (wi dh2 dh2) (thm (wi dh1 (wi dh2 dh2))))) ; $(($(idi dh2)) (thm (wi dh1 (wi dh2 dh2))))))).
+# dd_P3_3: helper for the discharge of 3 hypotheses (G(h3))
+& dd_P3_3 ^dh1 ^dh2 ^dh3 (|| (thm (wi dh1 (wi dh2 (wi dh3 dh3))) = [*]) ((thm (wi dh1 (wi dh2 (wi dh3 dh3)))) ; ($(ax_mp (wi dh2 (wi dh3 dh3)) (wi dh1 (wi dh2 (wi dh3 dh3)))) ; $(($(ax_1 (wi dh2 (wi dh3 dh3)) dh1)) (thm (wi dh2 (wi dh3 dh3)) (thm (wi dh1 (wi dh2 (wi dh3 dh3)))))) ; $(($(dd_P2_2 dh2 dh3)) (thm (wi dh1 (wi dh2 (wi dh3 dh3)))))))).
+# dd_K2: helper for the discharge of 2 hypotheses (x -> G(x))
+& dd_K2 ^dh1 ^dh2 ^dx (|| (thm (wi dx (wi dh1 (wi dh2 dx))) = [*]) ((thm (wi dx (wi dh1 (wi dh2 dx)))) ; ($(ax_mp (wi dx (wi dh2 dx)) (wi dx (wi dh1 (wi dh2 dx)))) ; $((($(ax_mp (wi dx (wi (wi dh2 dx) (wi dh1 (wi dh2 dx)))) (wi (wi dx (wi dh2 dx)) (wi dx (wi dh1 (wi dh2 dx))))) ; $(($(ax_2 dx (wi dh2 dx) (wi dh1 (wi dh2 dx)))) (thm (wi dx (wi (wi dh2 dx) (wi dh1 (wi dh2 dx)))) (thm (wi (wi dx (wi dh2 dx)) (wi dx (wi dh1 (wi dh2 dx))))))) ; $((($(ax_mp (wi (wi dh2 dx) (wi dh1 (wi dh2 dx))) (wi dx (wi (wi dh2 dx) (wi dh1 (wi dh2 dx))))) ; $(($(ax_1 (wi (wi dh2 dx) (wi dh1 (wi dh2 dx))) dx)) (thm (wi (wi dh2 dx) (wi dh1 (wi dh2 dx))) (thm (wi dx (wi (wi dh2 dx) (wi dh1 (wi dh2 dx))))))) ; $(($(ax_1 (wi dh2 dx) dh1)) (thm (wi dx (wi (wi dh2 dx) (wi dh1 (wi dh2 dx)))))))) (thm (wi (wi dx (wi dh2 dx)) (wi dx (wi dh1 (wi dh2 dx)))))))) (thm (wi dx (wi dh2 dx)) (thm (wi dx (wi dh1 (wi dh2 dx)))))) ; $((($(ax_mp (wi dx dx) (wi dx (wi dh2 dx))) ; $((($(ax_mp (wi dx (wi dx (wi dh2 dx))) (wi (wi dx dx) (wi dx (wi dh2 dx)))) ; $(($(ax_2 dx dx (wi dh2 dx))) (thm (wi dx (wi dx (wi dh2 dx))) (thm (wi (wi dx dx) (wi dx (wi dh2 dx)))))) ; $((($(ax_mp (wi dx (wi dh2 dx)) (wi dx (wi dx (wi dh2 dx)))) ; $(($(ax_1 (wi dx (wi dh2 dx)) dx)) (thm (wi dx (wi dh2 dx)) (thm (wi dx (wi dx (wi dh2 dx)))))) ; $(($(dd_K1 dh2 dx)) (thm (wi dx (wi dx (wi dh2 dx))))))) (thm (wi (wi dx dx) (wi dx (wi dh2 dx))))))) (thm (wi dx dx) (thm (wi dx (wi dh2 dx))))) ; $(($(idi dx)) (thm (wi dx (wi dh2 dx)))))) (thm (wi dx (wi dh1 (wi dh2 dx)))))))).

@@ -707,7 +707,7 @@ dke () { # nom script [options...] ; fichier .dk comparé s'il est attendu
   if [ -f "$ROOT/tests/expected/dedukti_export/$nom.dk" ]; then
     cmp -s "$TMP/$nom.dk" "$ROOT/tests/expected/dedukti_export/$nom.dk" || r=FAIL
   fi
-  if [ -n "$DK" ] && [ -f "$TMP/$nom.dk" ]; then
+  if [ -n "${DK:-}" ] && [ -f "$TMP/$nom.dk" ]; then
     "$DK" check "$TMP/$nom.dk" > /dev/null 2>&1 || r=FAIL
   fi
   if [ $r = ok ]; then echo "ok   dedukti_export $nom"; else echo "FAIL dedukti_export $nom"; fail=1; fi
@@ -727,6 +727,38 @@ dke sans_forme_normale ../scripts/contrad_sans_barres.prf --fuel 2000
 dke illisible        ../tests/scripts/illisible.prf
 dke fichier_absent   ../scripts/absent.prf
 dke option_inconnue  ../scripts/id.prf --fuell 3
+# Import du calcul propositionnel de Metamath (python/metamath_import.py) : sortie et script écrit comparés aux
+# attendus, script vérifié par faith (code 0 : toutes les assertions vraies) et, avec pl-v15, par la version testée.
+mmi () { # nom fichier.mm [options...]
+  nom=$1; f=$2; shift 2
+  rm -rf "$TMP/$nom.prf" "$TMP/${nom}_parts"
+  case " $* " in *" --split "*) set -- "$@" "$TMP/${nom}_parts"; sortie="";; *) sortie="$TMP/$nom.prf"; set -- -o "$sortie" "$@";; esac
+  python3 metamath_import.py "$f" "$@" > "$TMP/mmi" 2>&1
+  echo "exit code: $?" >> "$TMP/mmi"
+  sed -e "s#$TMP/##" "$TMP/mmi" > "$TMP/out"
+  r=ok
+  cmp -s "$TMP/out" "$ROOT/tests/expected/metamath_import/$nom.txt" || r=FAIL
+  for p in "$TMP/$nom.prf" "$TMP/${nom}_parts"/*.prf; do
+    [ -f "$p" ] || continue
+    b=$(basename "$p")
+    [ "$p" = "$TMP/$nom.prf" ] || b="${nom}_$b"
+    cmp -s "$p" "$ROOT/tests/expected/metamath_import/$b" || r=FAIL
+    python3 faith.py -a "$p" > /dev/null 2>&1 || r=FAIL
+    if [ "$VER" = pl-v15 ]; then "$BIN" -Qa "$p" > /dev/null 2>&1 || r=FAIL; fi
+  done
+  if [ $r = ok ]; then echo "ok   metamath_import $nom"; else echo "FAIL metamath_import $nom"; fail=1; fi
+}
+mmi id               ../scripts/id.mm
+mmi hyp              ../scripts/hyp.mm
+mmi hyp_sans_scelle  ../scripts/hyp.mm --no-seal
+mmi setmm_syl        ../tests/scripts/setmm_syl.mm
+mmi max              ../tests/scripts/setmm_syl.mm --max 3
+mmi upto             ../tests/scripts/setmm_syl.mm --upto mp2b
+mmi split            ../tests/scripts/setmm_syl.mm --part-size 5 --split
+mmi hyp3_setvar      ../tests/scripts/mm_hyp3.mm
+mmi preuve_fausse    ../tests/scripts/mm_bad.mm
+mmi fichier_absent   ../scripts/absent.mm
+mmi option_inconnue  ../scripts/id.mm --maxx 3
 # Exemples avec la règle RPA de scripts/safe_logic.prf (tests/rpa_tests.sh), avec la version testée
 sh "$ROOT/tests/rpa_tests.sh" "$VER" > "$TMP/rpa" 2>&1 || fail=1
 grep -v "^RPA tests with" "$TMP/rpa" | sed -e 's/^ok   /ok   rpa /' -e 's/^FAIL /FAIL rpa /'

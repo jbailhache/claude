@@ -1,0 +1,2 @@
+id.prf: 1 syntax axioms, 3 axioms, 1 theorems, 0 with the statement of an earlier one (end of the file)
+exit code: 0

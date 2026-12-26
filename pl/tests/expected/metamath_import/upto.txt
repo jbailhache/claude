@@ -1,0 +1,2 @@
+upto.prf: 2 syntax axioms, 4 axioms, 4 theorems, 1 with the statement of an earlier one (last theorem asked (mp2b))
+exit code: 0

@@ -591,7 +591,21 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   (code 2) : opérateurs que faith ne lit pas (`/ \ ? ~ ` ! % +`, `_`), pas de forme normale en N étapes. 80 des 102 scripts
   acceptés par Dedukti (`dk check`, compilé depuis les sources GitHub avec le dune 3.14 d'Ubuntu). 15 cas `dedukti_export`
   (attendus `tests/expected/dedukti_export/`, script `tests/scripts/export_scelle.prf`) ; `DK=…/dk sh tests/run_tests.sh`
-  vérifie aussi chaque fichier par Dedukti. Guide : `docs/dedukti_export.md`, `docs/dedukti_export_fr.md`. Comparaison des trois systèmes (points forts et
+  vérifie aussi chaque fichier par Dedukti. Guide : `docs/dedukti_export.md`, `docs/dedukti_export_fr.md`. Import du calcul propositionnel
+  de set.mm (demande de l'auteur) : `python/metamath_import.py FICHIER.mm [-o SORTIE.prf | --split RÉP [--part-size N]]
+  [--max N] [--upto ÉTIQUETTE] [--no-seal]` : lecture jusqu'à la première variable qui n'est pas une `wff` (set.mm : `vx.wal`),
+  preuves vérifiées comme Metamath (portées, hypothèses obligatoires, preuves compressées, substitutions) ; formules =
+  termes (`wi ph ps`), `|- F` = `thm F = [*]`, axiome = schéma, `ax-mp` = clause de `hyp.prf`, théorème à hypothèses en forme
+  déduction (hypothèses déchargées par le théorème de la déduction ; n ≥ 2 : toutes à la fois avec les schémas scellés
+  `dd_Kn`, `dd_Sn`, `dd_Pn_i`, chacun démontré à partir du rang n − 1), assertion scellée `& nom ^ph … (|| (thm F = [*]) ((thm F)
+  ; P))`, sous-preuves partagées `& nom__N`, axiomes en tête ; énoncé déjà défini (même clé, variables dans l'ordre des
+  lambdas) : pas de définition (défaut d'alias de pl : `a1i` = `ax_1` renommerait le nœud), preuve vérifiée par `| …`, nom
+  renvoyé au premier. set.mm : 1545 théorèmes (100 en double), 3 s, 8,2 Mo en 31 parties de 50 (`--split` : axiomes, énoncés
+  des parties précédentes comme axiomes, théorèmes de la partie), toutes vraies pour faith (≤ 2 s par partie ; fichier unique
+  6,3 Mo : 18 s) et pl-v15 (4 à 218 s par partie, 19 min) ; pl-v15 en un seul fichier : `Memory overflow` après environ 340 théorèmes (`MAXPROOFS`
+  100000, recherche linéaire ; `src/` non modifié). 11 cas `metamath_import` (attendus `tests/expected/metamath_import/`,
+  scripts `tests/scripts/setmm_syl.mm` (début de set.mm), `mm_hyp3.mm`, `mm_bad.mm`) ; set.mm (52 Mo) pas dans le dépôt.
+  Guide : `docs/metamath_import.md`, `docs/metamath_import_fr.md`. Comparaison des trois systèmes (points forts et
   faibles) : `docs/comparison.md`, `docs/comparison_fr.md`. Schémas : typage `wff` de Metamath et gardes
   de Proof Logic (avantages de chacun, gardes contrôlées conjecturées équivalentes) : `docs/wff_vs_guards.md`, `docs/wff_vs_guards_fr.md`.
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`

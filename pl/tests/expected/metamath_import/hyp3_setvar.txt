@@ -1,0 +1,2 @@
+hyp3_setvar.prf: 2 syntax axioms, 4 axioms, 13 theorems, 6 with the statement of an earlier one (first setvar variable (x, vx))
+exit code: 0
