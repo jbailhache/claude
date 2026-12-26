@@ -1,0 +1,31 @@
+Assertion true : same conclusion for
+    (f y = g y)
+and $([(f * = g *)] y)
+Both prove :
+       f y
+equals g y
+Assertion true : same conclusion for
+    (h a c = k a c)
+and $([$(* c)] ((h a = k a)))
+Both prove :
+       h a c
+equals k a c
+Assertion true : same conclusion for
+    (u c = v c)
+and $([$(* c)] ((u = v)))
+Both prove :
+       u c
+equals v c
+Assertion true : same conclusion for
+    (f = f)
+and f
+Both prove :
+       f
+equals f
+Assertion true : same conclusion for
+    (g b = h b)
+and $([(g * = h *)] b)
+Both prove :
+       g b
+equals h b
+exit code: 0

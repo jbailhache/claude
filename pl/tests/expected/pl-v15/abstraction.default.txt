@@ -1,0 +1,76 @@
+
+The proof  : A
+proves     : f x
+equals     : g x
+
+The proof  : G
+proves     : [f *]
+equals     : [g *]
+
+Assertion true : same conclusion for
+    f y = g y
+and $(G y)
+Both prove :
+       f y
+equals g y
+
+The proof  : $(G y)
+proves     : f y
+equals     : g y
+
+The proof  : B
+proves     : h a
+equals     : k a
+
+The proof  : H
+proves     : [* c]
+equals     : [* c]
+
+Assertion true : same conclusion for
+    h a c = k a c
+and $(H B)
+Both prove :
+       h a c
+equals k a c
+
+The proof  : $(H B)
+proves     : h a c
+equals     : k a c
+
+Assertion true : same conclusion for
+    u c = v c
+and $(H (u = v))
+Both prove :
+       u c
+equals v c
+
+The proof  : $(H (u = v))
+proves     : u c
+equals     : v c
+
+Assertion true : same conclusion for
+    f = f
+and f
+Both prove :
+       f
+equals f
+
+The proof  : f
+proves     : f
+equals     : f
+
+The proof  : C
+proves     : [g *]
+equals     : [h *]
+
+Assertion true : same conclusion for
+    g b = h b
+and $(C b)
+Both prove :
+       g b
+equals h b
+
+The proof  : $(C b)
+proves     : g b
+equals     : h b
+

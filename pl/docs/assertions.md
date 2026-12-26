@@ -104,8 +104,8 @@ python3 faith.py [-a] FILE.prf
 
 reads the definitions and expressions of the script (no `"file.prf"` loading), prints the assertions in the
 same format and returns the same exit codes (1 also for a statement that cannot be read). Differences in the
-display: faith expands the definitions (expressions instead of names), and under a lambda prints the De
-Bruijn index (`k *`) where pl prints the symbol (`k x`). A reduction that does not end within the fuel of
+display: faith expands the definitions (expressions instead of names). Under a lambda, both print the symbol
+(`k x`): the assertion is checked while the body is read, before the abstraction. A reduction that does not end within the fuel of
 `nf` gives "not verified". Read by the search programs (a library, for example), the assertions are
 checked and recorded without being printed.
 
@@ -113,7 +113,8 @@ faith also reads `@P` (RED of pl-v12 to pl-v15): its conclusion is that of the p
 `reduce` in pl). This is what makes a schema of proof with hypotheses usable, `& S ^h1 ^h2 ^p … (…)` then
 `@(S H1 H2 P …)`: the instance is checked on the reduced proof, with the actual hypotheses; wrong hypotheses
 give a blocked term, not a false theorem (`$(S …)` is blocked: the conclusion of `S` was computed on the
-indices). Examples: `scripts/hyp_schema.prf`, test `tests/scripts/assert_red.prf` (pl-v15 and faith).
+indices). Examples: `scripts/hyp_schema.prf`, test `tests/scripts/assert_red.prf` (pl-v15 and faith). Full description:
+[red.md](red.md).
 
 ## 6. Sealed assertions `|| S P`
 

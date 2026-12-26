@@ -1,0 +1,18 @@
+# Abstraction ^v b as read by pl-v15, and now by faith.py: v is any expression, and each occurrence of
+# v in b is replaced by the new index, also inside the names defined before (capture); ^v (f v) with
+# v not in f is f (eta, at reading). Same verdicts in pl-v15 and faith.py (all true, exit code 0).
+# ----
+# Abstraction ^v b telle que la lit pl-v15, et maintenant faith.py : v est une expression quelconque,
+# et chaque occurrence de v dans b est remplacée par le nouvel indice, aussi à l'intérieur des noms
+# définis avant (capture) ; ^v (f v) avec v absent de f est f (êta, à la lecture). Mêmes verdicts dans
+# pl-v15 et faith.py (toutes vraies, code de sortie 0).
+& A (f x = g x).
+& G ^x A.
+| (f y = g y) $(G y).
+& B (h a = k a).
+& H ^B ($(B c)).
+| (h a c = k a c) $(H B).
+| (u c = v c) $(H (u = v)).
+| (f = f) (^x (f x)).
+& C ^(f a) (g (f a) = h (f a)).
+| (g b = h b) $(C b).

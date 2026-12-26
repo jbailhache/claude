@@ -105,9 +105,10 @@ Schémas, typage `wff` et gardes sont comparés dans [wff_vs_guards_fr.md](wff_v
 
   L'opacité existe pour une preuve sans hypothèses : `|| S P` vérifie P, puis se lit comme l'axiome S. Une
   instance vérifiée peut être scellée (`& ImpPR (|| ([*] = thm (imp P R)) @(schemaSYL Hyp1 Hyp2 P Q R)).`), mais
-  pas un schéma à hypothèses. Par ailleurs, dans pl, `^x N`, où N est un nom déjà défini qui contient le symbole
-  x, abstrait x à l'intérieur de N, axiomes compris, ce qui change un axiome sur x en schéma (faith ne le fait
-  pas) : `hyp_schema.prf` l'évite en utilisant des symboles distincts pour les variables et pour les valeurs.
+  pas un schéma à hypothèses. Par ailleurs, `^x N`, où N est un nom déjà défini qui contient le symbole x,
+  abstrait x à l'intérieur de N, axiomes compris, ce qui change un axiome sur x en schéma (pl et faith, voir
+  [red_fr.md](red_fr.md)) : `hyp_schema.prf` l'évite en utilisant des symboles distincts pour les variables et
+  pour les valeurs.
 - **L'orientation implicite de `;`** : les quatre cas d'appariement sont commodes, mais le sens d'une égalité n'est
   pas visible à la lecture (l'assertion de `id.prf` est `[*] = thm (imp p p)`).
 - **Pas de bibliothèque**, une seule famille d'implémentations, et des extensions de pl-v12 non décrites dans le

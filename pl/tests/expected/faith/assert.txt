@@ -31,11 +31,11 @@ Both prove :
        f a
 equals h a
 Assertion true : same conclusion for
-    (k * = k *)
-and k *
+    (k x = k x)
+and k x
 Both prove :
-       k *
-equals k *
+       k x
+equals k x
 Assertion true : same conclusion for
     (f a = h a)
 and ((f a = g a) ; (g a = h a))

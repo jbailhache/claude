@@ -104,8 +104,8 @@ python3 faith.py [-a] FICHIER.prf
 
 lit les définitions et expressions du script (sans chargement `"fichier.prf"`), affiche les assertions dans le
 même format et rend les mêmes codes de sortie (1 aussi pour un énoncé illisible). Différences d'affichage :
-faith développe les définitions (expressions au lieu des noms) et, sous une lambda, affiche l'indice de De
-Bruijn (`k *`) là où pl affiche le symbole (`k x`). Une réduction qui ne finit pas dans le budget de `nf`
+faith développe les définitions (expressions au lieu des noms). Sous une lambda, les deux affichent le symbole
+(`k x`) : l'assertion est vérifiée pendant la lecture du corps, avant l'abstraction. Une réduction qui ne finit pas dans le budget de `nf`
 donne « non vérifiée ». Lues par les programmes de recherche (une bibliothèque, par exemple), les assertions
 sont vérifiées et enregistrées sans être affichées.
 
@@ -113,7 +113,8 @@ faith lit aussi `@P` (RED de pl-v12 à pl-v15) : sa conclusion est celle de la p
 `reduce` dans pl). C'est ce qui rend utilisable un schéma de démonstration à hypothèses, `& S ^h1 ^h2 ^p … (…)`
 puis `@(S H1 H2 P …)` : l'instance est vérifiée sur la preuve réduite, avec les vraies hypothèses ; de mauvaises
 hypothèses donnent un terme bloqué, pas un théorème faux (`$(S …)` est bloqué : la conclusion de `S` a été
-calculée sur les indices). Exemples : `scripts/hyp_schema.prf`, test `tests/scripts/assert_red.prf` (pl-v15 et faith).
+calculée sur les indices). Exemples : `scripts/hyp_schema.prf`, test `tests/scripts/assert_red.prf` (pl-v15 et faith). Description complète :
+[red_fr.md](red_fr.md).
 
 ## 6. Assertions scellées `|| S P`
 

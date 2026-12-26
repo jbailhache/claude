@@ -93,6 +93,21 @@ def concl(e):
         if equiv(a,d): return (b,c)
         if equiv(b,d): return (a,c)
         return (e,e)
+# ---- abstraction ^v b, as lambda in pl-v15: v is any expression (a symbol, a defined name, a term); every
+# occurrence of v in b is replaced by the index of the new binder, also inside the definitions used in b
+# (the symbol x of ^x is captured in a name defined before); ^v (f v) with v not in f is f (eta, as pl).
+# ---- abstraction ^v b comme lambda de pl-v15 : toute occurrence de v dans b, aussi dans les definitions.
+def contient(t,v):
+    if t==v: return True
+    return any(contient(u,v) for u in kids(t))
+def abstrait(v,t,k):
+    if t==v: return ('v',k)
+    if t[0] in('v','s'): return t
+    if t[0]=='l': return ('l',abstrait(v,t[1],k+1))
+    return rebuild(t,[abstrait(v,u,k) for u in kids(t)])
+def abstraction(v,b):
+    if b[0]=='a' and b[2]==v and not contient(b[1],v): return b[1]
+    return ('l',abstrait(v,b,1) if contient(b,v) else b)
 # ---- parseur (variables nommees via ^x ; macros via &)
 macros={}
 def tok(s): return re.findall(r"\[|\]|\(|\)|\*|'|=|;|\$|@|\^|\|\||\||[A-Za-z_][A-Za-z0-9_]*",s)
@@ -117,7 +132,7 @@ def parse(s):
         t=peek()
         if t=='$': nxt(); return ('dol',prefix(env))
         if t=='@': nxt(); return ('red',prefix(env))
-        if t=='^': nxt(); x=nxt(); return ('l',prefix([x]+env))
+        if t=='^': nxt(); v=prefix(env); return abstraction(v,prefix(env))
         if t=='|': nxt(); S=prefix(env); P=prefix(env); return assertion(S,P)
         if t=='||': nxt(); S=prefix(env); P=prefix(env); return assertion(S,P,True)
         return atom(env)

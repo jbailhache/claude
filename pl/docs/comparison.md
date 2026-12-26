@@ -97,8 +97,8 @@ Schemas, `wff` typing and guards are compared in [wff_vs_guards.md](wff_vs_guard
 
   Opacity exists for a proof without hypotheses: `|| S P` checks P and then reads as the axiom S. A checked
   instance can be sealed (`& ImpPR (|| ([*] = thm (imp P R)) @(schemaSYL Hyp1 Hyp2 P Q R)).`), but a schema with
-  hypotheses cannot. Also, in pl, `^x N`, where N is an already defined name that contains the symbol x,
-  abstracts x inside N, axioms included, which turns an axiom about x into a schema (faith does not do this):
+  hypotheses cannot. Also, `^x N`, where N is an already defined name that contains the symbol x, abstracts x
+  inside N, axioms included, which turns an axiom about x into a schema (pl and faith, see [red.md](red.md)):
   `hyp_schema.prf` avoids it by using distinct symbols for the variables and for the values.
 - **The implicit orientation of `;`**: the four matching cases are convenient, but the direction of an equality is
   not visible when reading (the assertion of `id.prf` is `[*] = thm (imp p p)`).

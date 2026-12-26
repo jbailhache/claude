@@ -578,7 +578,11 @@ cohérence par modèle de Scott D∞ (relue à la main, non mécanisée).
   à hypothèses `^H1 ^H2 ^p … (…)` instanciés par `@` (RED : conclusion de la preuve réduite, vérifiée avec les vraies
   hypothèses ; mauvaises hypothèses : terme bloqué ; `$` : bloqué), copie `axioms_hyp_schema.prf`. `@` ajouté à
   `faith.py` (demande de l'auteur : nœud `('red', P)`, `concl(nf(P))`) ; test `tests/scripts/assert_red.prf` (pl-v15
-  et faith, code 2), section 5 de `docs/assertions*.md`. Comparaison des trois systèmes (points forts et
+  et faith, code 2), section 5 de `docs/assertions*.md`. faith lit `^v b` comme pl (demande de l'auteur :
+  `abstraction`, `abstrait`) : v expression quelconque (symbole, nom défini, terme), occurrences remplacées aussi dans
+  les noms définis avant (capture), êta à la lecture ; avant, portée lexicale (pl et faith divergeaient) ; affichage
+  sous une lambda maintenant `k x` comme pl (attendus faith `assert`, `assert_scelle`). Test
+  `tests/scripts/abstraction.prf` (pl-v15 et faith, code 0). Guide de `@` et de `^v b` : `docs/red.md`, `docs/red_fr.md`. Comparaison des trois systèmes (points forts et
   faibles) : `docs/comparison.md`, `docs/comparison_fr.md`. Schémas : typage `wff` de Metamath et gardes
   de Proof Logic (avantages de chacun, gardes contrôlées conjecturées équivalentes) : `docs/wff_vs_guards.md`, `docs/wff_vs_guards_fr.md`.
 - `scripts/*.prf` : scripts pour `pl-v12`. `tests/run_tests.sh` : non-régression, `sh tests/run_tests.sh`

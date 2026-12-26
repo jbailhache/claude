@@ -6,10 +6,10 @@ Both prove :
 equals h a
 Sealed : reads as the statement, not as the proof
 Sealed assertion true : same conclusion for
-    (thm (imp '* (imp * '*)) = [*])
-and $([[(thm (imp '* (imp * '*)) = [*])]] '* *)
+    (thm (imp x (imp y x)) = [*])
+and $([[(thm (imp '* (imp * '*)) = [*])]] x y)
 Both prove :
-       thm (imp '* (imp * '*))
+       thm (imp x (imp y x))
 equals [*]
 Sealed : reads as the statement, not as the proof
 Assertion true : same conclusion for
@@ -19,10 +19,10 @@ Both prove :
        thm (imp p (imp q p))
 equals [*]
 Sealed assertion true : same conclusion for
-    (* = d)
-and ((* = c) ; (d = c))
+    (x = d)
+and ((x = c) ; (d = c))
 Both prove :
-       *
+       x
 equals d
 Sealed : reads as the statement, not as the proof
 Sealed assertion false :
