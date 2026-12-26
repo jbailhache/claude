@@ -13,36 +13,34 @@
                  ($(AK a b (thm a (thm (imp b a)))) ; $(MP a (imp b a))))).
 $(A1I p q).
 
-& H (thm p = [*]).
-& U1 ($(H (thm (imp q p))) ; $(A1I p q)).
-| (thm (imp q p) = [*]) U1.
+# & H (thm p = [*]).
+# & U1 ($(H (thm (imp q p))) ; $(A1I p q)).
+# | (thm (imp q p) = [*]) U1.
 
 # syl for p, q, r. / syl pour p, q, r.
-& H1 (thm (imp p q) = [*]).
-& H2 (thm (imp q r) = [*]).
-& H3 (thm (imp r s) = [*]).
+& Hyp1 (thm (imp P Q) = [*]).
+& Hyp2 (thm (imp Q R) = [*]).
+& Hyp3 (thm (imp R S) = [*]).
 
-& S1 ($(H2 (thm (imp p (imp q r)))) ; $(A1I (imp q r) p)).
-& schemaS1 ^H1 ^H2 ^p ^q ^r S1.
-$(schemaS1 H1 H2 p q r).
+& schemaS1 ^H1 ^H2 ^p ^q ^r ($(H2 (thm (imp p (imp q r)))) ; $(A1I (imp q r) p)).
+@(schemaS1 Hyp1 Hyp2 P Q R).
 
-& S2 ($(AS p q r)).
-& schemaS2 ^H1 ^H2 ^p ^q ^r S2.
-$(schemaS2 H1 H2 p q r).
+& schemaS2 ^H1 ^H2 ^p ^q ^r ($(AS p q r)).
+@(schemaS2 Hyp1 Hyp2 P Q R).
 
-& S3 ($(MP (imp p (imp q r)) (imp (imp p q) (imp p r)))
-      ; $(S2 (thm (imp p (imp q r)) (thm (imp (imp p q) (imp p r)))))
-      ; $(S1 (thm (imp (imp p q) (imp p r))))).
-& schemaS3 ^H1 ^H2 ^p ^q ^r S3.
-$(schemaS3 H1 H2 p q r).
+& schemaS3 ^H1 ^H2 ^p ^q ^r
+     ($(MP (imp p (imp q r)) (imp (imp p q) (imp p r)))
+      ; $(@(schemaS2 H1 H2 p q r) (thm (imp p (imp q r)) (thm (imp (imp p q) (imp p r)))))
+      ; $(@(schemaS1 H1 H2 p q r) (thm (imp (imp p q) (imp p r))))).
+@(schemaS3 Hyp1 Hyp2 P Q R).
 
-& SYL ($(MP (imp p q) (imp p r))
-       ; $(S3 (thm (imp p q) (thm (imp p r))))
-       ; $(H1 (thm (imp p r)))).
-& schemaSYL ^H1 ^H2 ^p ^q ^r SYL.
-& IMPpr $(schemaSYL H1 H2 p q r).
+& schemaSYL ^H1 ^H2 ^p ^q ^r
+      ($(MP (imp p q) (imp p r))
+       ; $(@(schemaS3 H1 H2 p q r) (thm (imp p q) (thm (imp p r))))
+       ; $(H1 (thm (imp p r)))). 
+& ImpPR @(schemaSYL Hyp1 Hyp2 P Q R).      
 
-$(schemaSYL H2 H3 q r s).
+@(schemaSYL Hyp2 Hyp3 Q R S).
 
-$(schemaSYL IMPpr H3 p r s).
+@(schemaSYL ImpPR Hyp3 P R S).
 
