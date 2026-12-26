@@ -1,0 +1,48 @@
+# Modified version of hyp.prf with a schema of proof which can be instantiated with different axioms and propositions
+# and an example of use with chaining.
+# ---
+# Version modifiée de hyp.prf avec un schémas de démonstration qui peut être instancié avec différents axiomes et propositions
+# et un exemple d'utilisation avec chainage.
+
+& AK (^a ^b (thm (imp a (imp b a)) = [*])).
+& AS (^a ^b ^c (thm (imp (imp a (imp b c)) (imp (imp a b) (imp a c))) = [*])).
+& MP (^a ^b (thm (imp a b) (thm a (thm b)) = [*])).
+
+# Rule a1i: from thm a, infer thm (imp b a). / Règle a1i : de thm a, déduire thm (imp b a).
+& A1I (^a ^b (|| (thm a (thm (imp b a)) = [*])
+                 ($(AK a b (thm a (thm (imp b a)))) ; $(MP a (imp b a))))).
+$(A1I p q).
+
+& H (thm p = [*]).
+& U1 ($(H (thm (imp q p))) ; $(A1I p q)).
+| (thm (imp q p) = [*]) U1.
+
+# syl for p, q, r. / syl pour p, q, r.
+& H1 (thm (imp p q) = [*]).
+& H2 (thm (imp q r) = [*]).
+& H3 (thm (imp r s) = [*]).
+
+& S1 ($(H2 (thm (imp p (imp q r)))) ; $(A1I (imp q r) p)).
+& schemaS1 ^H1 ^H2 ^p ^q ^r S1.
+$(schemaS1 H1 H2 p q r).
+
+& S2 ($(AS p q r)).
+& schemaS2 ^H1 ^H2 ^p ^q ^r S2.
+$(schemaS2 H1 H2 p q r).
+
+& S3 ($(MP (imp p (imp q r)) (imp (imp p q) (imp p r)))
+      ; $(S2 (thm (imp p (imp q r)) (thm (imp (imp p q) (imp p r)))))
+      ; $(S1 (thm (imp (imp p q) (imp p r))))).
+& schemaS3 ^H1 ^H2 ^p ^q ^r S3.
+$(schemaS3 H1 H2 p q r).
+
+& SYL ($(MP (imp p q) (imp p r))
+       ; $(S3 (thm (imp p q) (thm (imp p r))))
+       ; $(H1 (thm (imp p r)))).
+& schemaSYL ^H1 ^H2 ^p ^q ^r SYL.
+& IMPpr $(schemaSYL H1 H2 p q r).
+
+$(schemaSYL H2 H3 q r s).
+
+$(schemaSYL IMPpr H3 p r s).
+
