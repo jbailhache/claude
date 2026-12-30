@@ -235,6 +235,14 @@ debut_cours = {
     "STLAP.PA": "2021-01-18",   # avant la fusion, ce sont les cours de Fiat Chrysler
 }
 
+# Corrections des cours Yahoo : {ticker: [(date, facteur), ...]}
+# les cours antérieurs à la date sont multipliés par le facteur
+correction_cours = {
+    # regroupement de 100 actions en 77 avec un versement de 9,18 euros par action : Yahoo ne
+    # tient compte que du regroupement, ce qui crée une fausse chute de 21 %
+    "ASML.AS": [("2012-11-26", 0.77)],
+}
+
 # Composition du DAX depuis le 22 juin 2026 (entrée de Hochtief)
 dax = [
     "ADS.DE",      # adidas
@@ -328,6 +336,8 @@ def enregistrer_ticker(ticker, debut, fin):
         # ne pas écraser un fichier existant par un fichier vide
         print(f"{ticker}: aucun cours téléchargé, rien n'est enregistré")
         return
+    # pour une seule ligne, l'index a une fréquence qui rend le fichier illisible par pandas
+    data.index.freq = None
     os.makedirs("cours", exist_ok=True)
     data.to_pickle("cours/"+ticker+".pkl")
     
@@ -561,7 +571,12 @@ def lire_cours(ticker, debut, fin):
     fichier = "cours/"+ticker+".pkl"
     if not os.path.exists(fichier):
         return None
-    all_data = pd.read_pickle(fichier)
+    try:
+        all_data = pd.read_pickle(fichier)
+    except AssertionError:
+        # fichier d'une seule ligne enregistré avec une fréquence (voir enregistrer_ticker)
+        print(f"{ticker}: fichier de cours illisible, titre ignoré")
+        return None
     if all_data.empty:
         return None
     data = all_data.loc[debut:fin]
@@ -570,6 +585,11 @@ def lire_cours(ticker, debut, fin):
     # Aplatir les colonnes si elles sont sur deux niveaux
     if isinstance(data.columns, pd.MultiIndex):
         data.columns = data.columns.droplevel(1)
+    if ticker in correction_cours:
+        data = data.copy()
+        colonnes = [c for c in ["Open", "High", "Low", "Close", "Adj Close"] if c in data.columns]
+        for date, facteur in correction_cours[ticker]:
+            data.loc[data.index < pd.Timestamp(date), colonnes] *= facteur
     if not any(ohlc_valide(ohlc) for ohlc in data[["Open", "High", "Low", "Close"]].to_numpy()):
         return None
     return data
