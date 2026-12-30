@@ -7,6 +7,8 @@ import pandas as pd
 import numpy as np
 import math
 import os
+from dataclasses import dataclass
+from typing import Callable
 
 selection = [
     "AC.PA",       # Accor
@@ -127,9 +129,6 @@ bfees = 5.0
 bfees_rate = 0.001
 sfees = 5.0
 sfees_rate = 0.001
-init_rows = 5
-buy_threshold = 0.01
-sell_threshold = -0.04
 
 if False:
     bfees = 0.0
@@ -137,6 +136,16 @@ if False:
     sfees = 0.0
     sfees_rate = 0.0
               
+@dataclass
+class Indicateur:
+    # Regroupe tous les paramètres liés à un indicateur
+    nom: str
+    init: Callable          # reçoit les log des cours ohlc, renvoie les valeurs initiales
+    mt: np.ndarray          # matrice de calcul des indicateurs
+    buy_threshold: float    # on achète si le signal est supérieur ou égal à ce seuil
+    sell_threshold: float   # on vend si le signal est inférieur ou égal à ce seuil
+    init_rows: int = 5      # nombre de lignes au début sans achat ni vente
+
 def init_mme(ohlc):
     return np.array([0.0, ohlc[3], 0.0, 0.0, 0.0, 0.0])
               
@@ -150,15 +159,19 @@ def mt_mme(p):
                      [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
                      ])                                                  
           
-def calcul_ind(init, mt, newind, ohlc):
+def mme(p, buy_threshold=0.01, sell_threshold=-0.04, init_rows=5):
+    # Moyenne mobile exponentielle sur p jours
+    return Indicateur(f"MME {p}", init_mme, mt_mme(p), buy_threshold, sell_threshold, init_rows)
+
+def calcul_ind(indicateur, newind, ohlc):
     # p = 20
     if newind is None:
         # initial value
         # return np.array([0.0, ohlc[3], 0.0, 0.0, 0.0, 0.0])
-        return init(ohlc)
+        return indicateur.init(ohlc)
     else:
         # next value
-        return mt @ np.hstack((newind, ohlc)).reshape(-1,1).flatten()        
+        return indicateur.mt @ np.hstack((newind, ohlc)).reshape(-1,1).flatten()        
     
 def cours_valide(cours):
     return not np.isnan(cours) and cours > 0.0
@@ -167,7 +180,7 @@ def ohlc_valide(ohlc):
     # vrai si les 4 cours open, high, low, close sont valides
     return all(cours_valide(cours) for cours in ohlc)
 
-def trade(init, mt, data):
+def trade(indicateur, data):
     # data doit contenir au moins une ligne avec 4 cours valides
     indicateurs = None
     newind = None
@@ -187,10 +200,10 @@ def trade(init, mt, data):
         ohlc_log = [np.log(cours) for cours in ohlc]
         #if display_debug:
         #    print(ohlc_log, end="")
-        newind = calcul_ind(init, mt, newind, ohlc_log)
+        newind = calcul_ind(indicateur, newind, ohlc_log)
         if display_debug:
             print(newind, end="")
-        if rownum > init_rows and newind[0] >= buy_threshold: 
+        if rownum > indicateur.init_rows and newind[0] >= indicateur.buy_threshold: 
             # buy            
             if display_debug:
                 print("*** BUY ***", end="")
@@ -198,7 +211,7 @@ def trade(init, mt, data):
             if (b > 0.0):
                 n = n + b
                 k = k - bfees - b * ohlc[3] * (1 + bfees_rate)
-        elif rownum > init_rows and newind[0] <= sell_threshold:
+        elif rownum > indicateur.init_rows and newind[0] <= indicateur.sell_threshold:
         #elif newind[0] <= -1:
             # sell
             if display_debug:
@@ -247,14 +260,14 @@ def perte_maximale(valeurs):
     # plus forte baisse depuis un plus haut (nombre négatif ou nul)
     return (valeurs / valeurs.cummax() - 1).min()
 
-def trade_ticker(init, mt, ticker, debut, fin):
+def trade_ticker(indicateur, ticker, debut, fin):
     # Renvoie la valeur finale du portefeuille, ou None s'il n'y a pas de cours
-    resultats = simuler_ticker(init, mt, ticker, debut, fin)
+    resultats = simuler_ticker(indicateur, ticker, debut, fin)
     if resultats is None:
         return None
     return resultats["Valeur portefeuille"].iloc[-1]
 
-def simuler_ticker(init, mt, ticker, debut, fin):
+def simuler_ticker(indicateur, ticker, debut, fin):
     # Renvoie les résultats jour par jour, ou None s'il n'y a pas de cours
     # data = yf.Ticker(ticker).history(start=debut, end=fin)
     #data = yf.download(ticker,
@@ -279,7 +292,7 @@ def simuler_ticker(init, mt, ticker, debut, fin):
     if display_debug:
         print(data)
     # Calcul de tous les indicateurs
-    resultats, total = trade(init, mt, data)    
+    resultats, total = trade(indicateur, data)    
     resultats["Acheter et conserver"] = acheter_conserver(data)
     # Ajout de toutes les colonnes au DataFrame initial
     data = pd.concat([data, resultats], axis=1)                     
@@ -340,7 +353,7 @@ def simuler_ticker(init, mt, ticker, debut, fin):
     
         # Mise en forme
         fig.update_layout(
-            title=f"{ticker} - Cours, indicateurs et portefeuille",
+            title=f"{ticker} - {indicateur.nom} - Cours, indicateurs et portefeuille",
             template="plotly_white",
             hovermode="x unified",
             height=800
@@ -356,12 +369,13 @@ def simuler_ticker(init, mt, ticker, debut, fin):
         
     return resultats
         
-def trade_list(init, mt, lt, debut, fin):
+def trade_list(indicateur, lt, debut, fin):
     strategie = {}
     conserver = {}
+    print(f"{indicateur.nom}, du {debut} au {fin}")
     print(f"{'stratégie':>12} {'conserver':>12} {'écart':>12}")
     for ticker in lt:
-        resultats = simuler_ticker(init, mt, ticker, debut, fin)
+        resultats = simuler_ticker(indicateur, ticker, debut, fin)
         if resultats is None:
             print(f"{'---':>12} {'---':>12} {'---':>12} {ticker} (aucun cours, ignoré)")
             continue
@@ -384,5 +398,5 @@ def trade_list(init, mt, lt, debut, fin):
     print(f"stratégie meilleure sur {gagnants} tickers sur {len(strategie)}")
     
 # Exemple :
-# trade_list(init_mme, mt_mme(20), cac40, "2024-01-01", "2025-01-01")
+# trade_list(mme(20), cac40, "2024-01-01", "2025-01-01")
    
