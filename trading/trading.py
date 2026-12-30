@@ -166,6 +166,70 @@ cac40_dates = {
     "MMB.PA": [("2010-01-01", "2010-09-20")],  # Lagardère
 }
 
+# Dates d'entrée (incluse) et de sortie (exclue) de l'AEX (Amsterdam) depuis 2010, comme cac40_dates
+# L'indice compte 25 titres, puis 30 depuis le 22 septembre 2025
+# Sources : https://nl.wikipedia.org/wiki/AEX (consulté en décembre 2026), complété par la presse
+# (iex.nl, fd.nl) pour 2012-2015 et pour les dates de Prosus, Altice, Klépierre et InPost
+# La composition de début 2010 est déduite en remontant les changements depuis la liste actuelle
+aex_dates = {
+    "AALB.AS": [("2015-03-23", "2020-03-23"), ("2026-06-22", None)],  # Aalberts
+    "ABN.AS": [("2016-03-21", "2021-03-22"), ("2023-03-20", None)],  # ABN AMRO
+    "ADYEN.AS": [("2019-03-18", None)],  # Adyen
+    "AGN.AS": [("2010-01-01", None)],  # Aegon
+    "AD.AS": [("2010-01-01", None)],  # Ahold Delhaize (Ahold avant 2016)
+    "AKZA.AS": [("2010-01-01", None)],  # AkzoNobel
+    "MT.AS": [("2010-01-01", None)],  # ArcelorMittal
+    "ASM.AS": [("2020-03-23", None)],  # ASM International
+    "ASML.AS": [("2010-01-01", None)],  # ASML
+    "ASRNL.AS": [("2018-03-19", "2021-12-20"), ("2023-03-20", None)],  # ASR Nederland
+    "BESI.AS": [("2021-03-22", None)],  # BE Semiconductor
+    "CVC.AS": [("2025-09-22", None)],  # CVC Capital Partners
+    "DSFIR.AS": [("2023-04-18", None)],  # DSM-Firmenich (succède à DSM)
+    "EXO.AS": [("2022-12-19", None)],  # Exor
+    "HEIA.AS": [("2010-01-01", None)],  # Heineken
+    "IMCD.AS": [("2019-03-18", None)],  # IMCD
+    "INGA.AS": [("2010-01-01", None)],  # ING
+    "KPN.AS": [("2010-01-01", None)],  # KPN
+    "MICC.AS": [("2025-12-08", None)],  # Magnum Ice Cream
+    "NN.AS": [("2015-03-23", None)],  # NN Group
+    "PHIA.AS": [("2010-01-01", None)],  # Philips
+    "PRX.AS": [("2019-12-23", None)],  # Prosus
+    "RAND.AS": [("2010-01-01", "2026-03-23"), ("2026-12-21", None)],  # Randstad
+    "REN.AS": [("2010-01-01", None)],  # RELX (Reed Elsevier avant 2015)
+    "SBMO.AS": [("2010-01-01", "2015-03-23"), ("2016-03-21", "2018-03-19"), ("2026-03-23", None)],  # SBM Offshore
+    "SHELL.AS": [("2010-01-01", None)],  # Shell
+    "UNA.AS": [("2010-01-01", None)],  # Unilever
+    "UMG.AS": [("2021-12-20", None)],  # Universal Music Group
+    "WDP.BR": [("2025-09-22", None)],  # WDP (coté à Bruxelles et Amsterdam)
+    "WKL.AS": [("2010-01-01", None)],  # Wolters Kluwer
+    "INPST.AS": [("2025-09-22", "2026-10-23")],  # InPost (retiré de la cote en 2026)
+    "JDEP.AS": [("2025-09-22", "2026-04-30")],  # JDE Peet's (retiré de la cote en 2026)
+    "TKWY.AS": [("2019-06-11", "2019-12-23"), ("2020-03-23", "2022-12-19"), ("2025-09-22", "2025-12-08")],  # Just Eat Takeaway (Takeaway.com avant 2020)
+    "DSM.AS": [("2010-01-01", "2023-04-18")],  # DSM (devenu DSM-Firmenich en 2023)
+    "LIGHT.AS": [("2018-03-19", "2019-03-18"), ("2021-03-22", "2023-03-20")],  # Signify (Philips Lighting avant 2018)
+    "URW.PA": [("2010-01-01", "2023-03-20")],  # Unibail-Rodamco-Westfield
+    "GLPG.AS": [("2016-06-20", "2021-03-22")],  # Galapagos
+    "VPK.AS": [("2015-03-23", "2020-03-23")],  # Vopak
+    "GTO.AS": [("2013-06-24", "2019-03-29")],  # Gemalto (racheté en 2019)
+    "ATC.AS": [("2014-12-22", "2019-03-18")],  # Altice (retiré de la cote en 2021)
+    "BOKA.AS": [("2010-01-01", "2013-03-18"), ("2014-03-24", "2018-03-19")],  # Boskalis (retiré de la cote en 2022)
+    "TNTE.AS": [("2011-05-26", "2016-06-20")],  # TNT Express (racheté en 2016)
+    "DL.AS": [("2014-03-24", "2016-03-21")],  # Delta Lloyd (racheté en 2017)
+    "OCI.AS": [("2014-03-24", "2016-03-21")],  # OCI
+    "FUR.AS": [("2010-01-01", "2015-03-23")],  # Fugro
+    "LI.PA": [("2015-01-12", "2015-03-23")],  # Klépierre (a repris la place de Corio)
+    "CORA.AS": [("2010-01-01", "2015-01-12")],  # Corio (racheté en 2015)
+    "ZIGGO.AS": [("2013-09-23", "2014-12-22")],  # Ziggo (racheté en 2014)
+    "AF.PA": [("2010-01-01", "2014-03-24")],  # Air France-KLM
+    "PNL.AS": [("2010-01-01", "2014-03-24")],  # PostNL (TNT avant la scission de TNT Express en mai 2011)
+    "IM.AS": [("2013-03-18", "2014-03-24")],  # Imtech (faillite en 2015)
+    "DEMB.AS": [("2012-09-24", "2013-09-23")],  # D.E Master Blenders 1753 (racheté en 2013)
+    "APAM.AS": [("2011-01-31", "2013-06-24")],  # Aperam
+    "TOM2.AS": [("2010-01-01", "2012-09-24")],  # TomTom
+    "WHA.AS": [("2010-01-01", "2011-06-20")],  # Wereldhave
+    "BAMNB.AS": [("2010-01-01", "2011-03-21")],  # BAM
+}
+
 # Date avant laquelle les cours Yahoo d'un ticker ne sont pas ceux de la bonne société
 debut_cours = {
     "STLAP.PA": "2021-01-18",   # avant la fusion, ce sont les cours de Fiat Chrysler
