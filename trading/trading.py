@@ -247,14 +247,14 @@ def perte_maximale(valeurs):
     # plus forte baisse depuis un plus haut (nombre négatif ou nul)
     return (valeurs / valeurs.cummax() - 1).min()
 
-def trade_ticker(ticker, debut, fin):
+def trade_ticker(init, mt, ticker, debut, fin):
     # Renvoie la valeur finale du portefeuille, ou None s'il n'y a pas de cours
-    resultats = simuler_ticker(ticker, debut, fin)
+    resultats = simuler_ticker(init, mt, ticker, debut, fin)
     if resultats is None:
         return None
     return resultats["Valeur portefeuille"].iloc[-1]
 
-def simuler_ticker(ticker, debut, fin):
+def simuler_ticker(init, mt, ticker, debut, fin):
     # Renvoie les résultats jour par jour, ou None s'il n'y a pas de cours
     # data = yf.Ticker(ticker).history(start=debut, end=fin)
     #data = yf.download(ticker,
@@ -279,8 +279,6 @@ def simuler_ticker(ticker, debut, fin):
     if display_debug:
         print(data)
     # Calcul de tous les indicateurs
-    init = init_mme
-    mt = mt_mme(20)
     resultats, total = trade(init, mt, data)    
     resultats["Acheter et conserver"] = acheter_conserver(data)
     # Ajout de toutes les colonnes au DataFrame initial
@@ -358,7 +356,7 @@ def simuler_ticker(ticker, debut, fin):
         
     return resultats
         
-def trade_list(lt, debut, fin):
+def trade_list(init, mt, lt, debut, fin):
     strategie = {}
     conserver = {}
     print(f"{'stratégie':>12} {'conserver':>12} {'écart':>12}")
@@ -384,3 +382,7 @@ def trade_list(lt, debut, fin):
     print(f"{perte_maximale(ms):12.2%} {perte_maximale(mc):12.2%} {'':12} perte maximale")
     gagnants = sum(strategie[t].iloc[-1] > conserver[t].iloc[-1] for t in strategie)
     print(f"stratégie meilleure sur {gagnants} tickers sur {len(strategie)}")
+    
+# Exemple :
+# trade_list(init_mme, mt_mme(20), cac40, "2024-01-01", "2025-01-01")
+   
