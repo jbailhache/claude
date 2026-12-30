@@ -95,6 +95,75 @@ cac40_permanents = [
     "DG.PA"        # Vinci
 ]
 
+# Dates d'entrée (incluse) et de sortie (exclue) du CAC 40 depuis 2010, None si toujours membre
+# "2010-01-01" signifie que le titre était déjà dans l'indice à cette date
+# Source : https://fr.wikipedia.org/wiki/CAC_40 (consulté en décembre 2026)
+# Euroapi, présent quelques semaines en 2022 après sa scission de Sanofi, est omis
+cac40_dates = {
+    "AC.PA": [("2010-01-01", "2020-09-21"), ("2024-03-18", None)],  # Accor
+    "AI.PA": [("2010-01-01", None)],  # Air Liquide
+    "AIR.PA": [("2010-01-01", None)],  # Airbus
+    "MT.AS": [("2010-01-01", None)],  # ArcelorMittal
+    "CS.PA": [("2010-01-01", None)],  # AXA
+    "BNP.PA": [("2010-01-01", None)],  # BNP Paribas
+    "EN.PA": [("2010-01-01", None)],  # Bouygues
+    "BVI.PA": [("2024-12-23", None)],  # Bureau Veritas
+    "CAP.PA": [("2010-01-01", None)],  # Capgemini
+    "CA.PA": [("2010-01-01", None)],  # Carrefour
+    "ACA.PA": [("2010-01-01", None)],  # Crédit Agricole
+    "BN.PA": [("2010-01-01", None)],  # Danone
+    "DSY.PA": [("2018-09-24", None)],  # Dassault Systèmes
+    "FGR.PA": [("2025-12-22", None)],  # Eiffage
+    "ENGI.PA": [("2010-01-01", None)],  # Engie
+    "EL.PA": [("2010-01-01", None)],  # EssilorLuxottica
+    "ERF.PA": [("2021-09-17", None)],  # Eurofins Scientific
+    "ENX.PA": [("2025-09-22", None)],  # Euronext
+    "RMS.PA": [("2018-06-18", None)],  # Hermès International
+    "KER.PA": [("2010-01-01", None)],  # Kering
+    "OR.PA": [("2010-01-01", None)],  # L'Oréal
+    "LR.PA": [("2011-12-19", None)],  # Legrand
+    "MC.PA": [("2010-01-01", None)],  # LVMH
+    "ML.PA": [("2010-01-01", None)],  # Michelin
+    "ORA.PA": [("2010-01-01", None)],  # Orange
+    "RI.PA": [("2010-01-01", None)],  # Pernod Ricard
+    "PUB.PA": [("2010-09-20", None)],  # Publicis Groupe
+    "RNO.PA": [("2010-01-01", None)],  # Renault
+    "SAF.PA": [("2011-09-19", None)],  # Safran
+    "SGO.PA": [("2010-01-01", None)],  # Saint-Gobain
+    "SAN.PA": [("2010-01-01", None)],  # Sanofi
+    "SU.PA": [("2010-01-01", None)],  # Schneider Electric
+    "GLE.PA": [("2010-01-01", None)],  # Société Générale
+    "STLAP.PA": [("2021-01-18", None)],  # Stellantis
+    "STMPA.PA": [("2010-01-01", "2013-12-23"), ("2017-09-18", None)],  # STMicroelectronics
+    "HO.PA": [("2019-06-24", None)],  # Thales
+    "TTE.PA": [("2010-01-01", None)],  # TotalEnergies
+    "URW.PA": [("2010-01-01", None)],  # Unibail-Rodamco-Westfield
+    "VIE.PA": [("2010-01-01", None)],  # Veolia
+    "DG.PA": [("2010-01-01", None)],  # Vinci
+    "EDEN.PA": [("2023-06-19", "2025-12-22")],  # Edenred
+    "TEP.PA": [("2020-06-22", "2025-09-22")],  # Teleperformance
+    "VIV.PA": [("2010-01-01", "2023-06-19"), ("2023-12-18", "2024-12-23")],  # Vivendi
+    "ALO.PA": [("2010-01-01", "2016-03-21"), ("2020-09-21", "2024-03-18")],  # Alstom
+    "WLN.PA": [("2019-05-03", "2019-06-24"), ("2020-03-23", "2023-12-18")],  # Worldline
+    "ATO.PA": [("2017-03-20", "2021-09-17")],  # Atos
+    "SW.PA": [("2016-03-21", "2020-06-22")],  # Sodexo
+    "FTI.PA": [("2010-01-01", "2020-03-23")],  # TechnipFMC, avant 2017 Technip (plus coté à Paris)
+    "FR.PA": [("2014-06-23", "2019-06-24")],  # Valeo
+    "SOLB.BR": [("2012-09-24", "2018-09-24")],  # Solvay (coté à Bruxelles)
+    "LG.PA": [("2010-01-01", "2018-06-18")],  # Lafarge puis LafargeHolcim (plus coté à Paris)
+    "NOKIA.HE": [("2016-01-07", "2017-09-18")],  # Nokia (coté à Helsinki)
+    "LI.PA": [("2015-12-21", "2017-03-20")],  # Klépierre
+    "ALU.PA": [("2010-01-01", "2012-12-24"), ("2013-12-23", "2016-01-07")],  # Alcatel-Lucent (disparu en 2016)
+    "EDF.PA": [("2010-01-01", "2015-12-21")],  # EDF (retiré de la cote en 2023)
+    "GTO.PA": [("2012-12-24", "2015-03-23")],  # Gemalto (racheté en 2019)
+    "UG.PA": [("2010-01-01", "2012-09-24"), ("2015-03-23", "2021-01-18")],  # Peugeot (devenu Stellantis en 2021)
+    "VK.PA": [("2010-01-01", "2014-06-23")],  # Vallourec
+    "SEV.PA": [("2010-01-01", "2011-12-19")],  # Suez Environnement (retiré de la cote en 2022)
+    "KN.PA": [("2010-09-20", "2011-09-19")],  # Natixis (retiré de la cote en 2021)
+    "DEXB.BR": [("2010-01-01", "2010-09-20")],  # Dexia (retiré de la cote)
+    "MMB.PA": [("2010-01-01", "2010-09-20")],  # Lagardère
+}
+
 # Composition du DAX depuis le 22 juin 2026 (entrée de Hochtief)
 dax = [
     "ADS.DE",      # adidas
@@ -537,12 +606,60 @@ def marche_en_hausse(close, periode):
     log_indice = np.log1p(variations).cumsum()
     return log_indice > log_indice.ewm(span=periode, adjust=False).mean()
 
-def simuler_portefeuille(indicateur, lt, debut, fin, max_positions=10, filtre_marche=None):
+def membres_indice(close, composition):
+    # composition : {ticker: [(entrée, sortie), ...]}, la sortie vaut None si le titre est
+    # toujours dans l'indice. Le titre est membre de la date d'entrée incluse à la date de
+    # sortie exclue. Renvoie un tableau de booléens, une ligne par date, une colonne par ticker
+    membres = pd.DataFrame(False, index=close.index, columns=close.columns)
+    for ticker in close.columns:
+        for entree, sortie in composition.get(ticker, []):
+            dedans = close.index >= pd.Timestamp(entree)
+            if sortie is not None:
+                dedans = dedans & (close.index < pd.Timestamp(sortie))
+            membres.loc[dedans, ticker] = True
+        # après son dernier cours, un titre qui n'est plus coté n'est plus membre
+        dernier_cours = close[ticker].last_valid_index()
+        if dernier_cours < close.index[-1] - pd.Timedelta(days=10):
+            membres.loc[close.index >= dernier_cours, ticker] = False
+    return membres
+
+def conserver_indice(close, membres):
+    # Valeur d'un portefeuille réparti à parts égales entre les membres de l'indice,
+    # rééquilibré (avec frais) seulement quand la liste des membres cotés change
+    dernier = close.ffill()
+    cotes = membres & dernier.notna()
+    total = k0
+    parts = pd.Series(0.0, index=close.columns)     # nombre d'actions, fractions permises
+    k = k0
+    precedents = None
+    valeurs = []
+    for date in close.index:
+        cours = dernier.loc[date].fillna(0.0)
+        total = k + (parts * cours).sum()
+        actuels = cotes.loc[date]
+        if actuels.any() and (precedents is None or not actuels.equals(precedents)):
+            cible = actuels * total / actuels.sum()
+            echanges = cible - parts * cours
+            ordres = echanges.abs() > 1e-6
+            frais = (echanges.clip(lower=0).sum() * bfees_rate + (ordres & (echanges > 0)).sum() * bfees
+                     - echanges.clip(upper=0).sum() * sfees_rate + (ordres & (echanges < 0)).sum() * sfees)
+            total = total - frais
+            cible = actuels * total / actuels.sum()
+            parts = (cible / cours.where(cours > 0)).fillna(0.0)
+            k = 0.0
+            precedents = actuels
+        valeurs.append(total)
+    return pd.Series(valeurs, index=close.index)
+
+def simuler_portefeuille(indicateur, lt, debut, fin, max_positions=10, filtre_marche=None, composition=None):
     # Un seul capital k0 pour tous les tickers de lt, avec au plus max_positions titres
     # détenus en même temps. Chaque jour, on vend d'abord, puis on achète les titres au
     # signal le plus fort, chacun pour 1/max_positions de la valeur du portefeuille.
     # Si filtre_marche est donné (par exemple 200), on n'achète que les jours où le
     # marché est au-dessus de sa MME sur filtre_marche jours. Les ventes ne changent pas.
+    # Si composition est donnée (voir membres_indice), on n'achète un titre que s'il est
+    # dans l'indice ce jour-là, et on le vend quand il en sort. La colonne « Acheter et
+    # conserver » suit alors les mêmes entrées et sorties.
     # Renvoie les résultats jour par jour et la liste des ordres, ou None sans cours
     close = {}
     signal = {}
@@ -567,6 +684,10 @@ def simuler_portefeuille(indicateur, lt, debut, fin, max_positions=10, filtre_ma
         achat_permis = pd.Series(True, index=close.index)
     else:
         achat_permis = marche_en_hausse(dernier, filtre_marche)
+    if composition is None:
+        membres = pd.DataFrame(True, index=close.index, columns=close.columns)
+    else:
+        membres = membres_indice(close, composition)
 
     k = k0
     n = {}          # nombre d'actions de chaque titre détenu
@@ -576,13 +697,14 @@ def simuler_portefeuille(indicateur, lt, debut, fin, max_positions=10, filtre_ma
         cours = dernier.loc[date]
         # un titre sans cours ce jour-là n'a pas de signal et n'est donc pas échangé
         sig = signal.loc[date].dropna()
-        # ventes
-        for ticker in [t for t in n if t in sig.index and sig[t] <= indicateur.sell_threshold]:
+        membre = membres.loc[date]
+        # ventes : signal sous le seuil, ou titre sorti de l'indice
+        for ticker in [t for t in n if t in sig.index and (sig[t] <= indicateur.sell_threshold or not membre[t])]:
             k = k - sfees + n[ticker] * cours[ticker] * (1 - sfees_rate)
             ordres.append((date, "vente", ticker, n.pop(ticker), cours[ticker]))
         # achats, du signal le plus fort au plus faible
         total = k + sum(n[t] * cours[t] for t in n)
-        achats = sig[sig >= indicateur.buy_threshold].sort_values(ascending=False, kind="stable")
+        achats = sig[(sig >= indicateur.buy_threshold) & membre[sig.index]].sort_values(ascending=False, kind="stable")
         for ticker in achats.index:
             if not achat_permis[date] or len(n) >= max_positions:
                 break
@@ -600,13 +722,16 @@ def simuler_portefeuille(indicateur, lt, debut, fin, max_positions=10, filtre_ma
         lignes.append((total, k, len(n)))
     resultats = pd.DataFrame(lignes, index=close.index,
                              columns=["Valeur portefeuille", "Liquidités", "Positions"])
-    resultats["Acheter et conserver"] = valeur_moyenne(conserver)
+    if composition is None:
+        resultats["Acheter et conserver"] = valeur_moyenne(conserver)
+    else:
+        resultats["Acheter et conserver"] = conserver_indice(close, membres)
     ordres = pd.DataFrame(ordres, columns=["Date", "Ordre", "Ticker", "Actions", "Cours"])
     return resultats, ordres
 
-def trade_portefeuille(indicateur, lt, debut, fin, max_positions=10, filtre_marche=None):
+def trade_portefeuille(indicateur, lt, debut, fin, max_positions=10, filtre_marche=None, composition=None):
     # Simule un capital commun, affiche le bilan et renvoie les résultats et les ordres
-    simulation = simuler_portefeuille(indicateur, lt, debut, fin, max_positions, filtre_marche)
+    simulation = simuler_portefeuille(indicateur, lt, debut, fin, max_positions, filtre_marche, composition)
     if simulation is None:
         print("aucun ticker avec des cours")
         return None
@@ -617,6 +742,8 @@ def trade_portefeuille(indicateur, lt, debut, fin, max_positions=10, filtre_marc
     description = f"{max_positions} positions maximum"
     if filtre_marche is not None:
         description += f", filtre de marché MME {filtre_marche}"
+    if composition is not None:
+        description += ", composition datée"
     print(f"{indicateur.nom}, du {debut} au {fin}, capital commun, {description}")
     print(f"{'stratégie':>12} {'conserver':>12}")
     print(f"{vs.iloc[-1]:12.2f} {vc.iloc[-1]:12.2f} valeur finale")
@@ -665,4 +792,5 @@ def trade_portefeuille(indicateur, lt, debut, fin, max_positions=10, filtre_marc
 # trade_list(macd(12, 26, 9), cac40, "2024-01-01", "2025-01-01")
 # trade_portefeuille(mme(20), cac40, "2024-01-01", "2025-01-01", max_positions=10)
 # trade_portefeuille(mme(20), cac40, "2024-01-01", "2025-01-01", max_positions=10, filtre_marche=200)
+# trade_portefeuille(mme(20), list(cac40_dates), "2010-01-01", "2026-12-31", max_positions=20, composition=cac40_dates)
    
