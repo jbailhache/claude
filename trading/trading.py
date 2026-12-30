@@ -232,28 +232,32 @@ def ohlc_valide(ohlc):
     # vrai si les 4 cours open, high, low, close sont valides
     return all(cours_valide(cours) for cours in ohlc)
 
+def calculer_indicateurs(indicateur, data):
+    # Renvoie les cours et les indicateurs des lignes valides de data
+    # Si un des 4 cours est manquant, on ignore la ligne
+    cours = data[["Open", "High", "Low", "Close"]]
+    cours = cours[[ohlc_valide(ohlc) for ohlc in cours.to_numpy()]]
+    newind = None
+    lignes = []
+    for ohlc in cours.to_numpy():
+        ohlc_log = [np.log(c) for c in ohlc]
+        newind = calcul_ind(indicateur, newind, ohlc_log)
+        lignes.append(newind)
+    colonnes = [f"Indicateur{i+1}" for i in range(indicateur.mt.shape[0])]
+    return cours, pd.DataFrame(lignes, index=cours.index, columns=colonnes)
+
 def trade(indicateur, data):
     # data doit contenir au moins une ligne avec 4 cours valides
-    indicateurs = None
-    newind = None
+    cours, resultats = calculer_indicateurs(indicateur, data)
     k = k0
     n = 0
-    dates = []
     actions_detenues = []
     valeur_portefeuille = []
     rownum = 0
-    for date, row in data.iterrows():
-      ohlc = row[["Open", "High", "Low", "Close"]].to_list()
-      if display_debug:
-        print(ohlc, end="")
-      # Si un des 4 cours est manquant, on ignore la ligne
-      if ohlc_valide(ohlc):
+    for ohlc, newind in zip(cours.to_numpy().tolist(), resultats.to_numpy()):
         rownum = rownum + 1
-        ohlc_log = [np.log(cours) for cours in ohlc]
-        #if display_debug:
-        #    print(ohlc_log, end="")
-        newind = calcul_ind(indicateur, newind, ohlc_log)
         if display_debug:
+            print(ohlc, end="")
             print(newind, end="")
         if rownum > indicateur.init_rows and newind[0] >= indicateur.buy_threshold: 
             # buy            
@@ -274,17 +278,8 @@ def trade(indicateur, data):
         total = k + n * ohlc[3]
         if display_traces or display_debug:
             print(f" k={k:.2f} n={n} total:{total:.2f}")
-        dates.append(date)
         actions_detenues.append(n)
         valeur_portefeuille.append(k + n * ohlc[3])
-        if indicateurs is None:
-            indicateurs = [[] for _ in newind]
-        for i, valeur in enumerate(newind):
-            indicateurs[i].append(valeur)
-    resultats = pd.DataFrame(
-        {f"Indicateur{i+1}": ind for i, ind in enumerate(indicateurs)},
-        index=dates
-    )       
     resultats["Actions détenues"] = actions_detenues
     resultats["Valeur portefeuille"] = valeur_portefeuille
     return resultats, total
@@ -319,8 +314,8 @@ def trade_ticker(indicateur, ticker, debut, fin):
         return None
     return resultats["Valeur portefeuille"].iloc[-1]
 
-def simuler_ticker(indicateur, ticker, debut, fin):
-    # Renvoie les résultats jour par jour, ou None s'il n'y a pas de cours
+def lire_cours(ticker, debut, fin):
+    # Renvoie les cours enregistrés, ou None s'il n'y a aucune ligne valide
     # data = yf.Ticker(ticker).history(start=debut, end=fin)
     #data = yf.download(ticker,
     #    start=debut,
@@ -340,6 +335,13 @@ def simuler_ticker(indicateur, ticker, debut, fin):
     if isinstance(data.columns, pd.MultiIndex):
         data.columns = data.columns.droplevel(1)
     if not any(ohlc_valide(ohlc) for ohlc in data[["Open", "High", "Low", "Close"]].to_numpy()):
+        return None
+    return data
+
+def simuler_ticker(indicateur, ticker, debut, fin):
+    # Renvoie les résultats jour par jour, ou None s'il n'y a pas de cours
+    data = lire_cours(ticker, debut, fin)
+    if data is None:
         return None
     if display_debug:
         print(data)
@@ -420,6 +422,11 @@ def simuler_ticker(indicateur, ticker, debut, fin):
         
     return resultats
         
+def valeur_moyenne(valeurs):
+    # Valeur moyenne des portefeuilles, jour par jour. Un ticker sans cours un jour
+    # donné garde sa dernière valeur, ou k0 si sa cotation n'a pas encore commencé
+    return pd.DataFrame(valeurs).sort_index().ffill().fillna(k0).mean(axis=1)
+
 def trade_list(indicateur, lt, debut, fin):
     strategie = {}
     conserver = {}
@@ -438,17 +445,130 @@ def trade_list(indicateur, lt, debut, fin):
     if len(strategie) == 0:
         print("moyenne: aucun ticker avec des cours")
         return
-    # Valeur moyenne des portefeuilles, jour par jour. Un ticker sans cours un jour
-    # donné garde sa dernière valeur, ou k0 si sa cotation n'a pas encore commencé
-    ms = pd.DataFrame(strategie).sort_index().ffill().fillna(k0).mean(axis=1)
-    mc = pd.DataFrame(conserver).sort_index().ffill().fillna(k0).mean(axis=1)
+    ms = valeur_moyenne(strategie)
+    mc = valeur_moyenne(conserver)
     print(f"{ms.iloc[-1]:12.2f} {mc.iloc[-1]:12.2f} {ms.iloc[-1]-mc.iloc[-1]:+12.2f} moyenne")
     print(f"{rendement_annualise(ms):12.2%} {rendement_annualise(mc):12.2%} {'':12} rendement annualisé")
     print(f"{perte_maximale(ms):12.2%} {perte_maximale(mc):12.2%} {'':12} perte maximale")
     gagnants = sum(strategie[t].iloc[-1] > conserver[t].iloc[-1] for t in strategie)
     print(f"stratégie meilleure sur {gagnants} tickers sur {len(strategie)}")
     
+def simuler_portefeuille(indicateur, lt, debut, fin, max_positions=10):
+    # Un seul capital k0 pour tous les tickers de lt, avec au plus max_positions titres
+    # détenus en même temps. Chaque jour, on vend d'abord, puis on achète les titres au
+    # signal le plus fort, chacun pour 1/max_positions de la valeur du portefeuille.
+    # Renvoie les résultats jour par jour et la liste des ordres, ou None sans cours
+    close = {}
+    signal = {}
+    conserver = {}
+    for ticker in lt:
+        data = lire_cours(ticker, debut, fin)
+        if data is None:
+            print(f"{ticker} (aucun cours, ignoré)")
+            continue
+        cours, indicateurs = calculer_indicateurs(indicateur, data)
+        close[ticker] = cours["Close"]
+        # pas d'ordre pendant les init_rows premières lignes de chaque ticker
+        signal[ticker] = indicateurs["Indicateur1"].iloc[indicateur.init_rows:]
+        conserver[ticker] = acheter_conserver(data)
+    if len(close) == 0:
+        return None
+    close = pd.DataFrame(close).sort_index()
+    signal = pd.DataFrame(signal).reindex(index=close.index, columns=close.columns)
+    # un titre sans cours un jour donné est évalué à son dernier cours connu
+    dernier = close.ffill()
+
+    k = k0
+    n = {}          # nombre d'actions de chaque titre détenu
+    ordres = []
+    lignes = []
+    for date in close.index:
+        cours = dernier.loc[date]
+        # un titre sans cours ce jour-là n'a pas de signal et n'est donc pas échangé
+        sig = signal.loc[date].dropna()
+        # ventes
+        for ticker in [t for t in n if t in sig.index and sig[t] <= indicateur.sell_threshold]:
+            k = k - sfees + n[ticker] * cours[ticker] * (1 - sfees_rate)
+            ordres.append((date, "vente", ticker, n.pop(ticker), cours[ticker]))
+        # achats, du signal le plus fort au plus faible
+        total = k + sum(n[t] * cours[t] for t in n)
+        achats = sig[sig >= indicateur.buy_threshold].sort_values(ascending=False, kind="stable")
+        for ticker in achats.index:
+            if len(n) >= max_positions:
+                break
+            if ticker in n:
+                continue
+            budget = min(k, total / max_positions)
+            b = int((budget - bfees) / (cours[ticker] * (1 + bfees_rate)))
+            if b > 0:
+                k = k - bfees - b * cours[ticker] * (1 + bfees_rate)
+                n[ticker] = b
+                ordres.append((date, "achat", ticker, b, cours[ticker]))
+        total = k + sum(n[t] * cours[t] for t in n)
+        if display_traces:
+            print(f"{date:%Y-%m-%d} k={k:.2f} positions={len(n)} total:{total:.2f}")
+        lignes.append((total, k, len(n)))
+    resultats = pd.DataFrame(lignes, index=close.index,
+                             columns=["Valeur portefeuille", "Liquidités", "Positions"])
+    resultats["Acheter et conserver"] = valeur_moyenne(conserver)
+    ordres = pd.DataFrame(ordres, columns=["Date", "Ordre", "Ticker", "Actions", "Cours"])
+    return resultats, ordres
+
+def trade_portefeuille(indicateur, lt, debut, fin, max_positions=10):
+    # Simule un capital commun, affiche le bilan et renvoie les résultats et les ordres
+    simulation = simuler_portefeuille(indicateur, lt, debut, fin, max_positions)
+    if simulation is None:
+        print("aucun ticker avec des cours")
+        return None
+    resultats, ordres = simulation
+    vs = resultats["Valeur portefeuille"]
+    vc = resultats["Acheter et conserver"]
+    investi = (1 - resultats["Liquidités"] / vs).mean()
+    print(f"{indicateur.nom}, du {debut} au {fin}, capital commun, {max_positions} positions maximum")
+    print(f"{'stratégie':>12} {'conserver':>12}")
+    print(f"{vs.iloc[-1]:12.2f} {vc.iloc[-1]:12.2f} valeur finale")
+    print(f"{rendement_annualise(vs):12.2%} {rendement_annualise(vc):12.2%} rendement annualisé")
+    print(f"{perte_maximale(vs):12.2%} {perte_maximale(vc):12.2%} perte maximale")
+    print(f"{len(ordres)} ordres, capital investi à {investi:.0%} en moyenne")
+
+    if display_graph:
+        fig = make_subplots(
+            rows=2,
+            cols=1,
+            shared_xaxes=True,
+            vertical_spacing=0.08,
+            row_heights=[0.7, 0.3],
+            subplot_titles=("Valeur totale du portefeuille", "Nombre de titres détenus")
+        )
+        for colonne in ["Valeur portefeuille", "Acheter et conserver"]:
+            fig.add_trace(go.Scatter(
+                x=resultats.index,
+                y=resultats[colonne],
+                name=colonne,
+                mode="lines"
+            ), row=1, col=1)
+        fig.add_trace(go.Scatter(
+            x=resultats.index,
+            y=resultats["Positions"],
+            name="Titres détenus",
+            mode="lines",
+            line_shape="hv"
+        ), row=2, col=1)
+        fig.update_layout(
+            title=f"{indicateur.nom} - Capital commun, {max_positions} positions maximum",
+            template="plotly_white",
+            hovermode="x unified",
+            height=800
+        )
+        fig.update_yaxes(title_text="Capital (€)", row=1, col=1)
+        fig.update_yaxes(title_text="Nombre de titres", row=2, col=1)
+        fig.update_xaxes(title_text="Date", row=2, col=1)
+        fig.show()
+
+    return resultats, ordres
+
 # Exemple :
 # trade_list(mme(20), cac40, "2024-01-01", "2025-01-01")
 # trade_list(macd(12, 26, 9), cac40, "2024-01-01", "2025-01-01")
+# trade_portefeuille(mme(20), cac40, "2024-01-01", "2025-01-01", max_positions=10)
    
