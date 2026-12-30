@@ -485,10 +485,20 @@ def trade_list(indicateur, lt, debut, fin):
     gagnants = sum(strategie[t].iloc[-1] > conserver[t].iloc[-1] for t in strategie)
     print(f"stratégie meilleure sur {gagnants} tickers sur {len(strategie)}")
     
-def simuler_portefeuille(indicateur, lt, debut, fin, max_positions=10):
+def marche_en_hausse(close, periode):
+    # close : cours de clôture, une colonne par ticker, sans trou après le premier cours
+    # Vrai les jours où l'indice du marché est au-dessus de sa MME sur periode jours
+    # L'indice suit la moyenne des variations quotidiennes de tous les tickers
+    variations = close.pct_change(fill_method=None).mean(axis=1).fillna(0.0)
+    log_indice = np.log1p(variations).cumsum()
+    return log_indice > log_indice.ewm(span=periode, adjust=False).mean()
+
+def simuler_portefeuille(indicateur, lt, debut, fin, max_positions=10, filtre_marche=None):
     # Un seul capital k0 pour tous les tickers de lt, avec au plus max_positions titres
     # détenus en même temps. Chaque jour, on vend d'abord, puis on achète les titres au
     # signal le plus fort, chacun pour 1/max_positions de la valeur du portefeuille.
+    # Si filtre_marche est donné (par exemple 200), on n'achète que les jours où le
+    # marché est au-dessus de sa MME sur filtre_marche jours. Les ventes ne changent pas.
     # Renvoie les résultats jour par jour et la liste des ordres, ou None sans cours
     close = {}
     signal = {}
@@ -509,6 +519,10 @@ def simuler_portefeuille(indicateur, lt, debut, fin, max_positions=10):
     signal = pd.DataFrame(signal).reindex(index=close.index, columns=close.columns)
     # un titre sans cours un jour donné est évalué à son dernier cours connu
     dernier = close.ffill()
+    if filtre_marche is None:
+        achat_permis = pd.Series(True, index=close.index)
+    else:
+        achat_permis = marche_en_hausse(dernier, filtre_marche)
 
     k = k0
     n = {}          # nombre d'actions de chaque titre détenu
@@ -526,7 +540,7 @@ def simuler_portefeuille(indicateur, lt, debut, fin, max_positions=10):
         total = k + sum(n[t] * cours[t] for t in n)
         achats = sig[sig >= indicateur.buy_threshold].sort_values(ascending=False, kind="stable")
         for ticker in achats.index:
-            if len(n) >= max_positions:
+            if not achat_permis[date] or len(n) >= max_positions:
                 break
             if ticker in n:
                 continue
@@ -546,9 +560,9 @@ def simuler_portefeuille(indicateur, lt, debut, fin, max_positions=10):
     ordres = pd.DataFrame(ordres, columns=["Date", "Ordre", "Ticker", "Actions", "Cours"])
     return resultats, ordres
 
-def trade_portefeuille(indicateur, lt, debut, fin, max_positions=10):
+def trade_portefeuille(indicateur, lt, debut, fin, max_positions=10, filtre_marche=None):
     # Simule un capital commun, affiche le bilan et renvoie les résultats et les ordres
-    simulation = simuler_portefeuille(indicateur, lt, debut, fin, max_positions)
+    simulation = simuler_portefeuille(indicateur, lt, debut, fin, max_positions, filtre_marche)
     if simulation is None:
         print("aucun ticker avec des cours")
         return None
@@ -556,7 +570,10 @@ def trade_portefeuille(indicateur, lt, debut, fin, max_positions=10):
     vs = resultats["Valeur portefeuille"]
     vc = resultats["Acheter et conserver"]
     investi = (1 - resultats["Liquidités"] / vs).mean()
-    print(f"{indicateur.nom}, du {debut} au {fin}, capital commun, {max_positions} positions maximum")
+    description = f"{max_positions} positions maximum"
+    if filtre_marche is not None:
+        description += f", filtre de marché MME {filtre_marche}"
+    print(f"{indicateur.nom}, du {debut} au {fin}, capital commun, {description}")
     print(f"{'stratégie':>12} {'conserver':>12}")
     print(f"{vs.iloc[-1]:12.2f} {vc.iloc[-1]:12.2f} valeur finale")
     print(f"{rendement_annualise(vs):12.2%} {rendement_annualise(vc):12.2%} rendement annualisé")
@@ -587,7 +604,7 @@ def trade_portefeuille(indicateur, lt, debut, fin, max_positions=10):
             line_shape="hv"
         ), row=2, col=1)
         fig.update_layout(
-            title=f"{indicateur.nom} - Capital commun, {max_positions} positions maximum",
+            title=f"{indicateur.nom} - Capital commun, {description}",
             template="plotly_white",
             hovermode="x unified",
             height=800
@@ -603,4 +620,5 @@ def trade_portefeuille(indicateur, lt, debut, fin, max_positions=10):
 # trade_list(mme(20), cac40, "2024-01-01", "2025-01-01")
 # trade_list(macd(12, 26, 9), cac40, "2024-01-01", "2025-01-01")
 # trade_portefeuille(mme(20), cac40, "2024-01-01", "2025-01-01", max_positions=10)
+# trade_portefeuille(mme(20), cac40, "2024-01-01", "2025-01-01", max_positions=10, filtre_marche=200)
    
