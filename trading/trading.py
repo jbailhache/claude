@@ -6,6 +6,7 @@ from plotly.subplots import make_subplots
 import pandas as pd
 import numpy as np
 import math
+import os
 
 selection = [
     "AC.PA",       # Accor
@@ -105,6 +106,11 @@ def enregistrer_ticker(ticker, debut, fin):
         auto_adjust=False,
         progress=False
     )
+    if data.empty:
+        # ne pas écraser un fichier existant par un fichier vide
+        print(f"{ticker}: aucun cours téléchargé, rien n'est enregistré")
+        return
+    os.makedirs("cours", exist_ok=True)
     data.to_pickle("cours/"+ticker+".pkl")
     
 def enregistrer_liste(lt, debut, fin):
@@ -150,7 +156,11 @@ def calcul_ind(mt, newind, ohlc):
         # next value
         return mt @ np.hstack((newind, ohlc)).reshape(-1,1).flatten()        
     
+def cours_valide(cours):
+    return not np.isnan(cours) and cours > 0.0
+
 def trade(mt, data):
+    # data doit contenir au moins un cours de clôture valide
     indicateurs = None
     newind = None
     k = k0
@@ -163,8 +173,11 @@ def trade(mt, data):
       ohlc = row[["Open", "High", "Low", "Close"]].to_list()
       if display_debug:
         print(ohlc, end="")
-      if not np.isnan(ohlc[3]):
+      if cours_valide(ohlc[3]):
         rownum = rownum + 1
+        # Un cours manquant est remplacé par la clôture : comme 0 * NaN = NaN,
+        # il rendrait sinon tous les indicateurs suivants égaux à NaN
+        ohlc = [cours if cours_valide(cours) else ohlc[3] for cours in ohlc]
         ohlc_log = [np.log(cours) for cours in ohlc]
         #if display_debug:
         #    print(ohlc_log, end="")
@@ -206,7 +219,7 @@ def trade(mt, data):
     return resultats, total
                    
 def trade_ticker(ticker, debut, fin):
-    # Récupération des cours Airbus sur un an
+    # Renvoie la valeur finale du portefeuille, ou None s'il n'y a pas de cours
     # data = yf.Ticker(ticker).history(start=debut, end=fin)
     #data = yf.download(ticker,
     #    start=debut,
@@ -215,11 +228,18 @@ def trade_ticker(ticker, debut, fin):
     #    auto_adjust=False,
     #    progress=False
     #)
-    all_data = pd.read_pickle("cours/"+ticker+".pkl")
+    fichier = "cours/"+ticker+".pkl"
+    if not os.path.exists(fichier):
+        return None
+    all_data = pd.read_pickle(fichier)
+    if all_data.empty:
+        return None
     data = all_data.loc[debut:fin]
     # Aplatir les colonnes si elles sont sur deux niveaux
     if isinstance(data.columns, pd.MultiIndex):
         data.columns = data.columns.droplevel(1)
+    if not data["Close"].map(cours_valide).any():
+        return None
     if display_debug:
         print(data)
     # Calcul de tous les indicateurs
@@ -237,7 +257,7 @@ def trade_ticker(ticker, debut, fin):
             vertical_spacing=0.06,
             row_heights=[0.5, 0.25, 0.25],
             subplot_titles=(
-                "Cours Airbus et indicateurs",
+                f"Cours {ticker} et indicateurs",
                 "Nombre d'actions détenues",
                 "Valeur totale du portefeuille"
             )
@@ -278,7 +298,7 @@ def trade_ticker(ticker, debut, fin):
     
         # Mise en forme
         fig.update_layout(
-            title="Airbus - Cours, indicateurs et portefeuille",
+            title=f"{ticker} - Cours, indicateurs et portefeuille",
             template="plotly_white",
             hovermode="x unified",
             height=800
@@ -295,13 +315,19 @@ def trade_ticker(ticker, debut, fin):
     return total
         
 def trade_list(lt, debut, fin):
-    n = 1
+    n = 0
     total = 0.0
     for ticker in lt:
         final = trade_ticker(ticker, debut, fin)
+        if final is None:
+            print(f"{'---':>9} {ticker} (aucun cours, ignoré)")
+            continue
         n = n + 1
         total = total + final
         print(f"{final:9.2f} {ticker}")
+    if n == 0:
+        print("moyenne: aucun ticker avec des cours")
+        return
     moyenne = total / n
     print(f"moyenne: {moyenne:9.2f}")
            
