@@ -220,8 +220,38 @@ def trade(mt, data):
     resultats["Valeur portefeuille"] = valeur_portefeuille
     return resultats, total
                    
+def acheter_conserver(data):
+    # Valeur du portefeuille si on achète le maximum d'actions à la clôture de la
+    # première ligne valide, avec les mêmes frais que trade, et qu'on ne vend jamais
+    # data doit contenir au moins une ligne avec 4 cours valides
+    valides = [ohlc_valide(ohlc) for ohlc in data[["Open", "High", "Low", "Close"]].to_numpy()]
+    close = data["Close"][valides]
+    n = max(0, int((k0 - bfees) / (close.iloc[0] * (1 + bfees_rate))))
+    k = k0
+    if n > 0:
+        k = k0 - bfees - n * close.iloc[0] * (1 + bfees_rate)
+    return k + n * close
+
+def rendement_annualise(valeurs):
+    # valeurs : valeur du portefeuille indexée par date, avec k0 comme capital initial
+    annees = (valeurs.index[-1] - valeurs.index[0]).days / 365.25
+    if annees <= 0:
+        return np.nan
+    return (valeurs.iloc[-1] / k0) ** (1 / annees) - 1
+
+def perte_maximale(valeurs):
+    # plus forte baisse depuis un plus haut (nombre négatif ou nul)
+    return (valeurs / valeurs.cummax() - 1).min()
+
 def trade_ticker(ticker, debut, fin):
     # Renvoie la valeur finale du portefeuille, ou None s'il n'y a pas de cours
+    resultats = simuler_ticker(ticker, debut, fin)
+    if resultats is None:
+        return None
+    return resultats["Valeur portefeuille"].iloc[-1]
+
+def simuler_ticker(ticker, debut, fin):
+    # Renvoie les résultats jour par jour, ou None s'il n'y a pas de cours
     # data = yf.Ticker(ticker).history(start=debut, end=fin)
     #data = yf.download(ticker,
     #    start=debut,
@@ -247,6 +277,7 @@ def trade_ticker(ticker, debut, fin):
     # Calcul de tous les indicateurs
     mt = mt_mme(20)
     resultats, total = trade(mt, data)    
+    resultats["Acheter et conserver"] = acheter_conserver(data)
     # Ajout de toutes les colonnes au DataFrame initial
     data = pd.concat([data, resultats], axis=1)                     
     
@@ -274,7 +305,7 @@ def trade_ticker(ticker, debut, fin):
         
         # Graphique supérieur : indicateurs sauf Indicateur1
         for colonne in resultats.columns:
-            if colonne != "Indicateur1" and colonne != "Actions détenues" and colonne != "Valeur portefeuille":
+            if colonne.startswith("Indicateur") and colonne != "Indicateur1":
                 fig.add_trace(go.Scatter(
                     x=resultats.index,
                     y=resultats[colonne],
@@ -297,6 +328,12 @@ def trade_ticker(ticker, debut, fin):
             name="Valeur portefeuille",
             mode="lines"
         ), row=3, col=1)
+        fig.add_trace(go.Scatter(
+            x=resultats.index,
+            y=resultats["Acheter et conserver"],
+            name="Acheter et conserver",
+            mode="lines"
+        ), row=3, col=1)
     
         # Mise en forme
         fig.update_layout(
@@ -314,22 +351,31 @@ def trade_ticker(ticker, debut, fin):
         
         fig.show()    
         
-    return total
+    return resultats
         
 def trade_list(lt, debut, fin):
-    n = 0
-    total = 0.0
+    strategie = {}
+    conserver = {}
+    print(f"{'stratégie':>12} {'conserver':>12} {'écart':>12}")
     for ticker in lt:
-        final = trade_ticker(ticker, debut, fin)
-        if final is None:
-            print(f"{'---':>9} {ticker} (aucun cours, ignoré)")
+        resultats = simuler_ticker(ticker, debut, fin)
+        if resultats is None:
+            print(f"{'---':>12} {'---':>12} {'---':>12} {ticker} (aucun cours, ignoré)")
             continue
-        n = n + 1
-        total = total + final
-        print(f"{final:9.2f} {ticker}")
-    if n == 0:
+        strategie[ticker] = resultats["Valeur portefeuille"]
+        conserver[ticker] = resultats["Acheter et conserver"]
+        fs = strategie[ticker].iloc[-1]
+        fc = conserver[ticker].iloc[-1]
+        print(f"{fs:12.2f} {fc:12.2f} {fs-fc:+12.2f} {ticker}")
+    if len(strategie) == 0:
         print("moyenne: aucun ticker avec des cours")
         return
-    moyenne = total / n
-    print(f"moyenne: {moyenne:9.2f}")
-           
+    # Valeur moyenne des portefeuilles, jour par jour. Un ticker sans cours un jour
+    # donné garde sa dernière valeur, ou k0 si sa cotation n'a pas encore commencé
+    ms = pd.DataFrame(strategie).sort_index().ffill().fillna(k0).mean(axis=1)
+    mc = pd.DataFrame(conserver).sort_index().ffill().fillna(k0).mean(axis=1)
+    print(f"{ms.iloc[-1]:12.2f} {mc.iloc[-1]:12.2f} {ms.iloc[-1]-mc.iloc[-1]:+12.2f} moyenne")
+    print(f"{rendement_annualise(ms):12.2%} {rendement_annualise(mc):12.2%} {'':12} rendement annualisé")
+    print(f"{perte_maximale(ms):12.2%} {perte_maximale(mc):12.2%} {'':12} perte maximale")
+    gagnants = sum(strategie[t].iloc[-1] > conserver[t].iloc[-1] for t in strategie)
+    print(f"stratégie meilleure sur {gagnants} tickers sur {len(strategie)}")
