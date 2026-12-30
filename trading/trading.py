@@ -140,7 +140,6 @@ if False:
 class Indicateur:
     # Regroupe tous les paramètres liés à un indicateur
     nom: str
-    init: Callable          # reçoit les log des cours ohlc, renvoie les valeurs initiales
     mt: np.ndarray          # matrice de calcul des indicateurs
     buy_threshold: float    # on achète si le signal est supérieur ou égal à ce seuil
     sell_threshold: float   # on vend si le signal est inférieur ou égal à ce seuil
@@ -148,6 +147,17 @@ class Indicateur:
     proches_cours: tuple = ()   # indices dans newind des indicateurs proches du log du cours,
                                 # les seuls affichés dans le graphique avec le cours
     noms: tuple = ()        # noms des éléments de newind, dans l'ordre, pour la légende
+    init: Callable = None   # reçoit les log des cours ohlc, renvoie les valeurs initiales
+                            # si None, on part de l'état d'équilibre (voir init_equilibre)
+
+    def __post_init__(self):
+        if self.init is None:
+            # L'équilibre n'a de sens que si les anciennes valeurs s'oublient avec le temps
+            m = self.mt.shape[0]
+            rayon = np.abs(np.linalg.eigvals(self.mt[:, :m])).max()
+            if rayon >= 1.0 - 1e-9:
+                raise ValueError(f"{self.nom}: pas d'état d'équilibre stable "
+                                 f"(valeur propre de module {rayon:.6f}), il faut fournir init")
 
     def nom_element(self, i):
         # Nom de newind[i], ou à défaut le nom de sa colonne dans les résultats
@@ -155,9 +165,14 @@ class Indicateur:
             return self.noms[i]
         return f"Indicateur{i+1}"
 
-def init_mme(ohlc):
-    return np.array([0.0, ohlc[3], 0.0, 0.0, 0.0, 0.0])
-              
+def init_equilibre(mt, ohlc):
+    # Valeurs des indicateurs si les cours avaient toujours été égaux à ohlc
+    # Avec mt = [A | B], c'est la solution x de x = A x + B ohlc
+    m = mt.shape[0]
+    A = mt[:, :m]
+    B = mt[:, m:]
+    return np.linalg.solve(np.eye(m) - A, B @ np.array(ohlc))
+
 def mt_mme(p):
     a = 2.0 / (p + 1.0)
     return np.array([[0.0, a-1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0-a], 
@@ -170,11 +185,8 @@ def mt_mme(p):
           
 def mme(p, buy_threshold=0.01, sell_threshold=-0.04, init_rows=5):
     # Moyenne mobile exponentielle sur p jours
-    return Indicateur(f"MME {p}", init_mme, mt_mme(p), buy_threshold, sell_threshold, init_rows,
+    return Indicateur(f"MME {p}", mt_mme(p), buy_threshold, sell_threshold, init_rows,
                       proches_cours=(1,), noms=("Signal", f"MME {p}"))
-
-def init_macd(ohlc):
-    return np.array([0.0, ohlc[3], ohlc[3], 0.0, 0.0, 0.0])
 
 def mt_macd(p_court, p_long, p_signal):
     # indicateur 0 : signal = MACD - ligne de signal
@@ -197,7 +209,7 @@ def mt_macd(p_court, p_long, p_signal):
 
 def macd(p_court=12, p_long=26, p_signal=9, buy_threshold=0.0, sell_threshold=0.0, init_rows=26):
     # Croisement du MACD (calculé sur le log des cours) et de sa ligne de signal
-    return Indicateur(f"MACD {p_court} {p_long} {p_signal}", init_macd, mt_macd(p_court, p_long, p_signal),
+    return Indicateur(f"MACD {p_court} {p_long} {p_signal}", mt_macd(p_court, p_long, p_signal),
                       buy_threshold, sell_threshold, init_rows, proches_cours=(1, 2),
                       noms=("Signal", f"MME {p_court}", f"MME {p_long}", "Ligne de signal"))
 
@@ -206,6 +218,8 @@ def calcul_ind(indicateur, newind, ohlc):
     if newind is None:
         # initial value
         # return np.array([0.0, ohlc[3], 0.0, 0.0, 0.0, 0.0])
+        if indicateur.init is None:
+            return init_equilibre(indicateur.mt, ohlc)
         return indicateur.init(ohlc)
     else:
         # next value
