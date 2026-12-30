@@ -142,7 +142,9 @@ cac40_dates = {
     "DG.PA": [("2010-01-01", None)],  # Vinci
     "EDEN.PA": [("2023-06-19", "2025-12-22")],  # Edenred
     "TEP.PA": [("2020-06-22", "2025-09-22")],  # Teleperformance
-    "VIV.PA": [("2010-01-01", "2023-06-19"), ("2023-12-18", "2024-12-23")],  # Vivendi
+    # Vivendi est sorti le 2024-12-23, mais ses cours Yahoo sont faux à partir du 2024-12-09
+    # (fausse chute de 78 % avant sa scission du 16) : on le sort donc le 2024-12-06
+    "VIV.PA": [("2010-01-01", "2023-06-19"), ("2023-12-18", "2024-12-06")],  # Vivendi
     "ALO.PA": [("2010-01-01", "2016-03-21"), ("2020-09-21", "2024-03-18")],  # Alstom
     "WLN.PA": [("2019-05-03", "2019-06-24"), ("2020-03-23", "2023-12-18")],  # Worldline
     "ATO.PA": [("2017-03-20", "2021-09-17")],  # Atos
@@ -162,6 +164,11 @@ cac40_dates = {
     "KN.PA": [("2010-09-20", "2011-09-19")],  # Natixis (retiré de la cote en 2021)
     "DEXB.BR": [("2010-01-01", "2010-09-20")],  # Dexia (retiré de la cote)
     "MMB.PA": [("2010-01-01", "2010-09-20")],  # Lagardère
+}
+
+# Date avant laquelle les cours Yahoo d'un ticker ne sont pas ceux de la bonne société
+debut_cours = {
+    "STLAP.PA": "2021-01-18",   # avant la fusion, ce sont les cours de Fiat Chrysler
 }
 
 # Composition du DAX depuis le 22 juin 2026 (entrée de Hochtief)
@@ -476,6 +483,8 @@ def lire_cours(ticker, debut, fin):
     if all_data.empty:
         return None
     data = all_data.loc[debut:fin]
+    if ticker in debut_cours:
+        data = data.loc[debut_cours[ticker]:]
     # Aplatir les colonnes si elles sont sur deux niveaux
     if isinstance(data.columns, pd.MultiIndex):
         data.columns = data.columns.droplevel(1)
