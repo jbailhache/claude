@@ -361,7 +361,7 @@ def trade_list(init, mt, lt, debut, fin):
     conserver = {}
     print(f"{'stratégie':>12} {'conserver':>12} {'écart':>12}")
     for ticker in lt:
-        resultats = simuler_ticker(ticker, debut, fin)
+        resultats = simuler_ticker(init, mt, ticker, debut, fin)
         if resultats is None:
             print(f"{'---':>12} {'---':>12} {'---':>12} {ticker} (aucun cours, ignoré)")
             continue
