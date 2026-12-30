@@ -145,6 +145,8 @@ class Indicateur:
     buy_threshold: float    # on achète si le signal est supérieur ou égal à ce seuil
     sell_threshold: float   # on vend si le signal est inférieur ou égal à ce seuil
     init_rows: int = 5      # nombre de lignes au début sans achat ni vente
+    proches_cours: tuple = ()   # indices dans newind des indicateurs proches du log du cours,
+                                # les seuls affichés dans le graphique avec le cours
 
 def init_mme(ohlc):
     return np.array([0.0, ohlc[3], 0.0, 0.0, 0.0, 0.0])
@@ -161,7 +163,8 @@ def mt_mme(p):
           
 def mme(p, buy_threshold=0.01, sell_threshold=-0.04, init_rows=5):
     # Moyenne mobile exponentielle sur p jours
-    return Indicateur(f"MME {p}", init_mme, mt_mme(p), buy_threshold, sell_threshold, init_rows)
+    return Indicateur(f"MME {p}", init_mme, mt_mme(p), buy_threshold, sell_threshold, init_rows,
+                      proches_cours=(1,))
 
 def init_macd(ohlc):
     return np.array([0.0, ohlc[3], ohlc[3], 0.0, 0.0, 0.0])
@@ -188,7 +191,7 @@ def mt_macd(p_court, p_long, p_signal):
 def macd(p_court=12, p_long=26, p_signal=9, buy_threshold=0.0, sell_threshold=0.0, init_rows=26):
     # Croisement du MACD (calculé sur le log des cours) et de sa ligne de signal
     return Indicateur(f"MACD {p_court} {p_long} {p_signal}", init_macd, mt_macd(p_court, p_long, p_signal),
-                      buy_threshold, sell_threshold, init_rows)
+                      buy_threshold, sell_threshold, init_rows, proches_cours=(1, 2))
 
 def calcul_ind(indicateur, newind, ohlc):
     # p = 20
@@ -346,14 +349,14 @@ def simuler_ticker(indicateur, ticker, debut, fin):
             name="Log(Close)"
         ), row=1, col=1)
         
-        # Graphique supérieur : indicateurs sauf Indicateur1
-        for colonne in resultats.columns:
-            if colonne.startswith("Indicateur") and colonne != "Indicateur1":
-                fig.add_trace(go.Scatter(
-                    x=resultats.index,
-                    y=resultats[colonne],
-                    name=colonne
-                ), row=1, col=1)
+        # Graphique supérieur : indicateurs proches du cours
+        for i in indicateur.proches_cours:
+            colonne = f"Indicateur{i+1}"
+            fig.add_trace(go.Scatter(
+                x=resultats.index,
+                y=resultats[colonne],
+                name=colonne
+            ), row=1, col=1)
         
         # Graphique inférieur : nombre d'actions détenues
         fig.add_trace(go.Scatter(
