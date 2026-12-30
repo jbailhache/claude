@@ -137,6 +137,9 @@ if False:
     sfees = 0.0
     sfees_rate = 0.0
               
+def init_mme(ohlc):
+    return np.array([0.0, ohlc[3], 0.0, 0.0, 0.0, 0.0])
+              
 def mt_mme(p):
     a = 2.0 / (p + 1.0)
     return np.array([[0.0, a-1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0-a], 
@@ -145,13 +148,14 @@ def mt_mme(p):
                      [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
                      [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
                      [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-                     ])          
+                     ])                                                  
           
-def calcul_ind(mt, newind, ohlc):
+def calcul_ind(init, mt, newind, ohlc):
     # p = 20
     if newind is None:
         # initial value
-        return np.array([0.0, ohlc[3], 0.0, 0.0, 0.0, 0.0])
+        # return np.array([0.0, ohlc[3], 0.0, 0.0, 0.0, 0.0])
+        return init(ohlc)
     else:
         # next value
         return mt @ np.hstack((newind, ohlc)).reshape(-1,1).flatten()        
@@ -163,7 +167,7 @@ def ohlc_valide(ohlc):
     # vrai si les 4 cours open, high, low, close sont valides
     return all(cours_valide(cours) for cours in ohlc)
 
-def trade(mt, data):
+def trade(init, mt, data):
     # data doit contenir au moins une ligne avec 4 cours valides
     indicateurs = None
     newind = None
@@ -183,7 +187,7 @@ def trade(mt, data):
         ohlc_log = [np.log(cours) for cours in ohlc]
         #if display_debug:
         #    print(ohlc_log, end="")
-        newind = calcul_ind(mt, newind, ohlc_log)
+        newind = calcul_ind(init, mt, newind, ohlc_log)
         if display_debug:
             print(newind, end="")
         if rownum > init_rows and newind[0] >= buy_threshold: 
@@ -275,8 +279,9 @@ def simuler_ticker(ticker, debut, fin):
     if display_debug:
         print(data)
     # Calcul de tous les indicateurs
+    init = init_mme
     mt = mt_mme(20)
-    resultats, total = trade(mt, data)    
+    resultats, total = trade(init, mt, data)    
     resultats["Acheter et conserver"] = acheter_conserver(data)
     # Ajout de toutes les colonnes au DataFrame initial
     data = pd.concat([data, resultats], axis=1)                     
