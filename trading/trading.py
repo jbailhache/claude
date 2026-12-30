@@ -95,6 +95,50 @@ cac40_permanents = [
     "DG.PA"        # Vinci
 ]
 
+# Composition du DAX depuis le 22 juin 2026 (entrée de Hochtief)
+dax = [
+    "ADS.DE",      # adidas
+    "AIR.DE",      # Airbus (aussi dans cac40, coté à Paris)
+    "ALV.DE",      # Allianz
+    "BAS.DE",      # BASF
+    "BAYN.DE",     # Bayer
+    "BEI.DE",      # Beiersdorf
+    "BMW.DE",      # BMW
+    "BNR.DE",      # Brenntag
+    "CBK.DE",      # Commerzbank
+    "CON.DE",      # Continental
+    "DTG.DE",      # Daimler Truck
+    "DBK.DE",      # Deutsche Bank
+    "DB1.DE",      # Deutsche Börse
+    "DHL.DE",      # DHL Group (Deutsche Post)
+    "DTE.DE",      # Deutsche Telekom
+    "EOAN.DE",     # E.ON
+    "FRE.DE",      # Fresenius
+    "FME.DE",      # Fresenius Medical Care
+    "G1A.DE",      # GEA Group
+    "HNR1.DE",     # Hannover Rück
+    "HEI.DE",      # Heidelberg Materials
+    "HEN3.DE",     # Henkel
+    "HOT.DE",      # Hochtief
+    "IFX.DE",      # Infineon
+    "MBG.DE",      # Mercedes-Benz Group
+    "MRK.DE",      # Merck
+    "MTX.DE",      # MTU Aero Engines
+    "MUV2.DE",     # Munich Re
+    "QIA.DE",      # Qiagen
+    "RHM.DE",      # Rheinmetall
+    "RWE.DE",      # RWE
+    "SAP.DE",      # SAP
+    "G24.DE",      # Scout24
+    "SIE.DE",      # Siemens
+    "ENR.DE",      # Siemens Energy
+    "SHL.DE",      # Siemens Healthineers
+    "SY1.DE",      # Symrise
+    "VOW3.DE",     # Volkswagen
+    "VNA.DE",      # Vonovia
+    "ZAL.DE"       # Zalando
+]
+
 cryptos = [
     "BTC-USD",       # Bitcoin
     "ETH-USD",       # Ethereum
