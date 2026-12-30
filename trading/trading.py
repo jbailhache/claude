@@ -301,6 +301,8 @@ class Indicateur:
     noms: tuple = ()        # noms des éléments de newind, dans l'ordre, pour la légende
     init: Callable = None   # reçoit les log des cours ohlc, renvoie les valeurs initiales
                             # si None, on part de l'état d'équilibre (voir init_equilibre)
+    periode_vol: int = None # si donnée, le signal est divisé par la volatilité du titre sur
+                            # cette période : les seuils sont alors en nombre de volatilités
 
     def __post_init__(self):
         if self.init is None:
@@ -335,10 +337,14 @@ def mt_mme(p):
                      [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
                      ])                                                  
           
-def mme(p, buy_threshold=0.01, sell_threshold=-0.04, init_rows=5):
+def nom_vol(periode_vol):
+    return "" if periode_vol is None else f" / volatilité {periode_vol}"
+
+def mme(p, buy_threshold=0.01, sell_threshold=-0.04, init_rows=5, periode_vol=None):
     # Moyenne mobile exponentielle sur p jours
-    return Indicateur(f"MME {p}", mt_mme(p), buy_threshold, sell_threshold, init_rows,
-                      proches_cours=(1,), noms=("Signal", f"MME {p}"))
+    # Avec periode_vol, prendre des seuils plus grands, par exemple 0.64 et -5.1
+    return Indicateur(f"MME {p}" + nom_vol(periode_vol), mt_mme(p), buy_threshold, sell_threshold, init_rows,
+                      proches_cours=(1,), noms=("Signal", f"MME {p}"), periode_vol=periode_vol)
 
 def mt_macd(p_court, p_long, p_signal):
     # indicateur 0 : signal = MACD - ligne de signal
@@ -359,11 +365,12 @@ def mt_macd(p_court, p_long, p_signal):
     mt[0] = macd - mt[3]
     return mt
 
-def macd(p_court=12, p_long=26, p_signal=9, buy_threshold=0.0, sell_threshold=0.0, init_rows=26):
+def macd(p_court=12, p_long=26, p_signal=9, buy_threshold=0.0, sell_threshold=0.0, init_rows=26, periode_vol=None):
     # Croisement du MACD (calculé sur le log des cours) et de sa ligne de signal
-    return Indicateur(f"MACD {p_court} {p_long} {p_signal}", mt_macd(p_court, p_long, p_signal),
+    return Indicateur(f"MACD {p_court} {p_long} {p_signal}" + nom_vol(periode_vol), mt_macd(p_court, p_long, p_signal),
                       buy_threshold, sell_threshold, init_rows, proches_cours=(1, 2),
-                      noms=("Signal", f"MME {p_court}", f"MME {p_long}", "Ligne de signal"))
+                      noms=("Signal", f"MME {p_court}", f"MME {p_long}", "Ligne de signal"),
+                      periode_vol=periode_vol)
 
 def calcul_ind(indicateur, newind, ohlc):
     # p = 20
@@ -384,6 +391,13 @@ def ohlc_valide(ohlc):
     # vrai si les 4 cours open, high, low, close sont valides
     return all(cours_valide(cours) for cours in ohlc)
 
+def volatilite(close, periode):
+    # Écart-type quotidien des variations du log du cours, par moyenne mobile exponentielle
+    # Non définie (NaN) tant qu'il y a moins de 20 variations, donc pas d'ordre au début
+    variations = np.log(close).diff()
+    vol = np.sqrt((variations ** 2).ewm(span=periode, adjust=False, min_periods=min(20, periode)).mean())
+    return vol.where(vol > 0)
+
 def calculer_indicateurs(indicateur, data):
     # Renvoie les cours et les indicateurs des lignes valides de data
     # Si un des 4 cours est manquant, on ignore la ligne
@@ -396,7 +410,11 @@ def calculer_indicateurs(indicateur, data):
         newind = calcul_ind(indicateur, newind, ohlc_log)
         lignes.append(newind)
     colonnes = [f"Indicateur{i+1}" for i in range(indicateur.mt.shape[0])]
-    return cours, pd.DataFrame(lignes, index=cours.index, columns=colonnes)
+    resultats = pd.DataFrame(lignes, index=cours.index, columns=colonnes)
+    if indicateur.periode_vol is not None:
+        # après la boucle, pour ne pas changer la récurrence des indicateurs
+        resultats["Indicateur1"] = resultats["Indicateur1"] / volatilite(cours["Close"], indicateur.periode_vol)
+    return cours, resultats
 
 def trade(indicateur, data):
     # data doit contenir au moins une ligne avec 4 cours valides
