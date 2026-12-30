@@ -63,6 +63,38 @@ cac40 = [
     "DG.PA"        # Vinci
 ]
 
+# Titres restés dans le CAC 40 sans interruption de 2010 à 2026
+# Liste déduite des entrées et sorties connues de l'indice, à vérifier
+cac40_permanents = [
+    "AI.PA",       # Air Liquide
+    "AIR.PA",      # Airbus
+    "MT.AS",       # ArcelorMittal
+    "CS.PA",       # AXA
+    "BNP.PA",      # BNP Paribas
+    "EN.PA",       # Bouygues
+    "CAP.PA",      # Capgemini
+    "CA.PA",       # Carrefour
+    "ACA.PA",      # Crédit Agricole
+    "BN.PA",       # Danone
+    "ENGI.PA",     # Engie
+    "EL.PA",       # EssilorLuxottica
+    "KER.PA",      # Kering
+    "OR.PA",       # L'Oréal
+    "MC.PA",       # LVMH
+    "ML.PA",       # Michelin
+    "ORA.PA",      # Orange
+    "RI.PA",       # Pernod Ricard
+    "RNO.PA",      # Renault
+    "SGO.PA",      # Saint-Gobain
+    "SAN.PA",      # Sanofi
+    "SU.PA",       # Schneider Electric
+    "GLE.PA",      # Société Générale
+    "TTE.PA",      # TotalEnergies
+    "URW.PA",      # Unibail-Rodamco-Westfield
+    "VIE.PA",      # Veolia
+    "DG.PA"        # Vinci
+]
+
 cryptos = [
     "BTC-USD",       # Bitcoin
     "ETH-USD",       # Ethereum
