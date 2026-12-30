@@ -163,6 +163,33 @@ def mme(p, buy_threshold=0.01, sell_threshold=-0.04, init_rows=5):
     # Moyenne mobile exponentielle sur p jours
     return Indicateur(f"MME {p}", init_mme, mt_mme(p), buy_threshold, sell_threshold, init_rows)
 
+def init_macd(ohlc):
+    return np.array([0.0, ohlc[3], ohlc[3], 0.0, 0.0, 0.0])
+
+def mt_macd(p_court, p_long, p_signal):
+    # indicateur 0 : signal = MACD - ligne de signal
+    # indicateur 1 : MME courte
+    # indicateur 2 : MME longue
+    # indicateur 3 : ligne de signal = MME du MACD
+    a = 2.0 / (p_court + 1.0)
+    b = 2.0 / (p_long + 1.0)
+    c = 2.0 / (p_signal + 1.0)
+    mt = np.zeros((6, 10))
+    mt[1, 1] = 1.0 - a
+    mt[1, 9] = a
+    mt[2, 2] = 1.0 - b
+    mt[2, 9] = b
+    macd = mt[1] - mt[2]    # MACD = MME courte - MME longue
+    mt[3] = c * macd
+    mt[3, 3] = 1.0 - c
+    mt[0] = macd - mt[3]
+    return mt
+
+def macd(p_court=12, p_long=26, p_signal=9, buy_threshold=0.0, sell_threshold=0.0, init_rows=26):
+    # Croisement du MACD (calculé sur le log des cours) et de sa ligne de signal
+    return Indicateur(f"MACD {p_court} {p_long} {p_signal}", init_macd, mt_macd(p_court, p_long, p_signal),
+                      buy_threshold, sell_threshold, init_rows)
+
 def calcul_ind(indicateur, newind, ohlc):
     # p = 20
     if newind is None:
@@ -399,4 +426,5 @@ def trade_list(indicateur, lt, debut, fin):
     
 # Exemple :
 # trade_list(mme(20), cac40, "2024-01-01", "2025-01-01")
+# trade_list(macd(12, 26, 9), cac40, "2024-01-01", "2025-01-01")
    
