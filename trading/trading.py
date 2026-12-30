@@ -159,8 +159,12 @@ def calcul_ind(mt, newind, ohlc):
 def cours_valide(cours):
     return not np.isnan(cours) and cours > 0.0
 
+def ohlc_valide(ohlc):
+    # vrai si les 4 cours open, high, low, close sont valides
+    return all(cours_valide(cours) for cours in ohlc)
+
 def trade(mt, data):
-    # data doit contenir au moins un cours de clôture valide
+    # data doit contenir au moins une ligne avec 4 cours valides
     indicateurs = None
     newind = None
     k = k0
@@ -173,11 +177,9 @@ def trade(mt, data):
       ohlc = row[["Open", "High", "Low", "Close"]].to_list()
       if display_debug:
         print(ohlc, end="")
-      if cours_valide(ohlc[3]):
+      # Si un des 4 cours est manquant, on ignore la ligne
+      if ohlc_valide(ohlc):
         rownum = rownum + 1
-        # Un cours manquant est remplacé par la clôture : comme 0 * NaN = NaN,
-        # il rendrait sinon tous les indicateurs suivants égaux à NaN
-        ohlc = [cours if cours_valide(cours) else ohlc[3] for cours in ohlc]
         ohlc_log = [np.log(cours) for cours in ohlc]
         #if display_debug:
         #    print(ohlc_log, end="")
@@ -238,7 +240,7 @@ def trade_ticker(ticker, debut, fin):
     # Aplatir les colonnes si elles sont sur deux niveaux
     if isinstance(data.columns, pd.MultiIndex):
         data.columns = data.columns.droplevel(1)
-    if not data["Close"].map(cours_valide).any():
+    if not any(ohlc_valide(ohlc) for ohlc in data[["Open", "High", "Low", "Close"]].to_numpy()):
         return None
     if display_debug:
         print(data)
