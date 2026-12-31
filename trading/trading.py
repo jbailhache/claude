@@ -427,10 +427,10 @@ display_traces = False
 display_debug = False
 display_graph = False     
 
-# Cryptomonnaies, cotées en dollars tous les jours, week-ends compris
+# Cryptomonnaies de la liste cryptos dont les cours sont utilisables, cotées en dollars tous les jours, week-ends compris
 # Absentes volontairement : USDT-USD et USDC-USD, qui valent toujours 1 dollar, ARB-USD, qui
 # n'est pas Arbitrum mais une autre crypto, et SHIB-USD, dont les cours sont trop arrondis
-cryptos = [
+cryptos_utilisables = [
     "AAVE-USD",      # Aave
     "ADA-USD",       # Cardano
     "APT21794-USD",  # Aptos
@@ -461,7 +461,7 @@ cryptos = [
 # Pour l'argument composition de trade_portefeuille : chaque crypto est membre dès son premier
 # cours, et « Acheter et conserver » est alors réparti à parts égales entre les cryptos cotées
 # Attention : cette liste ne contient que des cryptos qui existent encore, ce qui embellit le passé
-cryptos_dates = {ticker: [("2010-01-01", None)] for ticker in cryptos}
+cryptos_dates = {ticker: [("2010-01-01", None)] for ticker in cryptos_utilisables}
 
 def enregistrer_ticker(ticker, debut, fin):
     data = yf.download(ticker,
