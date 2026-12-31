@@ -485,8 +485,33 @@ def enregistrer_liste(lt, debut, fin):
         print(ticker)
         enregistrer_ticker(ticker, debut, fin)
         
+def enregistrer_ticker_intraday(ticker, debut, fin):
+    data = yf.download(ticker,
+        start=debut,
+        end=fin,
+        interval="1m",
+        auto_adjust=False,
+        progress=False
+    )
+    if data.empty:
+        # ne pas écraser un fichier existant par un fichier vide
+        print(f"{ticker}: aucun cours téléchargé, rien n'est enregistré")
+        return
+    # pour une seule ligne, l'index a une fréquence qui rend le fichier illisible par pandas
+    data.index.freq = None
+    os.makedirs("cours_intraday", exist_ok=True)
+    data.to_pickle("cours_intraday/"+ticker+".pkl")
+    
+def enregistrer_liste_intraday(lt, debut, fin):
+    for ticker in lt:
+        print(ticker)
+        enregistrer_ticker_intraday(ticker, debut, fin)
+
 def enregistrer_cac40_2023_2026():
     enregistrer_liste(cac40, "2022-12-28", "2026-12-28")        
+    
+prefixe_cours = "cours/"  # cours historiques
+# prefixe_cours = "cours_intraday/" # cours intraday
         
 k0 = 1000.0 
 
@@ -757,7 +782,7 @@ def lire_cours(ticker, debut, fin):
     #    auto_adjust=False,
     #    progress=False
     #)
-    fichier = "cours/"+ticker+".pkl"
+    fichier = prefixe_cours+ticker+".pkl"
     if not os.path.exists(fichier):
         return None
     try:
