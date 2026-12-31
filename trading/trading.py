@@ -736,7 +736,9 @@ def membres_indice(close, composition):
 
 def conserver_indice(close, membres):
     # Valeur d'un portefeuille réparti à parts égales entre les membres de l'indice,
-    # rééquilibré (avec frais) seulement quand la liste des membres cotés change
+    # rééquilibré seulement quand la liste des membres cotés change
+    # Comme pour l'achat d'un fonds indiciel, les frais fixes ne sont payés qu'une fois, au
+    # départ. Les frais proportionnels sont payés sur tous les échanges
     dernier = close.ffill()
     cotes = membres & dernier.notna()
     total = k0
@@ -751,9 +753,9 @@ def conserver_indice(close, membres):
         if actuels.any() and (precedents is None or not actuels.equals(precedents)):
             cible = actuels * total / actuels.sum()
             echanges = cible - parts * cours
-            ordres = echanges.abs() > 1e-6
-            frais = (echanges.clip(lower=0).sum() * bfees_rate + (ordres & (echanges > 0)).sum() * bfees
-                     - echanges.clip(upper=0).sum() * sfees_rate + (ordres & (echanges < 0)).sum() * sfees)
+            frais = echanges.clip(lower=0).sum() * bfees_rate - echanges.clip(upper=0).sum() * sfees_rate
+            if precedents is None:
+                frais = frais + bfees
             total = total - frais
             cible = actuels * total / actuels.sum()
             parts = (cible / cours.where(cours > 0)).fillna(0.0)
