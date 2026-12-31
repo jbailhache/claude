@@ -9,6 +9,7 @@
 - [Choisir une stratégie : `mme`, `macd`](#choisir-une-stratégie)
 - [Lancer un test : `trade_portefeuille`, `trade_list`, `trade_ticker`](#lancer-un-test)
 - [Récupérer les résultats détaillés](#récupérer-les-résultats-détaillés)
+- [Répartir le capital entre plusieurs durées](#répartir-le-capital-entre-plusieurs-durées)
 - [Listes de titres fournies](#listes-de-titres-fournies)
 - [Cours intraday](#cours-intraday)
 - [Période 2000-2009](#période-2000-2009)
@@ -280,6 +281,35 @@ Pour afficher un graphique, dans le navigateur :
 t.display_graph = True
 t.trade_ticker(t.mme(100, 0, 0), "BTC-USD", "2022-01-01", "2026-12-29")
 ```
+
+## Répartir le capital entre plusieurs durées
+
+On ne sait pas à l'avance quelle durée de moyenne marchera le mieux. On peut partager le capital en
+comptes égaux, un par durée, sans transfert entre eux. Il suffit d'additionner les simulations :
+
+```python
+durees = (30, 50, 100)
+total = 0
+for p in durees:
+    resultats, ordres = t.simuler_portefeuille(t.mme(p, 0, 0), ["BTC-USD"],
+                                               "2022-01-01", "2026-12-29", max_positions=1)
+    total = total + resultats["Valeur portefeuille"] / len(durees)
+
+print(f"valeur finale : {total.iloc[-1]:.2f}")
+print(f"rendement annualisé : {t.rendement_annualise(total):.1%}")
+print(f"perte maximale : {t.perte_maximale(total):.1%}")
+```
+
+```text
+valeur finale : 2563.23
+rendement annualisé : 20.8%
+perte maximale : -33.4%
+```
+
+- Cela réduit le risque d'avoir choisi une mauvaise durée, mais ne fait pas mieux que la meilleure.
+- **À éviter avec des frais fixes** : il y a plus d'ordres, et chacun est plus petit. De plus, chaque
+  simulation part ici du capital `k0` entier, puis est divisée par trois : les frais fixes seraient donc
+  sous-estimés. Avec des frais fixes, mettre `t.k0` au capital d'un seul compte et additionner sans diviser.
 
 ## Listes de titres fournies
 
