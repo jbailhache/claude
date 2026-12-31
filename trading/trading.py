@@ -349,7 +349,7 @@ def enregistrer_liste(lt, debut, fin):
 def enregistrer_cac40_2023_2026():
     enregistrer_liste(cac40, "2022-12-28", "2026-12-28")        
         
-k0 = 1000000.0 
+k0 = 1000.0 
 
 bfees = 5.0
 bfees_rate = 0.001
