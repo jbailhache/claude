@@ -459,6 +459,10 @@ sfees_rate = 0.001
 # de la stratégie, et réinvestis sans frais dans « Acheter et conserver »
 dividendes = True
 
+# Si vrai, on peut acheter des fractions d'actions (au millionième), avec un minimum de 1 euro
+# par achat. Si faux, seulement des actions entières
+fractions = False
+
 if False:
     bfees = 0.0
     bfees_rate = 0.0
@@ -610,6 +614,16 @@ def calculer_indicateurs(indicateur, data):
         resultats["Indicateur1"] = resultats["Indicateur1"] / volatilite(cours["Close"], indicateur.periode_vol)
     return cours, resultats
 
+def nombre_actions(budget, cours):
+    # Nombre maximum d'actions qu'on peut acheter avec ce budget, frais compris
+    # (nul ou négatif si le budget est insuffisant)
+    n = (budget - bfees) / (cours * (1 + bfees_rate))
+    if not fractions:
+        return int(n)
+    if n * cours < 1.0:
+        return 0
+    return np.floor(n * 1e6) / 1e6
+
 def trade(indicateur, data, taux=None):
     # data doit contenir au moins une ligne avec 4 cours valides
     # taux : résultat de taux_dividendes, ou None pour ne pas compter les dividendes
@@ -634,7 +648,7 @@ def trade(indicateur, data, taux=None):
             # buy            
             if display_debug:
                 print("*** BUY ***", end="")
-            b = int((k - bfees) / (ohlc[3] * (1 + bfees_rate)))
+            b = nombre_actions(k, ohlc[3])
             if (b > 0.0):
                 n = n + b
                 k = k - bfees - b * ohlc[3] * (1 + bfees_rate)
@@ -662,7 +676,7 @@ def acheter_conserver(data, taux=None):
     # Si taux est donné (voir taux_dividendes), les dividendes sont réinvestis sans frais
     valides = [ohlc_valide(ohlc) for ohlc in data[["Open", "High", "Low", "Close"]].to_numpy()]
     close = data["Close"][valides]
-    n = max(0, int((k0 - bfees) / (close.iloc[0] * (1 + bfees_rate))))
+    n = max(0, nombre_actions(k0, close.iloc[0]))
     k = k0
     if n > 0:
         k = k0 - bfees - n * close.iloc[0] * (1 + bfees_rate)
@@ -970,7 +984,7 @@ def simuler_portefeuille(indicateur, lt, debut, fin, max_positions=10, filtre_ma
             if ticker in n:
                 continue
             budget = min(k, total / max_positions)
-            b = int((budget - bfees) / (cours[ticker] * (1 + bfees_rate)))
+            b = nombre_actions(budget, cours[ticker])
             if b > 0:
                 k = k - bfees - b * cours[ticker] * (1 + bfees_rate)
                 n[ticker] = b
@@ -999,6 +1013,8 @@ def trade_portefeuille(indicateur, lt, debut, fin, max_positions=10, filtre_marc
     vc = resultats["Acheter et conserver"]
     investi = (1 - resultats["Liquidités"] / vs).mean()
     description = f"{max_positions} positions maximum"
+    if fractions:
+        description += ", fractions d'actions"
     if filtre_marche is not None:
         description += f", filtre de marché MME {filtre_marche}"
     if composition is not None:
