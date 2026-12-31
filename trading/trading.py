@@ -236,6 +236,10 @@ debut_cours = {
     "LIN.DE": "2018-10-29",     # avant la fusion, ce sont les cours de Praxair et non de Linde AG
     "SHELL.AS": "2005-07-20",   # avant la fusion de Royal Dutch et Shell, sauts de 20 à 50 %
     "CS.PA": "2008-01-01",      # avant 2008, les cours sont arrondis à l'euro
+    "AAVE-USD": "2020-10-04",   # premiers cours faux (0,5 dollar au lieu de 53)
+    "AVAX-USD": "2020-09-22",   # avant le lancement, deux cours isolés
+    "FIL-USD": "2020-10-17",    # avant le lancement, cours de contrats à terme
+    "OP-USD": "2022-10-07",     # avant, ce sont les cours d'une autre crypto
 }
 
 # Corrections des cours Yahoo : {ticker: [(date, facteur), ...]}
@@ -422,6 +426,42 @@ cryptos = [
 display_traces = False
 display_debug = False
 display_graph = False     
+
+# Cryptomonnaies, cotées en dollars tous les jours, week-ends compris
+# Absentes volontairement : USDT-USD et USDC-USD, qui valent toujours 1 dollar, ARB-USD, qui
+# n'est pas Arbitrum mais une autre crypto, et SHIB-USD, dont les cours sont trop arrondis
+cryptos = [
+    "AAVE-USD",      # Aave
+    "ADA-USD",       # Cardano
+    "APT21794-USD",  # Aptos
+    "ATOM-USD",      # Cosmos
+    "AVAX-USD",      # Avalanche
+    "BCH-USD",       # Bitcoin Cash
+    "BNB-USD",       # BNB
+    "BTC-USD",       # Bitcoin
+    "DOGE-USD",      # Dogecoin
+    "DOT-USD",       # Polkadot
+    "ETC-USD",       # Ethereum Classic
+    "ETH-USD",       # Ethereum
+    "FIL-USD",       # Filecoin
+    "ICP-USD",       # Internet Computer
+    "INJ-USD",       # Injective
+    "LINK-USD",      # Chainlink
+    "LTC-USD",       # Litecoin
+    "NEAR-USD",      # Near
+    "OP-USD",        # Optimism
+    "SOL-USD",       # Solana
+    "SUI20947-USD",  # Sui
+    "TRX-USD",       # Tron
+    "UNI7083-USD",   # Uniswap
+    "XLM-USD",       # Stellar
+    "XRP-USD",       # XRP
+]
+
+# Pour l'argument composition de trade_portefeuille : chaque crypto est membre dès son premier
+# cours, et « Acheter et conserver » est alors réparti à parts égales entre les cryptos cotées
+# Attention : cette liste ne contient que des cryptos qui existent encore, ce qui embellit le passé
+cryptos_dates = {ticker: [("2010-01-01", None)] for ticker in cryptos}
 
 def enregistrer_ticker(ticker, debut, fin):
     data = yf.download(ticker,
