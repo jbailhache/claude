@@ -233,6 +233,7 @@ aex_dates = {
 # Date avant laquelle les cours Yahoo d'un ticker ne sont pas ceux de la bonne société
 debut_cours = {
     "STLAP.PA": "2021-01-18",   # avant la fusion, ce sont les cours de Fiat Chrysler
+    "LIN.DE": "2018-10-29",     # avant la fusion, ce sont les cours de Praxair et non de Linde AG
 }
 
 # Corrections des cours Yahoo : {ticker: [(date, facteur), ...]}
@@ -249,6 +250,7 @@ correction_cours = {
 # facteur, qui est le rapport entre le cours Yahoo et le cours réellement coté à l'époque
 correction_dividendes = {
     "ATO.PA": [("2019-05-07", 0.761)],    # Atos : distribution d'actions Worldline
+    "CEC.DE": [("2017-07-13", 0.319)],    # Ceconomy : le nouveau Metro
     "CON.DE": [("2021-09-16", 0.894), ("2025-09-18", 0.760)],   # Continental : Vitesco, puis Aumovio
     "EOAN.DE": [("2016-09-12", 0.906)],   # E.ON : Uniper
     "MBG.DE": [("2021-12-10", 0.832)],    # Mercedes-Benz : Daimler Truck
@@ -256,6 +258,7 @@ correction_dividendes = {
     "SIE.DE": [("2020-09-28", 0.901)],    # Siemens : Siemens Energy
     "SOLB.BR": [("2023-12-11", 0.199)],   # Solvay : Syensqo
     "SW.PA": [("2024-02-01", 0.728)],     # Sodexo : Pluxee
+    "TKA.DE": [("2025-10-20", 0.750)],    # ThyssenKrupp : TKMS
     "VIV.PA": [("2021-09-21", 0.401)],    # Vivendi : Universal Music
 }
 
