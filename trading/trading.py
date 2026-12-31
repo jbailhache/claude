@@ -243,6 +243,22 @@ correction_cours = {
     "ASML.AS": [("2012-11-26", 0.77)],
 }
 
+# Corrections des dividendes Yahoo : {ticker: [(date, facteur), ...]}
+# Après une scission, Yahoo réduit les cours antérieurs, mais pas les dividendes, qui deviennent
+# trop gros par rapport au cours. Les dividendes antérieurs à la date sont multipliés par le
+# facteur, qui est le rapport entre le cours Yahoo et le cours réellement coté à l'époque
+correction_dividendes = {
+    "ATO.PA": [("2019-05-07", 0.761)],    # Atos : distribution d'actions Worldline
+    "CON.DE": [("2021-09-16", 0.894), ("2025-09-18", 0.760)],   # Continental : Vitesco, puis Aumovio
+    "EOAN.DE": [("2016-09-12", 0.906)],   # E.ON : Uniper
+    "MBG.DE": [("2021-12-10", 0.832)],    # Mercedes-Benz : Daimler Truck
+    "PNL.AS": [("2011-05-26", 0.451)],    # PostNL : TNT Express
+    "SIE.DE": [("2020-09-28", 0.901)],    # Siemens : Siemens Energy
+    "SOLB.BR": [("2023-12-11", 0.199)],   # Solvay : Syensqo
+    "SW.PA": [("2024-02-01", 0.728)],     # Sodexo : Pluxee
+    "VIV.PA": [("2021-09-21", 0.401)],    # Vivendi : Universal Music
+}
+
 # Composition du DAX depuis le 22 juin 2026 (entrée de Hochtief)
 dax = [
     "ADS.DE",      # adidas
@@ -356,6 +372,10 @@ bfees_rate = 0.001
 sfees = 5.0
 sfees_rate = 0.001
 
+# Si vrai, les dividendes bruts (sans impôt) sont comptés : ils sont versés dans les liquidités
+# de la stratégie, et réinvestis sans frais dans « Acheter et conserver »
+dividendes = True
+
 if False:
     bfees = 0.0
     bfees_rate = 0.0
@@ -465,6 +485,21 @@ def ohlc_valide(ohlc):
     # vrai si les 4 cours open, high, low, close sont valides
     return all(cours_valide(cours) for cours in ohlc)
 
+def taux_dividendes(ticker, data):
+    # Dividende de chaque ligne valide de data, en proportion du cours de clôture précédent,
+    # à la date de détachement (0 les autres jours). Yahoo ne l'enregistre pas directement :
+    # on le déduit de « Adj Close », qui est le cours diminué des dividendes suivants
+    valides = [ohlc_valide(ohlc) for ohlc in data[["Open", "High", "Low", "Close"]].to_numpy()]
+    data = data[valides]
+    if not dividendes or "Adj Close" not in data.columns:
+        return pd.Series(0.0, index=data.index)
+    rapport = (data["Adj Close"] / data["Close"]).ffill()
+    taux = (1.0 - rapport.shift() / rapport).fillna(0.0)
+    taux[taux < 1e-4] = 0.0     # erreurs d'arrondi
+    for date, facteur in correction_dividendes.get(ticker, []):
+        taux[taux.index < pd.Timestamp(date)] *= facteur
+    return taux
+
 def volatilite(close, periode):
     # Écart-type quotidien des variations du log du cours, par moyenne mobile exponentielle
     # Non définie (NaN) tant qu'il y a moins de 20 variations, donc pas d'ordre au début
@@ -490,16 +525,23 @@ def calculer_indicateurs(indicateur, data):
         resultats["Indicateur1"] = resultats["Indicateur1"] / volatilite(cours["Close"], indicateur.periode_vol)
     return cours, resultats
 
-def trade(indicateur, data):
+def trade(indicateur, data, taux=None):
     # data doit contenir au moins une ligne avec 4 cours valides
+    # taux : résultat de taux_dividendes, ou None pour ne pas compter les dividendes
     cours, resultats = calculer_indicateurs(indicateur, data)
     k = k0
     n = 0
     actions_detenues = []
     valeur_portefeuille = []
     rownum = 0
-    for ohlc, newind in zip(cours.to_numpy().tolist(), resultats.to_numpy()):
+    if taux is None:
+        verses = [0.0] * len(cours)
+    else:
+        verses = (taux * cours["Close"].shift()).fillna(0.0).tolist()   # en euros par action
+    for ohlc, newind, verse in zip(cours.to_numpy().tolist(), resultats.to_numpy(), verses):
         rownum = rownum + 1
+        # dividende des actions détenues depuis la veille
+        k = k + n * verse
         if display_debug:
             print(ohlc, end="")
             print(newind, end="")
@@ -528,17 +570,25 @@ def trade(indicateur, data):
     resultats["Valeur portefeuille"] = valeur_portefeuille
     return resultats, total
                    
-def acheter_conserver(data):
+def acheter_conserver(data, taux=None):
     # Valeur du portefeuille si on achète le maximum d'actions à la clôture de la
     # première ligne valide, avec les mêmes frais que trade, et qu'on ne vend jamais
     # data doit contenir au moins une ligne avec 4 cours valides
+    # Si taux est donné (voir taux_dividendes), les dividendes sont réinvestis sans frais
     valides = [ohlc_valide(ohlc) for ohlc in data[["Open", "High", "Low", "Close"]].to_numpy()]
     close = data["Close"][valides]
     n = max(0, int((k0 - bfees) / (close.iloc[0] * (1 + bfees_rate))))
     k = k0
     if n > 0:
         k = k0 - bfees - n * close.iloc[0] * (1 + bfees_rate)
+    if taux is not None:
+        n = n * reinvestissement(taux)
     return k + n * close
+
+def reinvestissement(taux):
+    # Nombre d'actions obtenu à partir d'une action au départ en réinvestissant les dividendes
+    # le premier jour n'a pas de dividende, puisque l'achat se fait à la clôture de ce jour
+    return (1.0 / (1.0 - taux)).cumprod()
 
 def rendement_annualise(valeurs):
     # valeurs : valeur du portefeuille indexée par date, avec k0 comme capital initial
@@ -602,8 +652,9 @@ def simuler_ticker(indicateur, ticker, debut, fin):
     if display_debug:
         print(data)
     # Calcul de tous les indicateurs
-    resultats, total = trade(indicateur, data)    
-    resultats["Acheter et conserver"] = acheter_conserver(data)
+    taux = taux_dividendes(ticker, data)
+    resultats, total = trade(indicateur, data, taux)
+    resultats["Acheter et conserver"] = acheter_conserver(data, taux)
     # Ajout de toutes les colonnes au DataFrame initial
     data = pd.concat([data, resultats], axis=1)                     
     
@@ -734,11 +785,13 @@ def membres_indice(close, composition):
             membres.loc[close.index >= dernier_cours, ticker] = False
     return membres
 
-def conserver_indice(close, membres):
+def conserver_indice(close, membres, taux=None):
     # Valeur d'un portefeuille réparti à parts égales entre les membres de l'indice,
     # rééquilibré seulement quand la liste des membres cotés change
     # Comme pour l'achat d'un fonds indiciel, les frais fixes ne sont payés qu'une fois, au
     # départ. Les frais proportionnels sont payés sur tous les échanges
+    # Si taux est donné (taux de dividende par date et par ticker), les dividendes sont
+    # réinvestis sans frais dans le même titre
     dernier = close.ffill()
     cotes = membres & dernier.notna()
     total = k0
@@ -748,6 +801,8 @@ def conserver_indice(close, membres):
     valeurs = []
     for date in close.index:
         cours = dernier.loc[date].fillna(0.0)
+        if taux is not None:
+            parts = parts / (1.0 - taux.loc[date])
         total = k + (parts * cours).sum()
         actuels = cotes.loc[date]
         if actuels.any() and (precedents is None or not actuels.equals(precedents)):
@@ -777,6 +832,7 @@ def simuler_portefeuille(indicateur, lt, debut, fin, max_positions=10, filtre_ma
     close = {}
     signal = {}
     conserver = {}
+    taux = {}
     for ticker in lt:
         data = lire_cours(ticker, debut, fin)
         if data is None:
@@ -786,13 +842,16 @@ def simuler_portefeuille(indicateur, lt, debut, fin, max_positions=10, filtre_ma
         close[ticker] = cours["Close"]
         # pas d'ordre pendant les init_rows premières lignes de chaque ticker
         signal[ticker] = indicateurs["Indicateur1"].iloc[indicateur.init_rows:]
-        conserver[ticker] = acheter_conserver(data)
+        taux[ticker] = taux_dividendes(ticker, data)
+        conserver[ticker] = acheter_conserver(data, taux[ticker])
     if len(close) == 0:
         return None
     close = pd.DataFrame(close).sort_index()
     signal = pd.DataFrame(signal).reindex(index=close.index, columns=close.columns)
     # un titre sans cours un jour donné est évalué à son dernier cours connu
     dernier = close.ffill()
+    taux = pd.DataFrame(taux).reindex(index=close.index, columns=close.columns).fillna(0.0)
+    verses = (taux * dernier.shift()).fillna(0.0)       # dividendes en euros par action
     if filtre_marche is None:
         achat_permis = pd.Series(True, index=close.index)
     else:
@@ -808,6 +867,8 @@ def simuler_portefeuille(indicateur, lt, debut, fin, max_positions=10, filtre_ma
     lignes = []
     for date in close.index:
         cours = dernier.loc[date]
+        # dividendes des actions détenues depuis la veille
+        k = k + sum(n[t] * verses.at[date, t] for t in n)
         # un titre sans cours ce jour-là n'a pas de signal et n'est donc pas échangé
         sig = signal.loc[date].dropna()
         membre = membres.loc[date]
@@ -838,7 +899,7 @@ def simuler_portefeuille(indicateur, lt, debut, fin, max_positions=10, filtre_ma
     if composition is None:
         resultats["Acheter et conserver"] = valeur_moyenne(conserver)
     else:
-        resultats["Acheter et conserver"] = conserver_indice(close, membres)
+        resultats["Acheter et conserver"] = conserver_indice(close, membres, taux)
     ordres = pd.DataFrame(ordres, columns=["Date", "Ordre", "Ticker", "Actions", "Cours"])
     return resultats, ordres
 
