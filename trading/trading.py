@@ -234,6 +234,8 @@ aex_dates = {
 debut_cours = {
     "STLAP.PA": "2021-01-18",   # avant la fusion, ce sont les cours de Fiat Chrysler
     "LIN.DE": "2018-10-29",     # avant la fusion, ce sont les cours de Praxair et non de Linde AG
+    "SHELL.AS": "2005-07-20",   # avant la fusion de Royal Dutch et Shell, sauts de 20 à 50 %
+    "CS.PA": "2008-01-01",      # avant 2008, les cours sont arrondis à l'euro
 }
 
 # Corrections des cours Yahoo : {ticker: [(date, facteur), ...]}
@@ -242,6 +244,7 @@ correction_cours = {
     # regroupement de 100 actions en 77 avec un versement de 9,18 euros par action : Yahoo ne
     # tient compte que du regroupement, ce qui crée une fausse chute de 21 %
     "ASML.AS": [("2012-11-26", 0.77)],
+    "DB1.DE": [("2007-06-11", 0.5)],    # Deutsche Börse : division par 2 oubliée par Yahoo
 }
 
 # Corrections des dividendes Yahoo : {ticker: [(date, facteur), ...]}
@@ -260,6 +263,17 @@ correction_dividendes = {
     "SW.PA": [("2024-02-01", 0.728)],     # Sodexo : Pluxee
     "TKA.DE": [("2025-10-20", 0.750)],    # ThyssenKrupp : TKMS
     "VIV.PA": [("2021-09-21", 0.401)],    # Vivendi : Universal Music
+}
+
+# Dividendes Yahoo faux : {ticker: {date: taux exact, en proportion du cours de la veille}}
+dividendes_exacts = {
+    "AC.PA": {"2004-01-22": 0.0, "2007-06-25": 0.0, "2008-06-23": 0.0},
+    "CAP.PA": {"2008-05-06": 0.0},
+    "CS.PA": {"2008-05-12": 0.0},
+    "GLE.PA": {"2000-04-25": 0.028},    # montant antérieur à la division par 4 de l'action
+    "HEIA.AS": {"2005-07-06": 0.0},
+    "KPN.AS": {"2004-04-01": 0.0, "2007-04-03": 0.0},
+    "VOW3.DE": {"2004-02-18": 0.0, "2005-02-16": 0.0, "2006-02-15": 0.0},
 }
 
 # Composition du DAX depuis le 22 juin 2026 (entrée de Hochtief)
@@ -567,6 +581,8 @@ def taux_dividendes(ticker, data):
     taux[taux < 1e-4] = 0.0     # erreurs d'arrondi
     for date, facteur in correction_dividendes.get(ticker, []):
         taux[taux.index < pd.Timestamp(date)] *= facteur
+    for date, exact in dividendes_exacts.get(ticker, {}).items():
+        taux[taux.index == pd.Timestamp(date)] = exact
     return taux
 
 def volatilite(close, periode):
