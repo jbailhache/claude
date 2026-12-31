@@ -303,6 +303,72 @@ dax = [
     "ZAL.DE"       # Zalando
 ]
 
+# Dates d'entrée (incluse) et de sortie (exclue) du DAX depuis 2010, comme cac40_dates
+# L'indice compte 30 titres, puis 40 depuis le 20 septembre 2021
+# Sources : https://en.wikipedia.org/wiki/DAX (consulté en décembre 2026), complété par la presse
+# allemande pour août 2020, septembre 2025 et juin 2026
+# Les titres présents un seul jour après une scission (Vitesco, Daimler Truck en 2021) sont omis
+dax_dates = {
+    "ADS.DE": [("2010-01-01", None)],  # adidas
+    "AIR.DE": [("2021-09-20", None)],  # Airbus
+    "ALV.DE": [("2010-01-01", None)],  # Allianz
+    "BAS.DE": [("2010-01-01", None)],  # BASF
+    "BAYN.DE": [("2010-01-01", None)],  # Bayer
+    "BEI.DE": [("2010-01-01", "2021-03-22"), ("2021-10-29", "2022-03-21"), ("2022-06-20", None)],  # Beiersdorf
+    "BMW.DE": [("2010-01-01", None)],  # BMW
+    "BNR.DE": [("2021-09-20", None)],  # Brenntag
+    "CBK.DE": [("2010-01-01", "2018-09-24"), ("2023-02-27", None)],  # Commerzbank
+    "CON.DE": [("2012-09-24", None)],  # Continental
+    "DTG.DE": [("2022-03-21", None)],  # Daimler Truck
+    "DBK.DE": [("2010-01-01", None)],  # Deutsche Bank
+    "DB1.DE": [("2010-01-01", None)],  # Deutsche Börse
+    "DHL.DE": [("2010-01-01", None)],  # DHL Group (Deutsche Post)
+    "DTE.DE": [("2010-01-01", None)],  # Deutsche Telekom
+    "EOAN.DE": [("2010-01-01", None)],  # E.ON
+    "FRE.DE": [("2010-01-01", None)],  # Fresenius
+    "FME.DE": [("2010-01-01", "2023-03-20"), ("2024-12-27", None)],  # Fresenius Medical Care
+    "G1A.DE": [("2025-09-22", None)],  # GEA Group
+    "HNR1.DE": [("2022-03-21", None)],  # Hannover Rück
+    "HEI.DE": [("2010-06-21", None)],  # Heidelberg Materials
+    "HEN3.DE": [("2010-01-01", None)],  # Henkel
+    "HOT.DE": [("2026-06-22", None)],  # Hochtief
+    "IFX.DE": [("2010-01-01", None)],  # Infineon
+    "MBG.DE": [("2010-01-01", None)],  # Mercedes-Benz Group
+    "MRK.DE": [("2010-01-01", None)],  # Merck
+    "MTX.DE": [("2019-09-23", None)],  # MTU Aero Engines
+    "MUV2.DE": [("2010-01-01", None)],  # Munich Re
+    "QIA.DE": [("2021-09-20", None)],  # Qiagen
+    "RHM.DE": [("2023-03-20", None)],  # Rheinmetall
+    "RWE.DE": [("2010-01-01", None)],  # RWE
+    "SAP.DE": [("2010-01-01", None)],  # SAP
+    "G24.DE": [("2025-09-22", None)],  # Scout24
+    "SIE.DE": [("2010-01-01", None)],  # Siemens
+    "ENR.DE": [("2021-03-22", "2022-03-21"), ("2022-09-19", None)],  # Siemens Energy
+    "SHL.DE": [("2021-09-20", None)],  # Siemens Healthineers
+    "SY1.DE": [("2021-09-20", None)],  # Symrise
+    "VOW3.DE": [("2010-01-01", None)],  # Volkswagen
+    "VNA.DE": [("2015-09-21", None)],  # Vonovia
+    "ZAL.DE": [("2021-09-20", None)],  # Zalando
+    "PAH3.DE": [("2021-09-20", "2026-06-22")],  # Porsche SE (holding)
+    "P911.DE": [("2022-12-19", "2025-09-22")],  # Porsche AG (constructeur)
+    "SRT3.DE": [("2021-09-20", "2025-09-22")],  # Sartorius
+    "1COV.DE": [("2018-03-19", "2024-12-27")],  # Covestro (racheté par Adnoc)
+    "LIN.DE": [("2010-01-01", "2023-02-27")],  # Linde (retiré de la cote à Francfort en 2023)
+    "PUM.DE": [("2021-09-20", "2022-12-19")],  # Puma
+    "HFG.DE": [("2021-09-20", "2022-09-19")],  # HelloFresh
+    "DHER.DE": [("2020-08-24", "2022-06-20")],  # Delivery Hero
+    "DWNI.DE": [("2020-06-22", "2021-10-29")],  # Deutsche Wohnen (racheté par Vonovia)
+    "WDI.DE": [("2018-09-24", "2020-08-24")],  # Wirecard (faillite en 2020)
+    "LHA.DE": [("2010-01-01", "2020-06-22")],  # Lufthansa
+    "TKA.DE": [("2010-01-01", "2019-09-23")],  # ThyssenKrupp
+    "PSM.DE": [("2016-03-21", "2018-03-19")],  # ProSiebenSat.1
+    "SDF.DE": [("2010-01-01", "2016-03-21")],  # K+S
+    "LXS.DE": [("2012-09-24", "2015-09-21")],  # Lanxess
+    "CEC.DE": [("2010-01-01", "2012-09-24")],  # Metro (devenu Ceconomy en 2017)
+    "MAN.DE": [("2010-01-01", "2012-09-24")],  # MAN (retiré de la cote en 2021)
+    "SZG.DE": [("2010-01-01", "2010-06-21")],  # Salzgitter
+}
+
 cryptos = [
     "BTC-USD",       # Bitcoin
     "ETH-USD",       # Ethereum
