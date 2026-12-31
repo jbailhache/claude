@@ -309,7 +309,8 @@ perte maximale : -33.4%
 - Cela réduit le risque d'avoir choisi une mauvaise durée, mais ne fait pas mieux que la meilleure.
 - **À éviter avec des frais fixes** : il y a plus d'ordres, et chacun est plus petit. De plus, chaque
   simulation part ici du capital `k0` entier, puis est divisée par trois : les frais fixes seraient donc
-  sous-estimés. Avec des frais fixes, mettre `t.k0` au capital d'un seul compte et additionner sans diviser.
+  sous-estimés. Avec des frais fixes, mettre `t.k0` au capital d'un seul compte et additionner sans diviser,
+  puis remettre `t.k0` au capital total avant d'appeler `rendement_annualise`, qui s'en sert.
 
 ## Listes de titres fournies
 
