@@ -485,33 +485,49 @@ def enregistrer_liste(lt, debut, fin):
         print(ticker)
         enregistrer_ticker(ticker, debut, fin)
         
-def enregistrer_ticker_intraday(ticker, debut, fin):
+def repertoire_intraday(intervalle="1m"):
+    # Un répertoire par intervalle, pour ne pas mélanger des cours d'intervalles différents
+    if intervalle == "1m":
+        return "cours_intraday/"
+    return "cours_intraday_"+intervalle+"/"
+
+def enregistrer_ticker_intraday(ticker, debut, fin, intervalle="1m"):
+    # Complète les cours déjà enregistrés, fin est exclue
+    # Intervalles de Yahoo : 1m, 2m, 5m, 15m, 30m, 1h...
     data = yf.download(ticker,
         start=debut,
         end=fin,
-        interval="1m",
+        interval=intervalle,
         auto_adjust=False,
         progress=False
     )
     if data.empty:
-        # ne pas écraser un fichier existant par un fichier vide
         print(f"{ticker}: aucun cours téléchargé, rien n'est enregistré")
         return
+    repertoire = repertoire_intraday(intervalle)
+    os.makedirs(repertoire, exist_ok=True)
+    fichier = repertoire+ticker+".pkl"
+    if os.path.exists(fichier):
+        data = pd.concat([pd.read_pickle(fichier), data])
+        # si une date est dans les deux, garder le nouveau cours : l'ancien pouvait être provisoire
+        data = data[~data.index.duplicated(keep="last")].sort_index()
     # pour une seule ligne, l'index a une fréquence qui rend le fichier illisible par pandas
     data.index.freq = None
-    os.makedirs("cours_intraday", exist_ok=True)
-    data.to_pickle("cours_intraday/"+ticker+".pkl")
+    # écrire à côté puis remplacer, pour ne pas perdre les anciens cours en cas d'interruption
+    data.to_pickle(fichier+".tmp")
+    os.replace(fichier+".tmp", fichier)
     
-def enregistrer_liste_intraday(lt, debut, fin):
+def enregistrer_liste_intraday(lt, debut, fin, intervalle="1m"):
     for ticker in lt:
         print(ticker)
-        enregistrer_ticker_intraday(ticker, debut, fin)
+        enregistrer_ticker_intraday(ticker, debut, fin, intervalle)
 
 def enregistrer_cac40_2023_2026():
     enregistrer_liste(cac40, "2022-12-28", "2026-12-28")        
     
 prefixe_cours = "cours/"  # cours historiques
 # prefixe_cours = "cours_intraday/" # cours intraday
+# prefixe_cours = repertoire_intraday("1h") # cours intraday heure par heure
         
 k0 = 1000.0 
 
@@ -793,6 +809,9 @@ def lire_cours(ticker, debut, fin):
         return None
     if all_data.empty:
         return None
+    if all_data.index.tz is not None:
+        # cours intraday : garder l'heure UTC sans le fuseau, pour comparer avec des dates simples
+        all_data.index = all_data.index.tz_convert("UTC").tz_localize(None)
     data = all_data.loc[debut:fin]
     if ticker in debut_cours:
         data = data.loc[debut_cours[ticker]:]
