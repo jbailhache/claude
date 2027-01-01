@@ -1,0 +1,117 @@
+# Le chauffeur homicide
+
+Deux programmes C pour le jeu différentiel du chauffeur homicide de Rufus Isaacs.
+
+Une voiture rapide mais peu maniable poursuit un piéton lent qui change de
+direction à volonté. La voiture veut le capturer le plus vite possible, le
+piéton veut retarder la capture, ou l'éviter.
+
+- Voiture : vitesse 1, rayon de braquage minimal 1.
+- Piéton : vitesse `v2` < 1.
+- Capture : quand la distance est inférieure ou égale à `l`.
+
+Si `l` < √(1 − v2²) + v2·arcsin(v2) − 1, le piéton peut s'échapper, sauf s'il
+est déjà presque devant la voiture. Sinon, il finit toujours par être capturé.
+
+## Les deux programmes
+
+| | `chauffeur` | `chauffeur_isaacs` |
+|---|---|---|
+| Ce qui est calculé | La trajectoire optimale depuis une position | Le temps de capture V en tout point d'une grille |
+| Méthode | Adjoints intégrés en remontant le temps depuis la capture, puis méthode de Newton | Équation de Hamilton-Jacobi-Bellman-Isaacs, par itérations |
+| Précision | Très bonne | Limitée par la grille |
+| Durée | Une fraction de seconde | De quelques secondes à plus de 30 |
+| Jeu de poursuite à durée fixe | Non | Oui (`-p`) |
+
+`chauffeur` est le plus adapté pour étudier le chauffeur homicide.
+`chauffeur_isaacs` ne suppose rien sur la forme de la solution : il couvre les
+cas que `chauffeur` ne traite pas, et s'adapte plus facilement à d'autres règles.
+
+## Compilation
+
+Il faut un compilateur C et les fichiers de développement de X11
+(`libx11-dev` sous Debian et Ubuntu, `libX11-devel` sous Fedora).
+
+```bash
+sh build.sh
+```
+
+Sans écran X11, utiliser l'option `-n` : les résultats s'affichent en texte.
+
+## Options communes
+
+| Option | Effet | Défaut |
+|---|---|---|
+| `-w v2` | Vitesse du piéton | 0.3 |
+| `-l l` | Rayon de capture | 0.5 |
+| `-x x`, `-y y` | Position initiale du piéton, la voiture étant en (0,0) | -3, 1 |
+| `-a angle` | Cap initial de la voiture en degrés (0 = axe des x) | 0 |
+| `-n` | Sans affichage graphique | |
+| `-t` | Lance les vérifications | |
+
+Dans les deux programmes, la touche Entrée fait passer à l'écran suivant.
+
+## `chauffeur`
+
+```bash
+./chauffeur -w 0.5 -l 0.3 -x 0 -y 3
+```
+
+Le premier écran montre les trajectoires optimales vues de la voiture, qui est
+au centre et dirigée vers la droite :
+
+- bleu clair : virage à fond, puis poursuite en ligne droite ;
+- jaune : capture pendant le virage ;
+- rouge : la **barrière**. Un piéton situé au-delà est trop près du côté de la
+  voiture pour être poursuivi directement ;
+- vert : la **manœuvre d'éloignement**. La voiture braque à l'opposé du piéton,
+  s'éloigne, puis se retourne ;
+- violet : la **ligne équivoque**, où l'éloignement fait place à la poursuite.
+
+Viennent ensuite les trajectoires successives de la méthode de Newton, jusqu'à
+la trajectoire optimale : voiture en rose, piéton en vert.
+
+Cas non traités, signalés par le programme :
+
+- le piéton collé au côté du cercle de capture, qui doit d'abord le contourner ;
+- l'éloignement face à un piéton lent avec un grand rayon de capture (par
+  exemple v2 = 0.1 et l ≥ 0.5, ou v2 = 0.3 et l ≥ 1).
+
+## `chauffeur_isaacs`
+
+```bash
+./chauffeur_isaacs -b 1 -w 0.5 -l 0.3
+```
+
+Le programme affiche la carte de V vue de la voiture (une couleur par intervalle
+de temps, gris si le piéton s'échappe), puis les trajectoires qui s'en déduisent.
+
+| Option | Effet |
+|---|---|
+| `-g n` | Nombre de points de la grille par côté (241 par défaut, 161 avec `-p`) |
+| `-b k` | Affiche la carte pendant le calcul, tous les `k` balayages |
+| `-s k` | Affiche la trajectoire obtenue avec la V provisoire, tous les `k` balayages |
+| `-p` | Jeu de poursuite à durée fixe ; `-l` désigne alors L |
+
+Avec `-p`, le jeu est celui des premières versions et de `optim.pdf` : durée
+T = 3, vitesses 5 et 3, L = 2, coût ∫(u² + x² + y²) dt. `-b` et `-s` comptent
+alors des pas de temps en partant de la fin, et non des balayages.
+
+Limites :
+
+- au-delà de la barrière, V est trop grande, d'environ 0.5 avec la grille par
+  défaut, et affiner la grille réduit lentement cette erreur ;
+- près de la barrière, la trajectoire simulée peut être fausse. Un
+  avertissement s'affiche si elle s'écarte de V de plus de 5 % ;
+- près du seuil d'évasion (par exemple v2 = 0.7 et l = 0.4), V est imprécise.
+
+## Autres fichiers
+
+- `optim.pdf` : la théorie (optimisation, commande optimale, jeux différentiels).
+- `graphics.c`, `graphics.h`, `bibx.c` : affichage X11, compatible avec
+  l'interface graphique de Borland.
+- `tar.sh` : crée une archive des deux programmes.
+- `chauffeur_orig.c`, `chauffeur_new.c`, `chauffeur_new_without_pa2.c`,
+  `chauffeur_new_without_pa2_rot.c` : premières versions, pour le jeu de
+  poursuite. Elles cherchent les adjoints à l'instant initial et **ne donnent
+  pas de véritable équilibre** ; elles sont conservées pour mémoire.
