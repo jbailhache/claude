@@ -65,6 +65,7 @@ double T = 3;			/* duree du jeu de poursuite */
 int n = 241;
 double X = 6, dx, dt;
 int nlayers;			/* nombre de pas de temps (poursuite) */
+int every = 0;			/* option -b : une carte tous les every balayages */
 double *V;			/* V[couche*n*n + j*n + i], couche = pas restants */
 
 /* Commandes et transitions precalculees : P' = rotation(-phi) P + b */
@@ -217,6 +218,8 @@ double umax;
 	}
 }
 
+void show_progress (int s, int m);
+
 void solve_poursuite ()
 {
 int m, i, j, iu, ip;
@@ -241,6 +244,7 @@ double x, y, r, v, d, delta;
 		   le bord r = l avec precision entre deux points */
 		V[j*n+i] = r <= l ? (r-l)/(v1-v2) : TMAX;
 	}
+	if (every > 0) show_progress (0, 0);
 	for (s=1; s<=MAXSWEEP; s++)
 	{
 		delta = 0;
@@ -261,6 +265,7 @@ double x, y, r, v, d, delta;
 				if (d > delta) delta = d;
 			}
 		}
+		if (every > 0 && (s % every == 0 || delta < TOL)) show_progress (s, 0);
 		if (delta < TOL) return s;
 	}
 	return -1;
@@ -415,25 +420,35 @@ int i, s, bad = 0;
 #define SIZE 600
 #define MARGIN 50
 
-/* Carte de V dans le repere de la voiture : chaque bande de couleur
-   correspond a un intervalle egal de la valeur ; gris fonce = pas de capture */
-void draw_value ()
+/* Valeur maximale (hors "pas de capture") de la couche m */
+double max_value (int m)
 {
-int i, j, c, m = 120, q = SIZE/120;
-int bands[12] = { 1, 9, 3, 11, 2, 10, 14, 6, 12, 4, 5, 13 };
-double x, y, v, vmax = 0;
-	cleardevice ();
+int i;
+double v, vmax = 0;
 	for (i=0; i<n*n; i++)
 	{
-		v = V[(size_t)nlayers*n*n+i];
+		v = V[(size_t)m*n*n+i];
 		if ((poursuite || v < TMAX/2) && v > vmax) vmax = v;
 	}
+	return vmax;
+}
+
+/* Carte de V (couche layer) dans le repere de la voiture : chaque bande de couleur
+   correspond a 1/12 de vmax (au dela : derniere bande) ; gris fonce = pas de capture */
+void draw_value (int layer, double vmax)
+{
+#define NCELL 120
+static int col[NCELL][NCELL];
+int i, j, i0, c, m = NCELL, q = SIZE/NCELL;
+int bands[12] = { 1, 9, 3, 11, 2, 10, 14, 6, 12, 4, 5, 13 };
+double x, y, v;
+	if (vmax <= 0) vmax = 1;
 	for (j=0; j<m; j++)
 	for (i=0; i<m; i++)
 	{
 		x = -X+2*X*(i+0.5)/m;
 		y = X-2*X*(j+0.5)/m;
-		v = value (nlayers, x, y);
+		v = value (layer, x, y);
 		if (!poursuite && x*x+y*y <= l*l) c = 15;
 		else if (!poursuite && v >= TMAX/2) c = 8;
 		else
@@ -441,12 +456,44 @@ double x, y, v, vmax = 0;
 			c = (int)(12*v/vmax);
 			c = bands[c < 0 ? 0 : c > 11 ? 11 : c];
 		}
+		col[j][i] = c;
+	}
+	/* Couleur par couleur, et par segments horizontaux : setcolor est lent */
+	for (c=0; c<16; c++)
+	{
 		setcolor (c);
-		fillrectangle (MARGIN+i*q, MARGIN+j*q, MARGIN+(i+1)*q, MARGIN+(j+1)*q);
+		for (j=0; j<m; j++)
+		for (i=0; i<m; i++)
+		{
+			if (col[j][i] != c) continue;
+			for (i0=i; i+1<m && col[j][i+1] == c; i++);
+			fillrectangle (MARGIN+i0*q, MARGIN+j*q,
+				MARGIN+(i+1)*q, MARGIN+(j+1)*q);
+		}
 	}
 	/* la voiture, dirigee vers la droite */
 	setcolor (15);
 	line (MARGIN+SIZE/2, MARGIN+SIZE/2, MARGIN+SIZE/2+20, MARGIN+SIZE/2);
+}
+
+/* Option -b : carte provisoire apres s balayages, ou (poursuite) a m pas
+   de la fin du jeu. L'echelle des couleurs est la meme pour toutes les
+   cartes : vmax = valeur finale maximale pour la poursuite ; pour l'homicide,
+   ou elle n'est pas encore connue, majorant du temps de poursuite directe. */
+void show_progress (int s, int m)
+{
+	if (poursuite)
+	{
+		draw_value (m, max_value (nlayers));
+		printf ("\rTemps restant %.2f  ", m*dt);
+	}
+	else
+	{
+		draw_value (0, (2*PI*v1/k+sqrt(2)*X)/(v1-v2));
+		printf ("\rBalayage %d  ", s);
+	}
+	fflush (stdout);
+	usleep (100000);
 }
 
 /* Trajectoires dans le plan : voiture en rose, pieton en vert clair */
@@ -479,7 +526,7 @@ double x0 = 1e30, x1 = -1e30, y0 = 1e30, y1 = -1e30, s;
 void usage ()
 {
 	fprintf (stderr,
-"chauffeur_isaacs [-p] [-n] [-t] [-w v2] [-l l] [-x x] [-y y] [-a angle] [-g n]\n"
+"chauffeur_isaacs [-p] [-n] [-t] [-w v2] [-l l] [-x x] [-y y] [-a angle] [-g n] [-b k]\n"
 "  -p  jeu de poursuite de chauffeur.c (v1=5 v2=3 L=2 T=3)\n"
 "      sinon chauffeur homicide (v1=1, rayon de braquage 1)\n"
 "  -n  sans affichage graphique\n"
@@ -488,7 +535,9 @@ void usage ()
 "  -l  rayon de capture (homicide), ou L (poursuite)\n"
 "  -x -y  position initiale du pieton, la voiture etant en (0,0)\n"
 "  -a  cap initial de la voiture en degres (0 = axe des x)\n"
-"  -g  nombre de points de la grille par cote\n");
+"  -g  nombre de points de la grille par cote\n"
+"  -b  affiche la carte de la valeur pendant le calcul, tous les k balayages\n"
+"      (poursuite : apres le calcul, tous les k pas de temps en partant de la fin)\n");
 	exit (1);
 }
 
@@ -497,7 +546,7 @@ int main (int argc, char **argv)
 int c, i, graph = 1, test = 0, driver = HERCMONO, mode = HERCMONOHI, ng = 0;
 double w = -1, ll = -1, x = -3, y = 1, a = 0, xr, yr, v, cost, cu;
 char buf[100];
-	while ((c = getopt (argc, argv, "pntw:l:x:y:a:g:")) != -1)
+	while ((c = getopt (argc, argv, "pntw:l:x:y:a:g:b:")) != -1)
 		switch (c)
 		{
 			case 'p': poursuite = 1; break;
@@ -509,6 +558,7 @@ char buf[100];
 			case 'y': y = atof (optarg); break;
 			case 'a': a = atof (optarg)*PI/180; break;
 			case 'g': ng = atoi (optarg); break;
+			case 'b': every = atoi (optarg); if (every < 1) usage (); break;
 			default: usage ();
 		}
 	if (poursuite)
@@ -528,11 +578,35 @@ char buf[100];
 	printf ("%s : v1=%g v2=%g %s=%g, grille %dx%d, dt=%.4f\n",
 		poursuite ? "Jeu de poursuite" : "Chauffeur homicide",
 		v1, v2, poursuite ? "L" : "l", poursuite ? v1/k : l, n, n, dt);
+	if (graph && getenv ("DISPLAY") == NULL)
+	{
+		printf ("DISPLAY non defini : pas d'affichage graphique\n");
+		graph = 0;
+	}
+	if (!graph) every = 0;
+	if (graph)
+	{
+		fflush (stdout);
+		initgraph (&driver, &mode, "");
+		cleardevice ();
+	}
+
 	if (poursuite)
+	{
+		printf ("Calcul en cours...\n");
+		fflush (stdout);
 		solve_poursuite ();
+		if (every > 0)
+		{
+			for (i=0; i<nlayers; i+=every) show_progress (0, i);
+			show_progress (0, nlayers);
+			printf ("\n");
+		}
+	}
 	else
 	{
 		i = solve_homicide ();
+		if (every > 0) printf ("\n");
 		if (i < 0) printf ("ATTENTION : pas de convergence en %d balayages\n", MAXSWEEP);
 		else printf ("Convergence en %d balayages\n", i);
 	}
@@ -559,17 +633,9 @@ char buf[100];
 		if (fabs(cost-v) > 0.05*v)
 			printf ("ATTENTION : simulation et valeur different de plus de 5 %% ;\n"
 				"position proche d'une barriere ou grille trop grossiere (-g)\n");
-
-	if (graph && getenv ("DISPLAY") == NULL)
-	{
-		printf ("DISPLAY non defini : pas d'affichage graphique\n");
-		graph = 0;
-	}
 	if (graph)
 	{
-		fflush (stdout);
-		initgraph (&driver, &mode, "");
-		draw_value ();
+		draw_value (nlayers, max_value (nlayers));
 		printf ("Carte de la valeur (repere de la voiture). Entree : trajectoires\n");
 		if (fgets (buf, sizeof(buf), stdin) == NULL) buf[0] = 0;
 		draw_traj ();
