@@ -31,6 +31,9 @@
  * cette discontinuite : pres d'elle, la trajectoire simulee peut s'ecarter de
  * V (un avertissement est affiche). Quand l/R est proche du seuil d'evasion,
  * V elle-meme est imprecise. Affiner alors la grille (-g).
+ * Au dela de la barriere, V est surestimee (d'environ 0.5 pour la grille par
+ * defaut) et l'erreur ne decroit que comme la racine carree du pas de la
+ * grille : chauffeur.c, qui calcule cette manoeuvre, y est plus precis.
  */
 
 #include <stdio.h>

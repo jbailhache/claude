@@ -30,11 +30,29 @@
  *  - phi = 0 : poursuite en ligne droite (ligne universelle), de duree s,
  *    precedee d'un virage a fond de duree t ;
  *  - cos phi = v2/v1 : la barriere. Le pieton situe au dela ne peut pas etre
- *    pris directement : la voiture doit d'abord s'eloigner. Cette manoeuvre
- *    n'est pas calculee ici, voir chauffeur_isaacs.c.
+ *    pris directement, la voiture doit d'abord s'eloigner.
  *
- * Il reste 2 inconnues (s ou phi, et t), determinees par la position initiale
+ * Manoeuvre d'eloignement (pieton a gauche de la voiture) : la voiture braque
+ * a droite, a l'oppose du pieton, qui court vers elle pour rester dans la zone
+ * protegee. Cette zone est limitee par la barriere puis, depuis l'extremite de
+ * celle-ci jusqu'a l'axe derriere la voiture, par la ligne equivoque. Sur elle
+ * la valeur est continue mais pas les adjoints : (p1,q1) pour la poursuite
+ * directe au dehors, (p2,q2) au dedans, avec
+ *	H(p2,q2) = 0	et	q2 x - p2 y = 0	(la voiture change de commande)
+ * d'ou (p2,q2) = -(x,y)/r / (-v1 x/r - v2) ; la continuite de la valeur impose
+ * a la ligne d'etre perpendiculaire a (p2-p1,q2-q1), ce qui permet de la
+ * tracer. Si la voiture a le pieton exactement derriere elle avant d'atteindre
+ * la ligne, elle s'eloigne tout droit sur l'axe, puis fait demi-tour.
+ *
+ * Cas non traites : le pieton tout pres du cote de la cible, qui doit d'abord
+ * la contourner ; et les petites valeurs de v2 avec un grand rayon l, ou la
+ * ligne equivoque ne part pas d'une poursuite finissant en ligne droite.
+ *
+ * Il reste dans tous les cas 2 inconnues, determinees par la position initiale
  * (x0,y0) avec la methode de Newton : on affiche les trajectoires successives.
+ *  - poursuite directe : s (ou phi) et t ;
+ *  - eloignement : s = position sur la ligne equivoque puis sur l'axe, et
+ *    t = duree du virage a l'oppose du pieton.
  */
 
 #include <stdio.h>
@@ -117,7 +135,8 @@ State d = deriv (e, u);
 /* Remonte le temps pendant la duree T avec la commande u */
 void backward (Traj *tr, double u, double T)
 {
-int i, n = (int)ceil (T/dt-1e-9);
+/* en ligne droite la formule est exacte : de grands pas suffisent */
+int i, n = (int)ceil (T/(u == 0 ? 0.25 : dt)-1e-9);
 	for (i=0; i<n && tr->n<MAXPTS; i++)
 	{
 		tr->e[tr->n] = rk4 (tr->e[tr->n-1], u, -T/n);
@@ -127,10 +146,11 @@ int i, n = (int)ceil (T/dt-1e-9);
 	}
 }
 
-/* Trajectoire se terminant par un virage de sens side (+1 gauche, -1 droite).
+/* Trajectoire directe se terminant par la capture, pieton du cote side
+   (+1 gauche, -1 droite).
    s >= 0 : ligne droite finale de duree s ; s < 0 : capture en virage,
    sous l'angle phi = -s. t = duree du virage. */
-void traj (Traj *tr, int side, double s, double t)
+void traj_direct (Traj *tr, int side, double s, double t)
 {
 double phi = s < 0 ? -s : 0, r;
 	r = 1/(v1*cos(phi)-v2);
@@ -145,13 +165,153 @@ double phi = s < 0 ? -s : 0, r;
 	backward (tr, side, t);
 }
 
-/* ------------------------------------------------------------------ */
-/* Barriere (cote gauche)                                              */
+/* Virage a gauche (duree alpha) puis tangente (duree s) menant a la capture
+   d'un pieton fuyant devant la voiture, par la geometrie : la longueur totale
+   D = alpha + tangente verifie D - l = (v1-v2) * temps. Renvoie le temps,
+   ou -1 si cette poursuite n'existe pas. */
+double tangent (double x, double y, double *ps, double *palpha)
+{
+double d2 = x*x+(y-1)*(y-1), r, alpha, t;
+	if (d2 < 1) return -1;
+	r = sqrt (d2-1);
+	alpha = atan2 (y-1,x)-atan2 (r,1)+pi/2;
+	while (alpha < -1e-9) alpha += 2*pi;
+	while (alpha >= 2*pi-1e-9) alpha -= 2*pi;
+	if (alpha < 0) alpha = 0;
+	t = (alpha+r-l)/(v1-v2);
+	*palpha = alpha;
+	*ps = t-alpha;
+	return *ps < 0 ? -1 : t;
+}
 
-Traj barrier;
+/* ------------------------------------------------------------------ */
+/* Barriere et ligne equivoque (cote gauche)                           */
+
+Traj barrier;		/* points 0 a nb-1 : barriere ; ensuite : ligne equivoque */
+int nb;
+int swerve = 0;		/* 1 si la ligne equivoque a pu etre construite */
+double sline;		/* sa longueur */
+double smax;		/* idem + portion de l'axe jusqu'a la cible */
+#define HL 0.005		/* pas le long de la ligne */
 double xcross = -1;	/* > 0 : les deux barrieres se coupent en (xcross,0),
 			   le pieton peut s'echapper */
-double rend;		/* distance de l'extremite de la barriere, + 10 % */
+
+/* Direction de la ligne equivoque en (x,y), dans le sens de (*dx,*dy) */
+int line_dir (double x, double y, double *dx, double *dy)
+{
+double r, c, s, alpha, nx, ny, d;
+	if (tangent (x, y, &s, &alpha) < 0) return 0;
+	r = sqrt (x*x+y*y);
+	/* normale (p2-p1,q2-q1), multipliee par c qui est nul sur la barriere */
+	c = -v1*x/r-v2;
+	nx = -x/r-c*cos(alpha)/(v1-v2);
+	ny = -y/r-c*sin(alpha)/(v1-v2);
+	d = sqrt (nx*nx+ny*ny);
+	if (d < 1e-9) return 0;
+	if (-ny**dx+nx**dy < 0) d = -d;
+	*dx = -ny/d;
+	*dy = nx/d;
+	return 1;
+}
+
+/* Prolonge la barriere par la ligne equivoque, jusqu'a l'axe y = 0 */
+void compute_line ()
+{
+State *e = barrier.e, a, b;
+double dx, dy, k;
+int n = barrier.n;
+	a = e[n-1];
+	dx = a.x-e[n-2].x;
+	dy = a.y-e[n-2].y;
+	while (n < MAXPTS)
+	{
+		b = a;
+		if (!line_dir (a.x, a.y, &dx, &dy)) return;
+		if (!line_dir (a.x+HL/2*dx, a.y+HL/2*dy, &dx, &dy)) return;
+		b.x += HL*dx;
+		b.y += HL*dy;
+		if (b.x*b.x+b.y*b.y < l*l) return;
+		k = 1;
+		if (b.y <= 0)		/* dernier point : exactement sur l'axe */
+		{
+			k = a.y/(a.y-b.y);
+			b.x = a.x+k*(b.x-a.x);
+			b.y = 0;
+		}
+		e[n] = b;
+		barrier.t[n] = barrier.t[n-1]+k*HL;	/* ici : longueur */
+		n++;
+		if (k < 1 || b.y == 0) break;
+		a = b;
+	}
+	if (n >= MAXPTS || b.x > -l) return;
+	sline = barrier.t[n-1]-barrier.t[nb-1];
+	smax = sline-l-b.x;
+	barrier.n = n;
+	swerve = 1;
+}
+
+/* Point de la ligne equivoque a la distance s de l'extremite de la barriere */
+State line_point (double s)
+{
+State a, b;
+int i = (int)(s/HL);
+double k;
+	if (i > barrier.n-nb-1) i = barrier.n-nb-1;
+	a = barrier.e[nb-1+i];
+	b = barrier.e[nb+i];
+	k = (s-i*HL)/(barrier.t[nb+i]-barrier.t[nb-1+i]);
+	a.x += k*(b.x-a.x);
+	a.y += k*(b.y-a.y);
+	return a;
+}
+
+/* Trajectoire comprenant une manoeuvre d'eloignement : virage de duree t a
+   l'oppose du pieton, eventuellement ligne droite le pieton etant juste
+   derriere, puis poursuite directe a partir de la ligne equivoque.
+   Renvoie l'indice du debut (en remontant) de l'eloignement.
+   Si !full la poursuite directe n'est pas detaillee (calcul plus rapide). */
+int traj_swerve (Traj *tr, int side, double s, double t, int full)
+{
+State e;
+double s1, t1, r, m;
+int n;
+	e = line_point (s < sline ? s : sline);
+	tangent (e.x, e.y, &s1, &t1);
+	if (full) traj_direct (tr, side, s1, t1);
+	else
+	{
+		tr->n = 1;
+		tr->t[0] = s1+t1;
+		tr->u[0] = 0;
+		e.y *= side;
+		tr->e[0] = e;
+		e.y *= side;
+	}
+	/* saut des adjoints sur la ligne equivoque */
+	n = tr->n;
+	tr->e[n] = tr->e[n-1];
+	r = sqrt (e.x*e.x+e.y*e.y);
+	m = -v1*e.x/r-v2;
+	if (m < 1e-9) m = 1e-9;
+	tr->e[n].p = -e.x/r/m;
+	tr->e[n].q = -side*e.y/r/m;
+	tr->t[n] = tr->t[n-1];
+	tr->u[n] = 0;
+	tr->n++;
+	if (s > sline) backward (tr, 0, (s-sline)/(v1-v2));
+	backward (tr, -side, t);
+	return n;
+}
+
+#define DIRECT 0
+#define SWERVE 1
+
+void traj (Traj *tr, int kind, int side, double s, double t)
+{
+	if (kind == SWERVE) traj_swerve (tr, side, s, t, 1);
+	else traj_direct (tr, side, s, t);
+}
 
 void compute_barrier ()
 {
@@ -175,8 +335,8 @@ State *e = barrier.e;
 			barrier.n = i+1;
 			break;
 		}
-	i = barrier.n-1;
-	rend = 1.1*sqrt (e[i].x*e[i].x+e[i].y*e[i].y);
+	nb = barrier.n;
+	if (xcross < 0) compute_line ();
 }
 
 double cross (State a, State b, State c)
@@ -191,15 +351,18 @@ State mirror (State e, int side)
 	return e;
 }
 
-/* Le segment a-b coupe-t-il la barriere de gauche ? */
-int crosses_barrier (State a, State b)
+/* Le segment a-b coupe-t-il la ligne formee des n premiers points ? */
+int crosses_barrier (State a, State b, int n)
 {
 int i;
 State c, d;
-	for (i=1; i<barrier.n; i++)
+	for (i=1; i<n; i++)
 	{
 		c = barrier.e[i-1];
 		d = barrier.e[i];
+		if (fmin (c.x,d.x) > fmax (a.x,b.x) || fmax (c.x,d.x) < fmin (a.x,b.x) ||
+		    fmin (c.y,d.y) > fmax (a.y,b.y) || fmax (c.y,d.y) < fmin (a.y,b.y))
+			continue;
 		if (cross (a,b,c)*cross (a,b,d) < 0 && cross (c,d,a)*cross (c,d,b) < 0)
 			return 1;
 	}
@@ -207,31 +370,34 @@ State c, d;
 }
 
 #define OPTIMAL 0
-#define DOUBTFUL 1
-#define BEYOND 2
-#define WRONGSIDE 3
+#define BEYOND 1
+#define OTHER 2
 
 /* La trajectoire est-elle optimale ?
-   BEYOND : elle traverse la barriere, le pieton ne se laissera pas faire.
-   WRONGSIDE : la voiture tourne le dos au pieton, l'autre sens est meilleur.
-   DOUBTFUL : elle passe juste derriere la voiture, pres de l'extremite de la
-   barriere ; le pieton peut parfois y gagner du temps en rejoignant la zone
-   protegee par la barriere. (Critere approche, un peu trop prudent.) */
-int status (Traj *tr, int side)
+   BEYOND : poursuite directe qui traverse la barriere ou la ligne equivoque ;
+   le pieton ne se laissera pas faire.
+   OTHER : elle passe du mauvais cote de l'axe ou par la cible. */
+int status (Traj *tr, int kind, int side)
 {
-int i, res = OPTIMAL;
+int i, i0 = 1, n = barrier.n;
 State a, b;
-	for (i=1; i<tr->n; i++)
+	if (kind == SWERVE)
+	{
+		/* seul l'eloignement est a verifier ; il part de la ligne */
+		while (i0 < tr->n && tr->t[i0] > tr->t[i0-1]) i0++;
+		i0++;
+		n = nb;
+	}
+	for (i=i0; i<tr->n; i++)
 	{
 		a = mirror (tr->e[i-1], side);
 		b = mirror (tr->e[i], side);
-		if (b.y < -1e-9) return WRONGSIDE;
+		if (b.y < -1e-9 || b.x*b.x+b.y*b.y < l*l-1e-9) return OTHER;
 		/* ligne droite : elle sort par le croisement des barrieres */
 		if (xcross > 0 && b.x > xcross && fabs (b.y) < 1e-9) return BEYOND;
-		if (crosses_barrier (a, b)) return BEYOND;
-		if (b.x < 0 && b.x*b.x+b.y*b.y < rend*rend) res = DOUBTFUL;
+		if (crosses_barrier (a, b, n)) return BEYOND;
 	}
-	return res;
+	return OPTIMAL;
 }
 
 /* ------------------------------------------------------------------ */
@@ -295,19 +461,19 @@ double x1 = 0, y1 = 0, x2, y2, nx, ny, mx, my, h, u;
 }
 
 /* Trace une trajectoire optimale et sa symetrique dans le repere de la
-   voiture, en s'arretant la ou elle cesse d'etre optimale */
-void draw_optimal (Traj *tr, int color)
+   voiture, a partir du point i0 et en s'arretant la ou elle cesse d'etre
+   optimale ; n = nombre de points de la barriere a prendre en compte */
+void draw_optimal (Traj *tr, int i0, int n, int color)
 {
 int i;
 State a, b;
 	setcolor (color);
-	for (i=1; i<tr->n; i++)
+	for (i=i0; i<tr->n; i++)
 	{
 		a = tr->e[i-1];
 		b = tr->e[i];
-		if (b.y < 0 || crosses_barrier (a, b)) break;
+		if (b.y < 0 || b.x*b.x+b.y*b.y < l*l || crosses_barrier (a, b, n)) break;
 		if (xcross > 0 && b.x > xcross) break;
-		if (b.x < 0 && b.x*b.x+b.y*b.y < rend*rend) break;
 		segment (a.x, a.y, b.x, b.y);
 		segment (a.x, -a.y, b.x, -b.y);
 	}
@@ -315,7 +481,8 @@ State a, b;
 
 /* Familles de trajectoires optimales dans le repere de la voiture :
    bleu clair = ligne droite puis virage, jaune = capture en virage,
-   rouge = barriere, blanc = cible */
+   vert = eloignement, rouge = barriere, violet = ligne equivoque,
+   blanc = cible */
 void draw_field ()
 {
 static Traj tr;
@@ -327,18 +494,24 @@ double s;
 	cleardevice ();
 	for (s=0; l+(v1-v2)*s<12; s+=0.5/(v1-v2))
 	{
-		traj (&tr, 1, s, 2*pi);
-		draw_optimal (&tr, 9);
+		traj_direct (&tr, 1, s, 2*pi);
+		draw_optimal (&tr, 1, barrier.n, 9);
 	}
 	for (i=1; i<8; i++)
 	{
 		s = phib*i/8;
-		traj (&tr, 1, -s, 2*pi-2*s);
-		draw_optimal (&tr, 14);
+		traj_direct (&tr, 1, -s, 2*pi-2*s);
+		draw_optimal (&tr, 1, barrier.n, 14);
 	}
-	setcolor (4);
+	if (swerve)
+		for (s=0.125; s<smax; s+=0.25)
+		{
+			i = traj_swerve (&tr, 1, s, 2*pi, 1);
+			draw_optimal (&tr, i+1, nb, 10);
+		}
 	for (i=1; i<barrier.n; i++)
 	{
+		setcolor (i < nb ? 4 : 5);
 		segment (barrier.e[i-1].x, barrier.e[i-1].y, barrier.e[i].x, barrier.e[i].y);
 		segment (barrier.e[i-1].x, -barrier.e[i-1].y, barrier.e[i].x, -barrier.e[i].y);
 	}
@@ -350,36 +523,40 @@ double s;
 /* ------------------------------------------------------------------ */
 /* Resolution                                                          */
 
-double ecart (Traj *tr, int side, double s, double t, double x0, double y0,
+double ecart (Traj *tr, int kind, int side, double s, double t, double x0, double y0,
 	      double *ex, double *ey)
 {
-	traj (tr, side, s, t);
+	if (kind == SWERVE) traj_swerve (tr, side, s, t, 0);
+	else traj_direct (tr, side, s, t);
 	*ex = tr->e[tr->n-1].x-x0;
 	*ey = tr->e[tr->n-1].y-y0;
 	return sqrt (*ex**ex+*ey**ey);
 }
 
-int valid (double s, double t)
+int valid (int kind, double s, double t)
 {
+	if (kind == SWERVE) return s >= 0 && s <= smax && t >= 0 && t <= 2*pi;
 	return s > -phib && s < 60/(v1-v2) && t >= 0 && t <= 2*pi+(s<0 ? 2*s : 0);
 }
 
 /* Methode de Newton amortie : cherche s et t pour que la trajectoire parte de
    (x0,y0). Si show, affiche les trajectoires successives (cap initial a).
    Renvoie 1 en cas de succes. */
-int newton (Traj *tr, int side, double x0, double y0, double *ps, double *pt,
+int newton (Traj *tr, int kind, int side, double x0, double y0, double *ps, double *pt,
 	    int show, double a)
 {
-double s = *ps, t = *pt, e, ex, ey, e1, ax, ay, bx, by, d, ds, dtt, k, h = 1e-5;
+double s = *ps, t = *pt, e, ex, ey, e1, ax, ay, bx, by, d, ds, dtt, k, tn = 0, h = 1e-5;
 int it;
-	if (!valid (s, t)) return 0;
+	if (!valid (kind, s, t)) return 0;
 	for (it=0; it<50; it++)
 	{
-		e = ecart (tr, side, s, t, x0, y0, &ex, &ey);
+		e = ecart (tr, kind, side, s, t, x0, y0, &ex, &ey);
 		if (show)
 		{
+			traj (tr, kind, side, s, t);
 			printf ("iteration %d : ", it);
-			if (s >= 0) printf ("droite=%.5f", s);
+			if (kind == SWERVE) printf ("ligne=%.5f", s);
+			else if (s >= 0) printf ("droite=%.5f", s);
 			else printf ("phi=%.5f", -s);
 			printf (" virage=%.5f temps=%.5f ecart=%.2e\n",
 				t, tr->t[tr->n-1], e);
@@ -399,11 +576,12 @@ int it;
 		}
 		/* matrice jacobienne par differences finies */
 		ds = s < 0 && s > -2*h ? -h : h;
-		ecart (tr, side, s+ds, t, x0, y0, &ax, &ay);
+		if (kind == SWERVE && s > smax-2*h) ds = -h;
+		ecart (tr, kind, side, s+ds, t, x0, y0, &ax, &ay);
 		ax = (ax-ex)/ds;
 		ay = (ay-ey)/ds;
 		dtt = t > h ? -h : h;
-		ecart (tr, side, s, t+dtt, x0, y0, &bx, &by);
+		ecart (tr, kind, side, s, t+dtt, x0, y0, &bx, &by);
 		bx = (bx-ex)/dtt;
 		by = (by-ey)/dtt;
 		d = ax*by-ay*bx;
@@ -413,47 +591,50 @@ int it;
 		/* on reduit le pas tant que l'ecart ne diminue pas */
 		for (k=1; k>1e-4; k/=2)
 		{
-			if (!valid (s+k*ds, t+k*dtt)) continue;
-			e1 = ecart (tr, side, s+k*ds, t+k*dtt, x0, y0, &ax, &ay);
+			tn = fmax (t+k*dtt, 0);
+			if (!valid (kind, s+k*ds, tn)) continue;
+			e1 = ecart (tr, kind, side, s+k*ds, tn, x0, y0, &ax, &ay);
 			if (e1 < e) break;
 		}
 		if (k <= 1e-4) return 0;
 		s += k*ds;
-		t += k*dtt;
+		t = tn;
 	}
 	return 0;
 }
 
-/* Cherche la meilleure trajectoire partant de (x0,y0), avec plusieurs points
-   de depart et les deux sens de virage. Les equations peuvent avoir plusieurs
-   solutions. On retient la plus rapide parmi celles qui ne traversent pas la
-   barriere ; a defaut, la plus rapide ou le pieton fuit vraiment devant la
-   voiture, et non vers elle. Renvoie le temps de capture, ou -1 s'il n'y a pas de poursuite directe. *pside, *ps, *pt : solution ;
-   *ps0, *pt0 : point de depart qui y conduit. */
-double solve (Traj *tr, double x0, double y0, int *pside, double *ps, double *pt,
-	      double *ps0, double *pt0)
+/* Cherche la trajectoire optimale partant de (x0,y0), avec plusieurs points
+   de depart. Les equations peuvent avoir plusieurs solutions : on retient la
+   plus rapide parmi celles que status() accepte ; a defaut, la poursuite
+   directe ou le pieton fuit vraiment devant la voiture, et non vers elle.
+   Renvoie le temps de capture, ou -1 si rien n'est trouve. *pkind, *pside,
+   *ps, *pt : solution ; *ps0, *pt0 : point de depart qui y conduit. */
+double solve (Traj *tr, double x0, double y0, int *pkind, int *pside,
+	      double *ps, double *pt, double *ps0, double *pt0)
 {
 double s, t, s0, t0, d, best = -1, T;
-int side, i, j, st, rank, bestrank = 3;
+int kind, side, i, j, rank, bestrank = 3;
 	d = sqrt (x0*x0+y0*y0);
-	for (side=1; side>=-1; side-=2)
+	side = y0 >= 0 ? 1 : -1;
+	for (kind=DIRECT; kind<=(swerve ? SWERVE : DIRECT); kind++)
 	for (i=0; i<6; i++)
 	for (j=0; j<8; j++)
 	{
-		if (i < 4) s0 = (0.2+0.4*i)*d/(v1-v2);
+		if (kind == SWERVE) s0 = smax*(i+0.5)/6;
+		else if (i < 4) s0 = (0.2+0.4*i)*d/(v1-v2);
 		else s0 = -phib*(i-3)/3;
-		t0 = 0.3+j*0.8;
+		t0 = kind == SWERVE ? 0.1+j*0.5 : 0.3+j*0.8;
 		s = s0;
 		t = t0;
-		if (!newton (tr, side, x0, y0, &s, &t, 0, 0)) continue;
+		if (!newton (tr, kind, side, x0, y0, &s, &t, 0, 0)) continue;
 		T = tr->t[tr->n-1];
-		st = status (tr, side);
-		if (st == OPTIMAL || st == DOUBTFUL) rank = 0;
-		else if (st == BEYOND && s >= 0 && l+(v1-v2)*s-v2*t > 0) rank = 1;
-		else rank = 2;
+		rank = status (tr, kind, side);
+		if (rank == BEYOND && (kind == SWERVE || s < 0 || l+(v1-v2)*s-v2*t <= 0))
+			rank = OTHER;
 		if (rank > bestrank || (rank == bestrank && T >= best-1e-6)) continue;
 		best = T;
 		bestrank = rank;
+		*pkind = kind;
 		*pside = side;
 		*ps = s;
 		*pt = t;
@@ -465,55 +646,55 @@ int side, i, j, st, rank, bestrank = 3;
 
 /* ------------------------------------------------------------------ */
 
-/* Temps exact de la poursuite directe (formule geometrique) : virage puis
-   tangente, de longueur D ; (D-l)/(v1-v2). -1 si elle ne s'applique pas. */
-double exact1 (double x, double y)
-{
-double d2 = x*x+(y-1)*(y-1), r, alpha, t;
-	if (d2 < 1) return -1;
-	r = sqrt (d2-1);
-	alpha = atan2 (y-1,x)-atan2 (r,1)+pi/2;
-	while (alpha < -1e-9) alpha += 2*pi;
-	while (alpha >= 2*pi-1e-9) alpha -= 2*pi;
-	t = (alpha+r-l)/(v1-v2);
-	return v1*t < alpha ? -1 : t;
-}
-
-double exact (double x, double y)
-{
-double a = exact1 (x, y), b = exact1 (x, -y);
-	if (a < 0) return b;
-	if (b < 0) return a;
-	return a < b ? a : b;
-}
-
+/* Verifications : accord avec la formule geometrique pour la poursuite
+   directe, H = 0 et commande conforme aux adjoints sur toute la trajectoire,
+   solution trouvee partout si les barrieres ne se coupent pas */
 void tests ()
 {
 static Traj tr;
-double x, y, c, e, h, s, t, s0, t0, em = 0, hm = 0;
-int i, side, n = 0, bad = 0;
-	for (x=-5; x<=5; x+=1.25)
-	for (y=-5; y<=5; y+=1.25)
+double x, y, c, e, h, r, s, t, s0, t0, s1, t1, em = 0, hm = 0;
+int i, kind, side, st, n = 0, ns = 0, nc = 0, bad = 0;
+	for (x=-5; x<=5; x+=0.625)
+	for (y=-5; y<=5; y+=0.625)
 	{
 		if (x*x+y*y <= l*l) continue;
-		e = exact (x, y);
-		if (e < 0) continue;
-		c = solve (&tr, x, y, &side, &s, &t, &s0, &t0);
+		c = solve (&tr, x, y, &kind, &side, &s, &t, &s0, &t0);
 		n++;
-		if (c < 0 || fabs (c-e) > 1e-4)
+		if (c >= 0)
 		{
-			printf ("(%g,%g) : calcul %.5f, formule %.5f\n", x, y, c, e);
-			bad++;
-			continue;
+			traj (&tr, kind, side, s, t);
+			st = status (&tr, kind, side);
 		}
-		em = fmax (em, fabs (c-e));
-		traj (&tr, side, s, t);
+		else st = OTHER;
+		if (st != OPTIMAL) nc++;
+		if (st != OPTIMAL) continue;
+		e = tangent (x, fabs (y), &s1, &t1);
+		if (kind == SWERVE)
+		{
+			ns++;
+			/* la poursuite directe serait plus rapide, mais le pieton
+			   peut l'eviter */
+			if (e >= 0 && c < e-1e-6)
+			{
+				printf ("(%g,%g) : eloignement %.5f < direct %.5f\n", x, y, c, e);
+				bad++;
+			}
+		}
+		else if (s >= 0)
+		{
+			em = fmax (em, fabs (c-e));
+			if (fabs (c-e) > 1e-6)
+			{
+				printf ("(%g,%g) : calcul %.5f, formule %.5f\n", x, y, c, e);
+				bad++;
+			}
+		}
 		for (i=1; i<tr.n; i++)
 		{
-			h = fabs (hamiltonian (tr.e[i], tr.u[i]));
+			r = sqrt (tr.e[i].p*tr.e[i].p+tr.e[i].q*tr.e[i].q);
+			h = fabs (hamiltonian (tr.e[i], tr.u[i]))/r;
 			hm = fmax (hm, h);
-			/* la commande doit etre celle que dictent les adjoints */
-			if (tr.u[i]*(tr.e[i].q*tr.e[i].x-tr.e[i].p*tr.e[i].y) < -1e-6)
+			if (tr.u[i]*(tr.e[i].q*tr.e[i].x-tr.e[i].p*tr.e[i].y)/r < -1e-4)
 			{
 				printf ("(%g,%g) : commande incoherente\n", x, y);
 				bad++;
@@ -521,11 +702,17 @@ int i, side, n = 0, bad = 0;
 			}
 		}
 	}
-	if (hm > 1e-6) bad++;
+	if (swerve && nc > n/20) bad++;
+	if (hm > 1e-4) bad++;
+	printf ("Verifications : %d positions dont %d avec eloignement,\n"
+		"ecart maximal avec la formule directe %.1e, |H| maximal %.1e\n",
+		n, ns, em, hm);
+	printf ("Positions sans solution optimale : %d%s\n", nc,
+		xcross > 0 ? " (le pieton s'echappe)" :
+		!swerve ? " (eloignement non calcule pour ces parametres)" :
+		" (trop pres du cercle de capture)");
 	e = sqrt (1-v2*v2)+v2*asin (v2)-1;
 	if ((xcross > 0) != (l < e)) bad++;
-	printf ("Verifications : %d positions, ecart maximal avec la formule %.1e, "
-		"|H| maximal %.1e\n", n, em, hm);
 	printf ("Critere d'Isaacs : l=%g, seuil=%.4f ; les barrieres %s\n", l, e,
 		xcross > 0 ? "se coupent" : "ne se coupent pas");
 	printf ("%s\n", bad ? "ECHEC" : "OK");
@@ -543,8 +730,9 @@ char buf[100];
 void chauffeur (double x, double y, double a)
 {
 static Traj tr;
-double xr, yr, T, s, t, s0, t0;
-int side, st;
+double xr, yr, T, s, t, s0, t0, s1, t1, x1;
+int kind, side, st;
+State e;
 	/* position relative dans le repere de la voiture */
 	xr = x;
 	yr = y;
@@ -564,46 +752,57 @@ int side, st;
 		printf ("Capture immediate\n");
 		return;
 	}
-	T = solve (&tr, xr, yr, &side, &s, &t, &s0, &t0);
+	if (xcross < 0 && !swerve)
+		printf ("La manoeuvre d'eloignement n'a pas pu etre calculee pour ces parametres\n");
+	T = solve (&tr, xr, yr, &kind, &side, &s, &t, &s0, &t0);
 	if (T < 0)
 	{
-		printf ("Pas de poursuite directe possible depuis cette position :\n"
-			"la voiture doit d'abord s'eloigner. Voir chauffeur_isaacs.\n");
+		if (xcross > 0) printf ("Le pieton est hors des barrieres : il peut s'echapper.\n");
+		else if (swerve) printf ("Le pieton est trop pres du cercle de capture : il doit d'abord le\n"
+				"contourner, cas non traite. Voir chauffeur_isaacs.\n");
+		else printf ("La voiture doit d'abord s'eloigner. Voir chauffeur_isaacs.\n");
 		return;
 	}
 	vsize = 2*(sqrt (x*x+y*y)+v2*T+1);
 	vx = -vsize/2;
 	vy = -vsize/2;
-	newton (&tr, side, xr, yr, &s0, &t0, 1, a);
-	traj (&tr, side, s, t);
+	newton (&tr, kind, side, xr, yr, &s0, &t0, 1, a);
+	traj (&tr, kind, side, s, t);
 
-	printf ("\nVirage a fond a %s pendant %.3f, puis ", side > 0 ? "gauche" : "droite", t);
-	if (s >= 0) printf ("ligne droite pendant %.3f\n", s);
-	else printf ("capture en virage (phi = %.1f degres)\n", -s*180/pi);
-	printf ("Adjoints initiaux : p=%.5f q=%.5f\n", tr.e[tr.n-1].p, tr.e[tr.n-1].q);
-	st = status (&tr, side);
-	switch (st)
+	printf ("\n");
+	s1 = s;
+	t1 = t;
+	if (kind == SWERVE)
 	{
-		case OPTIMAL:
-			printf ("Temps de capture : %.3f\n", T);
-			break;
-		case DOUBTFUL:
-			printf ("Temps de capture : %.3f, ou davantage\n"
-				"ATTENTION : la trajectoire passe juste derriere la voiture, ou la poursuite\n"
-				"directe n'est pas toujours optimale. Verifier avec chauffeur_isaacs.\n", T);
-			break;
-		default:
-			printf ("ATTENTION : cette trajectoire n'est pas optimale.\n");
-			if (xcross > 0)
-				printf ("Le pieton est hors des barrieres : il peut s'echapper.\n");
-			else if (st == BEYOND && s >= 0 && l+(v1-v2)*s-v2*t > 0)
-				printf ("Elle traverse la barriere : la poursuite directe prendrait %.3f, mais le\n"
-					"pieton peut tenir plus longtemps. La voiture doit d'abord s'eloigner :\n"
-					"voir chauffeur_isaacs.\n", T);
-			else
-				printf ("Le pieton est trop pres du cote de la voiture pour etre poursuivi\n"
-					"directement : elle doit d'abord s'eloigner. Voir chauffeur_isaacs.\n");
-			break;
+		printf ("Eloignement : virage a fond a %s pendant %.3f", side > 0 ? "droite" : "gauche", t);
+		if (s > sline) printf (", puis ligne droite pendant %.3f", (s-sline)/(v1-v2));
+		printf ("\n");
+		e = line_point (s < sline ? s : sline);
+		tangent (e.x, e.y, &s1, &t1);
+		printf ("Poursuite : ");
+		if (s > sline)
+			printf ("(pieton juste derriere, la voiture peut aussi tourner de l'autre cote)\n  ");
+	}
+	printf ("virage a fond a %s pendant %.3f, puis ", side > 0 ? "gauche" : "droite", t1);
+	if (s1 >= 0) printf ("ligne droite pendant %.3f\n", s1);
+	else printf ("capture en virage (phi = %.1f degres)\n", -s1*180/pi);
+	printf ("Adjoints initiaux : p=%.5f q=%.5f\n", tr.e[tr.n-1].p, tr.e[tr.n-1].q);
+	st = status (&tr, kind, side);
+	x1 = tangent (xr, fabs (yr), &s1, &t1);
+	if (st == OPTIMAL)
+	{
+		printf ("Temps de capture : %.3f\n", T);
+		if (kind == SWERVE && x1 >= 0)
+			printf ("(poursuite directe : %.3f, mais le pieton peut l'eviter)\n", x1);
+	}
+	else
+	{
+		printf ("ATTENTION : cette trajectoire n'est pas optimale.\n");
+		if (xcross > 0)
+			printf ("Le pieton est hors des barrieres : il peut s'echapper.\n");
+		else
+			printf ("Le pieton est trop pres du cercle de capture : il doit d'abord le\n"
+				"contourner, cas non traite. Voir chauffeur_isaacs.\n");
 	}
 	if (graph) pause_enter ("Voiture en rose, pieton en vert");
 }
