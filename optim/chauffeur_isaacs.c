@@ -1,0 +1,581 @@
+/*
+ * Jeu du chauffeur homicide : resolution en boucle fermee de l'equation
+ * de Hamilton - Jacobi - Bellman - Isaacs sur une grille.
+ *
+ * build : cc -O2 -o chauffeur_isaacs chauffeur_isaacs.c graphics.c -lX11 -lm
+ *
+ * Deux jeux sont traites :
+ *
+ *  - par defaut, le chauffeur homicide d'Isaacs : braquage borne
+ *    (rayon R = 1), vitesse v1 = 1, capture a la distance l.
+ *    Valeur V(x,y) = temps de capture, solution de
+ *        min_u max_psi ( 1 + grad V . f ) = 0,   V = 0 si r <= l
+ *
+ *  - option -p, le jeu de poursuite de chauffeur.c : duree fixe T,
+ *    critere  integrale de ( u^2 + x^2 + y^2 ) dt, minimise par le chauffeur
+ *    et maximise par le pieton. (Dans chauffeur.c le critere du pieton ne
+ *    contient pas u^2, mais ce terme ne depend pas de lui : ses choix
+ *    optimaux sont les memes et le jeu est a somme nulle.)
+ *
+ * L'etat est la position (x,y) du pieton dans le repere de la voiture :
+ * x vers l'avant, y vers la gauche ; u > 0 = virage a gauche.
+ * (Notations de optim.pdf : x1 = -y, x2 = x, u1 = -u.)
+ *
+ * Schema semi-lagrangien : pendant un pas dt la voiture suit un arc de cercle,
+ * le pieton une ligne droite, et
+ *        V(P) = min_u max_psi [ cout(dt) + V(P') ]
+ * avec interpolation bilineaire de V en P'.
+ *
+ * Limite : V est discontinue sur la "barriere" d'Isaacs, au dela de laquelle
+ * la voiture doit d'abord s'eloigner avant de revenir. L'interpolation lisse
+ * cette discontinuite : pres d'elle, la trajectoire simulee peut s'ecarter de
+ * V (un avertissement est affiche). Quand l/R est proche du seuil d'evasion,
+ * V elle-meme est imprecise. Affiner alors la grille (-g).
+ */
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <unistd.h>
+#include "graphics.h"
+
+void cleardevice (void);
+int setcolor (int c);
+void fillrectangle (int x1, int y1, int x2, int y2);
+void line (int x1, int y1, int x2, int y2);
+void circle (int x, int y, int radius);
+
+#define PI 3.14159265358979323846
+#define NPSI 36			/* directions possibles du pieton */
+#define NUMAX 41		/* nombre maximal de commandes de la voiture */
+#define TMAX 100.0		/* au dela : pas de capture */
+#define MAXSWEEP 2000
+#define TOL 1e-5
+#define MAXSTEP 20000
+
+/* Parametres du jeu */
+int poursuite = 0;
+double v1 = 1, v2 = 0.3;
+double k = 1;			/* vitesse angulaire = k * u (v1/R ou v1/L) */
+double l = 0.5;			/* rayon de capture */
+double T = 3;			/* duree du jeu de poursuite */
+
+/* Grille : n x n points sur [-X,X] x [-X,X] */
+int n = 241;
+double X = 6, dx, dt;
+int nlayers;			/* nombre de pas de temps (poursuite) */
+double *V;			/* V[couche*n*n + j*n + i], couche = pas restants */
+
+/* Commandes et transitions precalculees : P' = rotation(-phi) P + b */
+int nu;
+double U[NUMAX], cphi[NUMAX], sphi[NUMAX];
+double bx[NUMAX][NPSI], by[NUMAX][NPSI];
+
+void init_transitions ()
+{
+int iu, ip;
+double phi, dax, day, zx, zy;
+	for (iu=0; iu<nu; iu++)
+	{
+		phi = k*U[iu]*dt;
+		cphi[iu] = cos(phi);
+		sphi[iu] = sin(phi);
+		dax = v1*dt;
+		day = 0;
+		if (fabs(phi) > 1e-9)
+		{
+			dax = v1*dt*sin(phi)/phi;
+			day = v1*dt*(1-cos(phi))/phi;
+		}
+		for (ip=0; ip<NPSI; ip++)
+		{
+			zx = v2*dt*cos(2*PI*ip/NPSI) - dax;
+			zy = v2*dt*sin(2*PI*ip/NPSI) - day;
+			bx[iu][ip] = cphi[iu]*zx + sphi[iu]*zy;
+			by[iu][ip] = -sphi[iu]*zx + cphi[iu]*zy;
+		}
+	}
+}
+
+/* Valeur en un point quelconque, avec m pas restants (m=0 pour l'homicide) */
+double value (int m, double x, double y)
+{
+double xc, yc, fx, fy, v, *w;
+int i, j;
+	xc = x < -X ? -X : x > X ? X : x;
+	yc = y < -X ? -X : y > X ? X : y;
+	fx = (xc+X)/dx;
+	fy = (yc+X)/dx;
+	i = (int)fx; if (i > n-2) i = n-2;
+	j = (int)fy; if (j > n-2) j = n-2;
+	fx -= i;
+	fy -= j;
+	w = V + (size_t)m*n*n + (size_t)j*n + i;
+	v = (1-fy)*((1-fx)*w[0]+fx*w[1]) + fy*((1-fx)*w[n]+fx*w[n+1]);
+	if (xc != x || yc != y)		/* prolongement hors de la grille */
+	{
+		if (poursuite)
+			v += m*dt*(x*x+y*y-xc*xc-yc*yc);
+		else
+			v += sqrt((x-xc)*(x-xc)+(y-yc)*(y-yc))/(v1-v2);
+	}
+	if (!poursuite && v > TMAX) v = TMAX;
+	return v;
+}
+
+void move (double x, double y, int iu, int ip, double *px, double *py)
+{
+	*px = cphi[iu]*x + sphi[iu]*y + bx[iu][ip];
+	*py = -sphi[iu]*x + cphi[iu]*y + by[iu][ip];
+}
+
+/* Cout d'un pas de P0 vers P1 ; *fini = 1 s'il y a capture */
+double stepcost (double x0, double y0, double x1, double y1, int iu, int *fini)
+{
+double r0, r1;
+	*fini = 0;
+	if (poursuite)
+		return dt*(U[iu]*U[iu] + 0.5*(x0*x0+y0*y0+x1*x1+y1*y1));
+	if (x1*x1+y1*y1 > l*l) return dt;
+	*fini = 1;
+	r0 = sqrt(x0*x0+y0*y0);
+	r1 = sqrt(x1*x1+y1*y1);
+	if (r0 <= l) return 0;
+	return dt*(r0-l)/(r0-r1);
+}
+
+/* Meilleure reponse du pieton a la commande iu, m pas restant apres ce pas.
+   Abandonne des que la valeur atteint stop (inutile pour le min). */
+double best_ped (int m, double x, double y, int iu, double stop, int *pip)
+{
+double best = -1e30, v, x1, y1;
+int ip, fini;
+	for (ip=0; ip<NPSI; ip++)
+	{
+		move (x, y, iu, ip, &x1, &y1);
+		v = stepcost (x, y, x1, y1, iu, &fini);
+		if (!fini) v += value (m, x1, y1);
+		if (v > best)
+		{
+			best = v;
+			*pip = ip;
+			if (best >= stop) break;
+		}
+	}
+	return best;
+}
+
+/* min_u max_psi */
+double minmax (int m, double x, double y, int *piu, int *pip)
+{
+double best = 1e30, v;
+int iu, ip;
+	*piu = 0;
+	*pip = 0;
+	for (iu=0; iu<nu; iu++)
+	{
+		v = best_ped (m, x, y, iu, best, &ip);
+		if (v < best)
+		{
+			best = v;
+			*piu = iu;
+			*pip = ip;
+		}
+	}
+	return best;
+}
+
+void setup ()
+{
+int iu;
+double umax;
+	dx = 2*X/(n-1);
+	if (poursuite)
+	{
+		nu = NUMAX;
+		umax = 4;
+		nlayers = (int)(T/0.05+0.5);
+		dt = T/nlayers;
+	}
+	else
+	{
+		/* L'hamiltonien est lineaire en u : virage a fond ou tout droit */
+		nu = 3;
+		umax = 1;
+		nlayers = 0;
+		dt = 1.5*dx;
+		if (dt > 0.5*l/(v1+v2)) dt = 0.5*l/(v1+v2);
+	}
+	for (iu=0; iu<nu; iu++) U[iu] = umax*(2.0*iu/(nu-1)-1);
+	init_transitions ();
+	V = calloc ((size_t)(nlayers+1)*n*n, sizeof(double));
+	if (V == NULL)
+	{
+		fprintf (stderr, "Memoire insuffisante\n");
+		exit (1);
+	}
+}
+
+void solve_poursuite ()
+{
+int m, i, j, iu, ip;
+	for (m=1; m<=nlayers; m++)
+	for (j=0; j<n; j++)
+	for (i=0; i<n; i++)
+		V[(size_t)m*n*n+j*n+i] = minmax (m-1, -X+i*dx, -X+j*dx, &iu, &ip);
+}
+
+/* Iteration sur les valeurs (Gauss-Seidel, 4 sens de balayage) */
+int solve_homicide ()
+{
+int s, i, j, a, b, iu, ip;
+double x, y, r, v, d, delta;
+	for (j=0; j<n; j++)
+	for (i=0; i<n; i++)
+	{
+		x = -X+i*dx;
+		y = -X+j*dx;
+		r = sqrt(x*x+y*y);
+		/* Dans la cible : prolongement negatif, pour placer
+		   le bord r = l avec precision entre deux points */
+		V[j*n+i] = r <= l ? (r-l)/(v1-v2) : TMAX;
+	}
+	for (s=1; s<=MAXSWEEP; s++)
+	{
+		delta = 0;
+		for (b=0; b<n; b++)
+		for (a=0; a<n; a++)
+		{
+			i = (s&1) ? a : n-1-a;
+			j = (s&2) ? b : n-1-b;
+			x = -X+i*dx;
+			y = -X+j*dx;
+			if (x*x+y*y <= l*l) continue;
+			v = minmax (0, x, y, &iu, &ip);
+			if (v > TMAX) v = TMAX;
+			d = V[j*n+i] - v;
+			if (d > 0)
+			{
+				V[j*n+i] = v;
+				if (d > delta) delta = d;
+			}
+		}
+		if (delta < TOL) return s;
+	}
+	return -1;
+}
+
+/* ------------------------------------------------------------------ */
+/* Simulation                                                          */
+
+/* Strategies : 0 = optimale ; sinon strategies de test.
+   Voiture : 1 = braque a fond vers le pieton, 2 = hasard, 3 = tout droit.
+   Pieton  : 1 = hasard, 2 = fuit droit devant la voiture,
+             >= 100 : cap fixe de (sp-100)*15 degres dans le plan. */
+
+double trx1[MAXSTEP+1], try1[MAXSTEP+1], trx2[MAXSTEP+1], try2[MAXSTEP+1];
+int trn;
+
+/* (x,y) : pieton dans le repere de la voiture, de cap initial a */
+double simulate (double x, double y, double a, int sc, int sp, double *pcu)
+{
+double cost = 0, cu = 0, c, xn, yn, xc = 0, yc = 0;
+int step, m, iu, ip, fini, last;
+	last = poursuite ? nlayers : MAXSTEP;
+	if (!poursuite && last > TMAX/dt) last = (int)(TMAX/dt);
+	for (step=0; ; step++)
+	{
+		trx1[step] = xc;
+		try1[step] = yc;
+		trx2[step] = xc + x*cos(a) - y*sin(a);
+		try2[step] = yc + x*sin(a) + y*cos(a);
+		trn = step+1;
+		if (step >= last) break;
+		if (!poursuite && x*x+y*y <= l*l) break;
+		m = poursuite ? nlayers-1-step : 0;
+
+		minmax (m, x, y, &iu, &ip);
+		if (sc == 1) iu = y > 0 ? nu-1 : 0;
+		if (sc == 2) iu = rand() % nu;
+		if (sc == 3) iu = (nu-1)/2;
+		/* le pieton repond a la commande effectivement jouee */
+		if (sc != 0) best_ped (m, x, y, iu, 1e30, &ip);
+		if (sp == 1) ip = rand() % NPSI;
+		if (sp == 2) ip = (int)floor(atan2(y,x)*NPSI/(2*PI)+0.5);
+		if (sp >= 100) ip = (int)floor(((sp-100)*PI/12-a)*NPSI/(2*PI)+0.5);
+		ip = ((ip % NPSI) + NPSI) % NPSI;
+
+		move (x, y, iu, ip, &xn, &yn);
+		c = stepcost (x, y, xn, yn, iu, &fini);
+		cost += c;
+		cu += dt*U[iu]*U[iu];
+
+		if (fabs(k*U[iu]) < 1e-9)
+		{
+			xc += v1*dt*cos(a);
+			yc += v1*dt*sin(a);
+		}
+		else
+		{
+			xc += v1/(k*U[iu])*(sin(a+k*U[iu]*dt)-sin(a));
+			yc -= v1/(k*U[iu])*(cos(a+k*U[iu]*dt)-cos(a));
+		}
+		a += k*U[iu]*dt;
+		x = xn;
+		y = yn;
+	}
+	if (!poursuite && x*x+y*y > l*l) cost = TMAX;
+	if (pcu != NULL) *pcu = cu;
+	return cost;
+}
+
+/* ------------------------------------------------------------------ */
+/* Verifications (option -t)                                           */
+
+/* Poursuite directe (solution d'Isaacs hors de la barriere) : la voiture braque a fond
+   puis va tout droit, le pieton fuit dans la direction de ce segment.
+   V = (D-l)/(v1-v2), D = longueur du plus court chemin arc + tangente.
+   Au dela de la barriere, V est plus grande (manoeuvre de degagement) :
+   c'est donc une borne inferieure de V. Renvoie -1 si le pieton est dans un cercle de braquage ou si la capture
+   aurait lieu avant la fin du virage. */
+double exact (double x, double y)
+{
+double R = v1/k, d2, s, alpha, t;
+	y = fabs(y);			/* virage a gauche, centre (0,R) */
+	d2 = x*x+(y-R)*(y-R);
+	if (d2 < R*R) return -1;
+	s = sqrt(d2-R*R);
+	/* angle du rayon centre->P, moins l'angle centre->point de tangence */
+	alpha = atan2(y-R,x) - atan2(s,R) + PI/2;
+	while (alpha < -1e-9) alpha += 2*PI;
+	while (alpha >= 2*PI-1e-9) alpha -= 2*PI;
+	t = (R*alpha+s-l)/(v1-v2);
+	if (v1*t < R*alpha) return -1;
+	return t;
+}
+
+void tests ()
+{
+double px[6] = { 3, 2, 0, -1, -3, 4 }, py[6] = { 0, 2, 3, 2.5, 1, -3 };
+double v, e, c, lo, hi, tol;
+int i, s, bad = 0;
+	tol = 0.05;
+	printf ("\nVerifications (tolerance %g %%)\n", 100*tol);
+	printf ("optimal : les deux joueurs suivent la strategie calculee\n");
+	printf ("pieton devie : le plus grand cout obtenu, doit etre <= V\n");
+	printf ("voiture devie : le plus petit cout obtenu, doit etre >= V\n");
+	if (!poursuite)
+		printf ("direct : temps de la poursuite directe (exact), V doit etre >=\n");
+	printf ("\n");
+	printf ("    x     y         V%s   optimal  pieton devie  voiture devie\n",
+		poursuite ? "" : "   direct");
+	for (i=0; i<6; i++)
+	{
+		v = value (nlayers, px[i], py[i]);
+		printf ("%5.1f %5.1f  %8.3f", px[i], py[i], v);
+		if (!poursuite)
+		{
+			e = exact (px[i], py[i]);
+			if (e < 0) printf ("        -");
+			else printf (" %8.3f", e);
+			if (e >= 0 && v < e*(1-tol)) bad++;
+		}
+		c = simulate (px[i], py[i], 0, 0, 0, NULL);
+		if (fabs(c-v) > tol*v) bad++;
+		hi = 0;
+		for (s=0; s<26; s++)
+			hi = fmax (hi, simulate (px[i], py[i], 0, 0, s<2 ? s+1 : 98+s, NULL));
+		lo = 1e30;
+		for (s=1; s<=3; s++)
+			lo = fmin (lo, simulate (px[i], py[i], 0, s, 0, NULL));
+		if (hi > v*(1+tol)) bad++;
+		if (lo < v*(1-tol)) bad++;
+		printf ("  %8.3f  %12.3f  %13.3f\n", c, hi, lo);
+	}
+	if (!poursuite)
+	{
+		c = k*l/v1;
+		e = sqrt(1-v2*v2/v1/v1)+v2/v1*asin(v2/v1)-1;
+		printf ("\nCritere d'Isaacs : l/R = %.4f, seuil = %.4f : %s\n", c, e,
+			c > e ? "capture depuis toute position"
+			      : "le pieton peut s'echapper");
+		for (s=0, i=0; i<n*n; i++) if (V[i] > TMAX/2) s++;
+		printf ("Grille : pas de capture pour %.1f %% des positions\n",
+			100.0*s/n/n);
+		if ((s > 0) != (c < e)) bad++;
+	}
+	printf ("%s\n", bad ? "ECHEC : resultats imprecis pour ces parametres, affiner la grille (-g)" : "OK");
+	if (bad) exit (2);
+}
+
+/* ------------------------------------------------------------------ */
+/* Affichage                                                           */
+
+#define SIZE 600
+#define MARGIN 50
+
+/* Carte de V dans le repere de la voiture : chaque bande de couleur
+   correspond a un intervalle egal de la valeur ; gris fonce = pas de capture */
+void draw_value ()
+{
+int i, j, c, m = 120, q = SIZE/120;
+int bands[12] = { 1, 9, 3, 11, 2, 10, 14, 6, 12, 4, 5, 13 };
+double x, y, v, vmax = 0;
+	cleardevice ();
+	for (i=0; i<n*n; i++)
+	{
+		v = V[(size_t)nlayers*n*n+i];
+		if ((poursuite || v < TMAX/2) && v > vmax) vmax = v;
+	}
+	for (j=0; j<m; j++)
+	for (i=0; i<m; i++)
+	{
+		x = -X+2*X*(i+0.5)/m;
+		y = X-2*X*(j+0.5)/m;
+		v = value (nlayers, x, y);
+		if (!poursuite && x*x+y*y <= l*l) c = 15;
+		else if (!poursuite && v >= TMAX/2) c = 8;
+		else
+		{
+			c = (int)(12*v/vmax);
+			c = bands[c < 0 ? 0 : c > 11 ? 11 : c];
+		}
+		setcolor (c);
+		fillrectangle (MARGIN+i*q, MARGIN+j*q, MARGIN+(i+1)*q, MARGIN+(j+1)*q);
+	}
+	/* la voiture, dirigee vers la droite */
+	setcolor (15);
+	line (MARGIN+SIZE/2, MARGIN+SIZE/2, MARGIN+SIZE/2+20, MARGIN+SIZE/2);
+}
+
+/* Trajectoires dans le plan : voiture en rose, pieton en vert clair */
+void draw_traj ()
+{
+int i;
+double x0 = 1e30, x1 = -1e30, y0 = 1e30, y1 = -1e30, s;
+	for (i=0; i<trn; i++)
+	{
+		x0 = fmin (x0, fmin (trx1[i], trx2[i]));
+		x1 = fmax (x1, fmax (trx1[i], trx2[i]));
+		y0 = fmin (y0, fmin (try1[i], try2[i]));
+		y1 = fmax (y1, fmax (try1[i], try2[i]));
+	}
+	s = SIZE/fmax (fmax (x1-x0, y1-y0), 1e-6);
+#define GX(x) (MARGIN+(int)(s*((x)-x0)))
+#define GY(y) (MARGIN+SIZE-(int)(s*((y)-y0)))
+	cleardevice ();
+	setcolor (12);
+	circle (GX(trx1[0]), GY(try1[0]), 5);
+	for (i=1; i<trn; i++)
+		line (GX(trx1[i-1]), GY(try1[i-1]), GX(trx1[i]), GY(try1[i]));
+	if (!poursuite) circle (GX(trx1[trn-1]), GY(try1[trn-1]), (int)(s*l));
+	setcolor (10);
+	circle (GX(trx2[0]), GY(try2[0]), 5);
+	for (i=1; i<trn; i++)
+		line (GX(trx2[i-1]), GY(try2[i-1]), GX(trx2[i]), GY(try2[i]));
+}
+
+void usage ()
+{
+	fprintf (stderr,
+"chauffeur_isaacs [-p] [-n] [-t] [-w v2] [-l l] [-x x] [-y y] [-a angle] [-g n]\n"
+"  -p  jeu de poursuite de chauffeur.c (v1=5 v2=3 L=2 T=3)\n"
+"      sinon chauffeur homicide (v1=1, rayon de braquage 1)\n"
+"  -n  sans affichage graphique\n"
+"  -t  verifications\n"
+"  -w  vitesse du pieton (homicide : 0 <= v2 < 1)\n"
+"  -l  rayon de capture (homicide), ou L (poursuite)\n"
+"  -x -y  position initiale du pieton, la voiture etant en (0,0)\n"
+"  -a  cap initial de la voiture en degres (0 = axe des x)\n"
+"  -g  nombre de points de la grille par cote\n");
+	exit (1);
+}
+
+int main (int argc, char **argv)
+{
+int c, i, graph = 1, test = 0, driver = HERCMONO, mode = HERCMONOHI, ng = 0;
+double w = -1, ll = -1, x = -3, y = 1, a = 0, xr, yr, v, cost, cu;
+char buf[100];
+	while ((c = getopt (argc, argv, "pntw:l:x:y:a:g:")) != -1)
+		switch (c)
+		{
+			case 'p': poursuite = 1; break;
+			case 'n': graph = 0; break;
+			case 't': test = 1; break;
+			case 'w': w = atof (optarg); break;
+			case 'l': ll = atof (optarg); break;
+			case 'x': x = atof (optarg); break;
+			case 'y': y = atof (optarg); break;
+			case 'a': a = atof (optarg)*PI/180; break;
+			case 'g': ng = atoi (optarg); break;
+			default: usage ();
+		}
+	if (poursuite)
+	{
+		v1 = 5;
+		v2 = 3;
+		k = v1/(ll > 0 ? ll : 2);
+		X = 12;
+		n = 161;
+	}
+	else if (ll > 0) l = ll;
+	if (w >= 0) v2 = w;
+	if (ng > 0) n = ng;
+	if (n < 11 || (!poursuite && (v2 >= v1 || l >= X))) usage ();
+
+	setup ();
+	printf ("%s : v1=%g v2=%g %s=%g, grille %dx%d, dt=%.4f\n",
+		poursuite ? "Jeu de poursuite" : "Chauffeur homicide",
+		v1, v2, poursuite ? "L" : "l", poursuite ? v1/k : l, n, n, dt);
+	if (poursuite)
+		solve_poursuite ();
+	else
+	{
+		i = solve_homicide ();
+		if (i < 0) printf ("ATTENTION : pas de convergence en %d balayages\n", MAXSWEEP);
+		else printf ("Convergence en %d balayages\n", i);
+	}
+
+	if (test) tests ();
+
+	/* position relative dans le repere de la voiture */
+	xr = x*cos(a) + y*sin(a);
+	yr = -x*sin(a) + y*cos(a);
+	v = value (nlayers, xr, yr);
+	cost = simulate (xr, yr, a, 0, 0, &cu);
+	printf ("\nPieton en (%g,%g), cap de la voiture %g degres\n", x, y, a*180/PI);
+	if (poursuite)
+		printf ("Valeur du jeu : %.3f   cout simule : sl1=%.3f sl2=%.3f\n",
+			v, cost, cu-cost);
+	else if (v >= TMAX/2)
+		printf ("Le pieton s'echappe\n");
+	else if (xr*xr+yr*yr <= l*l)
+		printf ("Capture immediate\n");
+	else
+		printf ("Temps de capture : %.3f   simule : %.3f\n", v, cost);
+
+	if (v < TMAX/2 || poursuite)
+		if (fabs(cost-v) > 0.05*v)
+			printf ("ATTENTION : simulation et valeur different de plus de 5 %% ;\n"
+				"position proche d'une barriere ou grille trop grossiere (-g)\n");
+
+	if (graph && getenv ("DISPLAY") == NULL)
+	{
+		printf ("DISPLAY non defini : pas d'affichage graphique\n");
+		graph = 0;
+	}
+	if (graph)
+	{
+		fflush (stdout);
+		initgraph (&driver, &mode, "");
+		draw_value ();
+		printf ("Carte de la valeur (repere de la voiture). Entree : trajectoires\n");
+		if (fgets (buf, sizeof(buf), stdin) == NULL) buf[0] = 0;
+		draw_traj ();
+		printf ("Voiture en rose, pieton en vert. Entree : fin\n");
+		if (fgets (buf, sizeof(buf), stdin) == NULL) buf[0] = 0;
+		restorecrtmode ();
+	}
+	return 0;
+}
