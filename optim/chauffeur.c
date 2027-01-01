@@ -49,16 +49,29 @@
  * tangentiellement, le longe (sa vitesse radiale y est nulle :
  * v2 cos(psi-theta) = v1 cos theta, theta = angle polaire) et le quitte en un
  * point A, celui ou une des trajectoires d'eloignement est tangente au cercle.
- * La voiture braque toujours a l'oppose.
+ * La voiture braque toujours a l'oppose. Pour l > sqrt(1-v2^2) la meme chose se
+ * produit pres de l'endroit ou la barriere sort de la cible, avec une poursuite
+ * directe en virage au lieu de l'eloignement : la voiture braque vers le pieton.
  *
- * Cas non traite : les petites valeurs de v2 avec un grand rayon l, ou la
- * ligne equivoque ne part pas d'une poursuite finissant en ligne droite.
+ * Pieton lent, grand rayon : si l/v2 > 2 pi - 2 phi (fin de la barriere), la
+ * zone ou la voiture s'eloigne est bordee ensuite par une ligne de
+ * commutation. Sur une trajectoire de capture en virage d'angle phi, q x - p y
+ * s'annule pour t = 2 pi - 2 phi, le pieton courant alors droit vers la
+ * voiture ; auparavant la voiture braque donc a l'oppose, sans saut de (p,q).
+ * Le point correspondant est a la distance
+ *	r = 2 sin phi - l + v2 (2 pi - 2 phi)
+ * dans la direction pi - phi. Pour t = l/v2 toutes les captures en virage
+ * passent par un meme point, d'ou part la ligne equivoque. Ces lignes peuvent
+ * aussi s'arreter sur la cible.
+ * r est maximal au bout de la barriere : si l >= sin phi + v2 (pi - phi) pour
+ * cos phi = v2/v1, la voiture n'a jamais a s'eloigner et la poursuite directe
+ * est partout optimale.
  *
  * Il reste dans tous les cas 2 inconnues, determinees par la position initiale
  * (x0,y0) avec la methode de Newton : on affiche les trajectoires successives.
  *  - poursuite directe : s (ou phi) et t ;
- *  - eloignement : s = position sur la ligne equivoque puis sur l'axe, et
- *    t = duree du virage a l'oppose du pieton ;
+ *  - eloignement : s = position sur la commutation, la ligne
+ *    equivoque puis l'axe, et t = duree du virage a l'oppose du pieton ;
  *  - contournement : s = duree du parcours le long du cercle, t = duree du
  *    virage qui le precede.
  */
@@ -162,7 +175,8 @@ int i, n = (int)ceil (T/(u == 0 ? 0.25 : dt)-1e-9);
 void traj_direct (Traj *tr, int side, double s, double t)
 {
 double phi = s < 0 ? -s : 0, r;
-	r = 1/(v1*cos(phi)-v2);
+	/* infini au bord de la partie utile (barriere) : seule la direction compte */
+	r = 1/fmax (v1*cos(phi)-v2, 1e-7);
 	tr->n = 1;
 	tr->i0 = 1;
 	tr->e[0].x = l*cos(phi);
@@ -197,10 +211,13 @@ double d2 = x*x+(y-1)*(y-1), r, alpha, t;
 /* ------------------------------------------------------------------ */
 /* Barriere et ligne equivoque (cote gauche)                           */
 
-Traj barrier;		/* points 0 a nb-1 : barriere ; ensuite : ligne equivoque */
-int nb;
-int swerve = 0;		/* 1 si la ligne equivoque a pu etre construite */
-double sline;		/* sa longueur */
+Traj barrier;		/* points 0 a nb-1 : barriere ; nb a nf-1 : ligne de
+			   commutation ; ensuite : ligne equivoque */
+int nb, nf;
+int nozone = 0;		/* 1 si la poursuite directe est partout optimale */
+double scom;		/* variation de t sur la commutation, 0 si elle n'existe pas */
+int swerve = 0;		/* 1 si le bord de la zone d'eloignement a ete construit */
+double sline;		/* idem + longueur de la ligne equivoque */
 double smax;		/* idem + portion de l'axe jusqu'a la cible */
 #define HL 0.005		/* pas le long de la ligne */
 double xcross = -1;	/* > 0 : les deux barrieres se coupent en (xcross,0),
@@ -224,15 +241,66 @@ double r, c, s, alpha, nx, ny, d;
 	return 1;
 }
 
-/* Prolonge la barriere par la ligne equivoque, jusqu'a l'axe y = 0 */
+/* Point de la ligne de commutation pour une capture sous l'angle phi */
+State switch_state (double phi)
+{
+State e;
+double r = 2*sin(phi)-l+v2*(2*pi-2*phi), m;
+	m = 1/fmax (v1*cos(phi)-v2, 1e-7);
+	e.x = -r*cos(phi);
+	e.y = r*sin(phi);
+	e.p = m*cos(phi);
+	e.q = -m*sin(phi);
+	return e;
+}
+
+/* Prolonge la barriere par la ligne de commutation. Renvoie 1 s'il faut
+   continuer par la ligne equivoque, 0 si on arrive sur la cible. */
+int compute_switch ()
+{
+double a = 0, b = phib, c;
+int i, n;
+	nf = nb;
+	scom = 0;
+	if (v2*(2*pi-2*phib) >= l) return 1;
+	/* angle phi pour lequel r = l */
+	if (v2*pi >= l) b = 0;
+	while (b-a > 1e-13)
+	{
+		c = (a+b)/2;
+		if (sin(c)+v2*(pi-c) > l) b = c;
+		else a = c;
+	}
+	/* angle phi pour lequel 2 pi - 2 phi = l/v2 */
+	c = v2*2*pi > l ? pi-l/v2/2 : -1;
+	if (c > b) b = c;
+	scom = 2*(phib-b);
+	n = (int)ceil (scom/dt);
+	for (i=1; i<=n; i++) barrier.e[nf++] = switch_state (phib-scom*i/n/2);
+	barrier.n = nf;
+	barrier.t[nf-1] = 0;
+	sline = smax = scom;
+	return c == b;
+}
+
+/* Prolonge la barriere ou la ligne de commutation par la ligne equivoque, jusqu'a l'axe y = 0
+   ou jusqu'a la cible */
 void compute_line ()
 {
 State *e = barrier.e, a, b;
-double dx, dy, k;
-int n = barrier.n;
+double dx, dy, k, d;
+int n = barrier.n, hit = 0;
 	a = e[n-1];
 	dx = a.x-e[n-2].x;
 	dy = a.y-e[n-2].y;
+	if (scom > 0)
+	{
+		/* ce point est sur le cercle de braquage : on s'en ecarte a peine */
+		d = sqrt (a.x*a.x+(a.y-1)*(a.y-1));
+		a.x *= (1+1e-9)/d;
+		a.y = 1+(a.y-1)*(1+1e-9)/d;
+		e[n-1] = a;
+	}
 	while (n < MAXPTS)
 	{
 		b = a;
@@ -240,9 +308,20 @@ int n = barrier.n;
 		if (!line_dir (a.x+HL/2*dx, a.y+HL/2*dy, &dx, &dy)) return;
 		b.x += HL*dx;
 		b.y += HL*dy;
-		if (b.x*b.x+b.y*b.y < l*l) return;
 		k = 1;
-		if (b.y <= 0)		/* dernier point : exactement sur l'axe */
+		if (b.x*b.x+b.y*b.y < l*l)	/* dernier point : sur la cible */
+		{
+			d = 0;
+			while (k-d > 1e-12)
+			{
+				b.x = a.x+(k+d)/2*HL*dx;
+				b.y = a.y+(k+d)/2*HL*dy;
+				if (b.x*b.x+b.y*b.y > l*l) d = (k+d)/2;
+				else k = (k+d)/2;
+			}
+			hit = 1;
+		}
+		else if (b.y <= 0)	/* dernier point : exactement sur l'axe */
 		{
 			k = a.y/(a.y-b.y);
 			b.x = a.x+k*(b.x-a.x);
@@ -251,29 +330,56 @@ int n = barrier.n;
 		e[n] = b;
 		barrier.t[n] = barrier.t[n-1]+k*HL;	/* ici : longueur */
 		n++;
-		if (k < 1 || b.y == 0) break;
+		if (hit || b.y == 0) break;
 		a = b;
 	}
-	if (n >= MAXPTS || b.x > -l) return;
-	sline = barrier.t[n-1]-barrier.t[nb-1];
-	smax = sline-l-b.x;
+	if (n >= MAXPTS) return;
+	sline = smax = scom+barrier.t[n-1]-barrier.t[nf-1];
+	if (!hit)
+	{
+		if (b.x > -l) return;
+		smax = sline-l-b.x;
+	}
 	barrier.n = n;
 	swerve = 1;
 }
 
-/* Point de la ligne equivoque a la distance s de l'extremite de la barriere */
+/* Point de la ligne equivoque a la distance s de son debut */
 State line_point (double s)
 {
 State a, b;
 int i = (int)(s/HL);
 double k;
-	if (i > barrier.n-nb-1) i = barrier.n-nb-1;
-	a = barrier.e[nb-1+i];
-	b = barrier.e[nb+i];
-	k = (s-i*HL)/(barrier.t[nb+i]-barrier.t[nb-1+i]);
+	if (i > barrier.n-nf-1) i = barrier.n-nf-1;
+	a = barrier.e[nf-1+i];
+	b = barrier.e[nf+i];
+	k = (s-i*HL)/(barrier.t[nf+i]-barrier.t[nf-1+i]);
 	a.x += k*(b.x-a.x);
 	a.y += k*(b.y-a.y);
 	return a;
+}
+
+/* Etat au point s du bord de la zone d'eloignement, cote interieur (le pieton
+   etant a gauche) ; *ps1, *pt1 = poursuite directe qui suit, *pT = sa duree */
+State edge_state (double s, double *ps1, double *pt1, double *pT)
+{
+State e;
+double r, m;
+	if (s < scom || barrier.n == nf)	/* ligne de commutation */
+	{
+		m = phib-(s < scom ? s : scom)/2;
+		*ps1 = -m;
+		*pt1 = *pT = 2*pi-2*m;
+		return switch_state (m);
+	}
+	e = line_point ((s < sline ? s : sline)-scom);
+	*pT = tangent (e.x, e.y, ps1, pt1);
+	r = sqrt (e.x*e.x+e.y*e.y);
+	m = -v1*e.x/r-v2;
+	if (m < 1e-9) m = 1e-9;
+	e.p = -e.x/r/m;
+	e.q = -e.y/r/m;
+	return e;
 }
 
 /* Trajectoire comprenant une manoeuvre d'eloignement : virage de duree t a
@@ -283,28 +389,22 @@ double k;
 void traj_swerve (Traj *tr, int side, double s, double t, int full)
 {
 State e;
-double s1, t1, r, m;
+double s1, t1, T;
 int n;
-	e = line_point (s < sline ? s : sline);
-	tangent (e.x, e.y, &s1, &t1);
+	e = edge_state (s, &s1, &t1, &T);
+	e.y *= side;
+	e.q *= side;
 	if (full) traj_direct (tr, side, s1, t1);
 	else
 	{
 		tr->n = 1;
-		tr->t[0] = s1+t1;
+		tr->t[0] = T;
 		tr->u[0] = 0;
-		e.y *= side;
 		tr->e[0] = e;
-		e.y *= side;
 	}
 	/* saut des adjoints sur la ligne equivoque */
 	n = tr->n;
-	tr->e[n] = tr->e[n-1];
-	r = sqrt (e.x*e.x+e.y*e.y);
-	m = -v1*e.x/r-v2;
-	if (m < 1e-9) m = 1e-9;
-	tr->e[n].p = -e.x/r/m;
-	tr->e[n].q = -side*e.y/r/m;
+	tr->e[n] = e;
 	tr->t[n] = tr->t[n-1];
 	tr->u[n] = 0;
 	tr->n++;
@@ -315,32 +415,39 @@ int n;
 
 /* Contournement de la cible */
 
-int hug = 0;		/* 1 si les donnees qui suivent ont ete calculees */
-double sgraze;		/* parametre s de l'eloignement tangent au cercle en A */
-double tgraze;		/* duree de son virage apres A */
-double thA;		/* angle polaire de A */
-double TA;		/* temps de capture depuis A */
-double hmax;		/* duree du parcours du cercle depuis le bord phib */
+/* Parcours du cercle de capture suivi d'une trajectoire tangente au cercle au
+   point A. hugs[0] : la voiture braque a droite et la suite est un eloignement ;
+   hugs[1] : elle braque a gauche et la suite est une capture en virage. */
+typedef struct
+{
+	int ok;			/* 1 si ce cas existe */
+	int u;			/* commande de la voiture, pieton a gauche */
+	double s, t;		/* parametres de la trajectoire jusqu'a A */
+	double th;		/* angle polaire de A */
+	double T;		/* temps de capture depuis A */
+	double hmax;		/* duree maximale du parcours du cercle */
+} Hug;
+Hug hugs[2];
 
-/* d theta/dt du pieton longeant le cercle, la voiture braquant a droite.
-   *ppsi = sa direction : il s'attarde vers l'avant de la voiture. */
-double slide (double th, double *ppsi)
+/* d theta/dt du pieton longeant le cercle. *ppsi = sa direction : il resiste
+   au mouvement que la voiture lui impose. */
+double slide (double th, int u, double *ppsi)
 {
 double c = v1*cos(th)/v2;
 	c = c > 1 ? 1 : c < -1 ? -1 : c;
-	*ppsi = th-acos (c);
-	return (v1*sin(th)-v2*sqrt (1-c*c))/l + 1;
+	*ppsi = th+u*acos (c);
+	return (v1*sin(th)+u*v2*sqrt (1-c*c))/l - u;
 }
 
 /* Etat sur le cercle ; les adjoints ont la direction psi et H = 0 */
-State slide_state (double th, int side)
+State slide_state (double th, int u, int side)
 {
 State e;
 double psi, m;
-	slide (th, &psi);
+	slide (th, u, &psi);
 	e.x = l*cos(th);
 	e.y = l*sin(th);
-	m = -1/((-v1-e.y)*cos(psi)+e.x*sin(psi)+v2);
+	m = -1/((-v1+u*e.y)*cos(psi)-u*e.x*sin(psi)+v2);
 	e.p = m*cos(psi);
 	e.q = m*sin(psi);
 	e.y *= side;
@@ -348,13 +455,13 @@ double psi, m;
 	return e;
 }
 
-double slide_back (double th, double h)
+double slide_back (double th, int u, double h)
 {
 double a, b, c, d, psi;
-	a = slide (th, &psi);
-	b = slide (th-h/2*a, &psi);
-	c = slide (th-h/2*b, &psi);
-	d = slide (th-h*c, &psi);
+	a = slide (th, u, &psi);
+	b = slide (th-h/2*a, u, &psi);
+	c = slide (th-h/2*b, u, &psi);
+	d = slide (th-h*c, u, &psi);
 	return th-h/6*(a+2*b+2*c+d);
 }
 
@@ -364,27 +471,29 @@ State d = deriv (e, u);
 	return e.x*d.x+e.y*d.y;
 }
 
-/* Distance minimale a la voiture pendant le virage de l'eloignement s ;
-   *pt = duree du virage apres ce point, *pe = etat. -1 s'il n'y en a pas */
-double closest (double s, double *pt, State *pe)
+/* Distance minimale a la voiture pendant le virage u de la trajectoire s ;
+   *pt = duree du virage apres ce point, *pe = etat. 1e9 s'il n'y en a pas,
+   le pieton ne s'approchant pas de la voiture */
+double closest (int u, double s, double *pt, State *pe)
 {
 static Traj tr;
 int i;
 double a, b, c;
 State e;
-	traj_swerve (&tr, 1, s, 0, 0);
+	if (u < 0) traj_swerve (&tr, 1, s, 0, 0);
+	else traj_direct (&tr, 1, s, 0);
 	i = tr.n;
 	c = tr.t[i-1];
-	backward (&tr, -1, pi);
+	backward (&tr, u, u < 0 ? pi : fmin (2*pi+2*s, v2*2*pi < l ? 2*pi : l/v2));
 	for (; i<tr.n; i++)
-		if (radial (tr.e[i-1], -1) > 0 && radial (tr.e[i], -1) <= 0) break;
-	if (i >= tr.n) return -1;
+		if (radial (tr.e[i-1], u) > 0 && radial (tr.e[i], u) <= 0) break;
+	if (i >= tr.n) return 1e9;
 	a = 0;
 	b = tr.t[i]-tr.t[i-1];
 	while (b-a > 1e-13)
 	{
-		e = rk4 (tr.e[i-1], -1, -(a+b)/2);
-		if (radial (e, -1) > 0) a = (a+b)/2;
+		e = rk4 (tr.e[i-1], u, -(a+b)/2);
+		if (radial (e, u) > 0) a = (a+b)/2;
 		else b = (a+b)/2;
 	}
 	*pt = tr.t[i-1]-c+a;
@@ -392,65 +501,92 @@ State e;
 	return sqrt (e.x*e.x+e.y*e.y);
 }
 
-/* Cherche l'eloignement tangent au cercle */
-void compute_graze ()
+/* Cherche la trajectoire tangente au cercle */
+void compute_hug (Hug *g, int u)
 {
-double a = 1e-3, b = smax, c, d, th, s1, t1;
+double a, b, c, d, th, s1, t1, end = phib;
 State e;
 int i;
+	g->ok = 0;
+	g->u = u;
 	if (!swerve || v2 == 0) return;
-	if (closest (a, &tgraze, &e) < l) return;
+	if (l*l > 1-v2*v2)
+	{
+		/* la barriere commence a l'interieur de la cible : angle auquel
+		   elle en sort, par interpolation */
+		for (i=1; i<nb; i++)
+		{
+			e = barrier.e[i];
+			if (e.x*e.x+e.y*e.y > l*l) break;
+		}
+		if (i == nb) return;
+		c = sqrt (barrier.e[i-1].x*barrier.e[i-1].x+barrier.e[i-1].y*barrier.e[i-1].y);
+		d = sqrt (e.x*e.x+e.y*e.y);
+		end = atan2 (barrier.e[i-1].y, barrier.e[i-1].x);
+		end += (l-c)/(d-c)*(atan2 (e.y, e.x)-end);
+	}
+	else if (u > 0) return;
+	a = u < 0 ? 1e-3 : -1e-3;
+	b = u < 0 ? smax : -phib+1e-6;
+	if (closest (u, a, &g->t, &e) < l) return;
 	for (i=0; i<60; i++)
 	{
 		c = (a+b)/2;
-		d = closest (c, &tgraze, &e);
+		d = closest (u, c, &g->t, &e);
 		if (d > l) a = c;
 		else b = c;
 	}
-	sgraze = a;
-	if (closest (a, &tgraze, &e) < 0) return;
-	thA = atan2 (e.y, e.x);
-	e = line_point (sgraze < sline ? sgraze : sline);
-	TA = tangent (e.x, e.y, &s1, &t1)+tgraze;
-	if (sgraze > sline) TA += (sgraze-sline)/(v1-v2);
-	hmax = 0;
-	for (th=thA; th>phib; hmax+=dt/10) th = slide_back (th, dt/10);
-	hug = 1;
+	if (closest (u, a, &g->t, &e) > l+1e-6) return;
+	g->s = a;
+	g->th = atan2 (e.y, e.x);
+	if (u > 0) g->T = g->t;
+	else
+	{
+		edge_state (a, &s1, &t1, &g->T);
+		g->T += g->t;
+		if (a > sline) g->T += (a-sline)/(v1-v2);
+	}
+	/* on remonte jusqu'a la limite du domaine ou ce parcours est utile */
+	g->hmax = 0;
+	for (th=g->th; u*th<u*end && g->hmax<2*pi; g->hmax+=dt/10)
+		th = slide_back (th, u, dt/10);
+	g->ok = 1;
 }
 
 /* Trajectoire avec contournement : virage de duree t jusqu'au cercle, parcours
-   du cercle pendant s, puis eloignement a partir de A */
-void traj_hug (Traj *tr, int side, double s, double t, int full)
+   du cercle pendant s, puis suite a partir de A */
+void traj_hug (Traj *tr, Hug *g, int side, double s, double t, int full)
 {
 int i, n = (int)ceil (s/dt-1e-9);
-double th = thA;
-	if (full) traj_swerve (tr, side, sgraze, tgraze, 1);
-	else
+double th = g->th;
+	if (!full)
 	{
 		tr->n = 1;
-		tr->e[0] = slide_state (thA, side);
-		tr->t[0] = TA;
+		tr->e[0] = slide_state (th, g->u, side);
+		tr->t[0] = g->T;
 		tr->u[0] = 0;
 	}
+	else if (g->u < 0) traj_swerve (tr, side, g->s, g->t, 1);
+	else traj_direct (tr, side, g->s, g->t);
 	for (i=0; i<n && tr->n<MAXPTS; i++)
 	{
-		th = slide_back (th, s/n);
-		tr->e[tr->n] = slide_state (th, side);
+		th = slide_back (th, g->u, s/n);
+		tr->e[tr->n] = slide_state (th, g->u, side);
 		tr->t[tr->n] = tr->t[tr->n-1]+s/n;
-		tr->u[tr->n] = -side;
+		tr->u[tr->n] = g->u*side;
 		tr->n++;
 	}
 	tr->i0 = tr->n;
-	backward (tr, -side, t);
+	backward (tr, g->u*side, t);
 }
 
 #define DIRECT 0
 #define SWERVE 1
-#define HUG 2
+#define HUG 2		/* HUG et HUG+1 : hugs[0] et hugs[1] */
 
 void traj (Traj *tr, int kind, int side, double s, double t)
 {
-	if (kind == HUG) traj_hug (tr, side, s, t, 1);
+	if (kind >= HUG) traj_hug (tr, &hugs[kind-HUG], side, s, t, 1);
 	else if (kind == SWERVE) traj_swerve (tr, side, s, t, 1);
 	else traj_direct (tr, side, s, t);
 }
@@ -478,8 +614,16 @@ State *e = barrier.e;
 			break;
 		}
 	nb = barrier.n;
-	if (xcross < 0) compute_line ();
-	compute_graze ();
+	nf = nb;
+	nozone = xcross < 0 && l >= sin(phib)+v2*(pi-phib)-1e-6;
+	if (xcross < 0 && !nozone)
+	{
+		if (compute_switch ()) compute_line ();
+		else swerve = 1;
+		if (!swerve) barrier.n = nf = nb;
+	}
+	compute_hug (&hugs[0], -1);
+	compute_hug (&hugs[1], 1);
 }
 
 double cross (State a, State b, State c)
@@ -523,13 +667,15 @@ State c, d;
 int status (Traj *tr, int kind, int side)
 {
 /* l'eloignement part de la ligne equivoque : seule la barriere compte */
-int i, n = kind == DIRECT ? barrier.n : nb;
+int i, n = kind == DIRECT || kind == HUG+1 ? barrier.n : nb;
 State a, b;
 	for (i=tr->i0; i<tr->n; i++)
 	{
 		a = mirror (tr->e[i-1], side);
 		b = mirror (tr->e[i], side);
 		if (b.y < -1e-9 || b.x*b.x+b.y*b.y < l*l-1e-7) return OTHER;
+		/* braquage vers le pieton alors que q x - p y a change de signe */
+		if (kind == HUG+1 && b.q*b.x-b.p*b.y < 0) return OTHER;
 		/* ligne droite : elle sort par le croisement des barrieres */
 		if (xcross > 0 && b.x > xcross && fabs (b.y) < 1e-9) return BEYOND;
 		if (crosses_barrier (a, b, n)) return BEYOND;
@@ -537,14 +683,14 @@ State a, b;
 	return OPTIMAL;
 }
 
-/* Quand la ligne equivoque n'a pas pu etre construite, une poursuite directe
+/* Quand le bord de la zone d'eloignement n'a pas pu etre construit, une poursuite directe
    passant juste derriere la voiture n'est peut-etre pas optimale */
 int doubtful (Traj *tr)
 {
 State e = barrier.e[nb-1];
 double r2 = 1.21*(e.x*e.x+e.y*e.y);
 int i;
-	if (swerve || xcross > 0) return 0;
+	if (swerve || nozone || xcross > 0) return 0;
 	for (i=0; i<tr->n; i++)
 	{
 		e = tr->e[i];
@@ -634,8 +780,8 @@ State a, b;
 
 /* Familles de trajectoires optimales dans le repere de la voiture :
    bleu clair = ligne droite puis virage, jaune = capture en virage,
-   vert = eloignement, rose = eloignement avec contournement, rouge = barriere, violet = ligne equivoque,
-   blanc = cible */
+   vert = eloignement, rose = eloignement avec contournement, rouge = barriere,
+   violet = commutation et ligne equivoque, blanc = cible */
 void draw_field ()
 {
 static Traj tr;
@@ -653,7 +799,7 @@ double s;
 	for (i=1; i<8; i++)
 	{
 		s = phib*i/8;
-		traj_direct (&tr, 1, -s, 2*pi-2*s);
+		traj_direct (&tr, 1, -s, v2*(2*pi-2*s) < l ? 2*pi-2*s : l/v2);
 		draw_optimal (&tr, barrier.n, 14);
 	}
 	if (swerve)
@@ -662,14 +808,16 @@ double s;
 			traj_swerve (&tr, 1, s, 2*pi, 1);
 			draw_optimal (&tr, nb, 10);
 		}
-	if (hug)
-		for (i=0; i<8; i++)
+	for (i=0; i<16; i++)
+		if (hugs[i/8].ok)
 		{
-			traj_hug (&tr, 1, hmax*i/8, 2*pi, 1);
-			draw_optimal (&tr, nb, 12);
+			traj_hug (&tr, &hugs[i/8], 1, hugs[i/8].hmax*(i%8)/8, 2*pi, 1);
+			draw_optimal (&tr, i < 8 ? nb : barrier.n, 12);
 		}
 	for (i=1; i<barrier.n; i++)
 	{
+		/* la barriere peut commencer a l'interieur de la cible */
+		if (barrier.e[i].x*barrier.e[i].x+barrier.e[i].y*barrier.e[i].y < l*l-1e-7) continue;
 		setcolor (i < nb ? 4 : 5);
 		segment (barrier.e[i-1].x, barrier.e[i-1].y, barrier.e[i].x, barrier.e[i].y);
 		segment (barrier.e[i-1].x, -barrier.e[i-1].y, barrier.e[i].x, -barrier.e[i].y);
@@ -685,7 +833,7 @@ double s;
 double ecart (Traj *tr, int kind, int side, double s, double t, double x0, double y0,
 	      double *ex, double *ey)
 {
-	if (kind == HUG) traj_hug (tr, side, s, t, 0);
+	if (kind >= HUG) traj_hug (tr, &hugs[kind-HUG], side, s, t, 0);
 	else if (kind == SWERVE) traj_swerve (tr, side, s, t, 0);
 	else traj_direct (tr, side, s, t);
 	*ex = tr->e[tr->n-1].x-x0;
@@ -695,8 +843,10 @@ double ecart (Traj *tr, int kind, int side, double s, double t, double x0, doubl
 
 int valid (int kind, double s, double t)
 {
-	if (kind == HUG) return s >= 0 && s <= hmax && t >= 0 && t <= 2*pi;
+	if (kind >= HUG) return s >= 0 && s <= hugs[kind-HUG].hmax && t >= 0 && t <= 2*pi;
 	if (kind == SWERVE) return s >= 0 && s <= smax && t >= 0 && t <= 2*pi;
+	/* au dela de t = l/v2 les captures en virage ne sont plus optimales */
+	if (s < 0 && v2*t > l) return 0;
 	return s > -phib && s < 60/(v1-v2) && t >= 0 && t <= 2*pi+(s<0 ? 2*s : 0);
 }
 
@@ -716,7 +866,7 @@ int it;
 		{
 			traj (tr, kind, side, s, t);
 			printf ("iteration %d : ", it);
-			if (kind == HUG) printf ("contour=%.5f", s);
+			if (kind >= HUG) printf ("contour=%.5f", s);
 			else if (kind == SWERVE) printf ("ligne=%.5f", s);
 			else if (s >= 0) printf ("droite=%.5f", s);
 			else printf ("phi=%.5f", -s);
@@ -739,7 +889,7 @@ int it;
 		/* matrice jacobienne par differences finies */
 		ds = s < 0 && s > -2*h ? -h : h;
 		if (kind == SWERVE && s > smax-2*h) ds = -h;
-		if (kind == HUG && s > hmax-2*h) ds = -h;
+		if (kind >= HUG && s > hugs[kind-HUG].hmax-2*h) ds = -h;
 		ecart (tr, kind, side, s+ds, t, x0, y0, &ax, &ay);
 		ax = (ax-ex)/ds;
 		ay = (ay-ey)/ds;
@@ -779,15 +929,15 @@ double s, t, s0, t0, d, best = -1, T;
 int kind, side, i, j, rank, bestrank = 3;
 	d = sqrt (x0*x0+y0*y0);
 	side = y0 >= 0 ? 1 : -1;
-	for (kind=DIRECT; kind<=(hug ? HUG : swerve ? SWERVE : DIRECT); kind++)
-	for (i=0; i<6; i++)
+	for (kind=DIRECT; kind<=HUG+1; kind++)
+	for (i=0; i<6 && (kind < HUG ? kind == DIRECT || swerve : hugs[kind-HUG].ok); i++)
 	for (j=0; j<9; j++)
 	{
-		if (kind == HUG) s0 = hmax*(i+0.02)/6;
+		if (kind >= HUG) s0 = hugs[kind-HUG].hmax*(i+0.02)/6;
 		else if (kind == SWERVE) s0 = smax*(i+0.5)/6;
 		else if (i < 4) s0 = (0.2+0.4*i)*d/(v1-v2);
 		else s0 = -phib*(i-3)/3;
-		t0 = kind == HUG ? 0.02+j*j*0.03 : kind == SWERVE ? 0.1+j*0.5 : 0.3+j*0.8;
+		t0 = kind >= HUG ? 0.02+j*j*0.03 : kind == SWERVE ? 0.1+j*0.5 : 0.3+j*0.8;
 		if (j == 8) t0 = 0.01;
 		s = s0;
 		t = t0;
@@ -846,8 +996,8 @@ int i, k, kind, side, st, n = 0, ns = 0, nh = 0, nc = 0, bad = 0;
 		if (st != OPTIMAL) nc++;
 		if (st != OPTIMAL) continue;
 		e = tangent (x, fabs (y), &s1, &t1);
-		if (kind == HUG) nh++;
-		if (kind != DIRECT)
+		if (kind >= HUG) nh++;
+		if (kind == SWERVE || kind == HUG)
 		{
 			ns++;
 			/* la poursuite directe serait plus rapide, mais le pieton
@@ -858,7 +1008,7 @@ int i, k, kind, side, st, n = 0, ns = 0, nh = 0, nc = 0, bad = 0;
 				bad++;
 			}
 		}
-		else if (s >= 0)
+		else if (kind == DIRECT && s >= 0)
 		{
 			em = fmax (em, fabs (c-e));
 			if (fabs (c-e) > 1e-6)
@@ -880,7 +1030,7 @@ int i, k, kind, side, st, n = 0, ns = 0, nh = 0, nc = 0, bad = 0;
 			}
 		}
 	}
-	if (swerve && nc > n/20) bad++;
+	if ((swerve || nozone) && nc > n/20) bad++;
 	if (hm > 1e-4) bad++;
 	printf ("Verifications : %d positions dont %d avec eloignement"
 		" (%d avec contournement),\n"
@@ -888,6 +1038,7 @@ int i, k, kind, side, st, n = 0, ns = 0, nh = 0, nc = 0, bad = 0;
 		n, ns, nh, em, hm);
 	printf ("Positions sans solution optimale : %d%s\n", nc,
 		xcross > 0 ? " (le pieton s'echappe)" :
+		nozone ? " (eloignement jamais necessaire)" :
 		!swerve ? " (eloignement non calcule pour ces parametres)" :
 		"");
 	e = sqrt (1-v2*v2)+v2*asin (v2)-1;
@@ -911,7 +1062,6 @@ void chauffeur (double x, double y, double a)
 static Traj tr;
 double xr, yr, T, s, t, s0, t0, s1, t1, x1;
 int kind, side, st;
-State e;
 	/* position relative dans le repere de la voiture */
 	xr = x;
 	yr = y;
@@ -931,13 +1081,14 @@ State e;
 		printf ("Capture immediate\n");
 		return;
 	}
-	if (xcross < 0 && !swerve)
+	if (nozone) printf ("L'eloignement n'est jamais necessaire : la poursuite directe est toujours optimale\n");
+	else if (xcross < 0 && !swerve)
 		printf ("La manoeuvre d'eloignement n'a pas pu etre calculee pour ces parametres\n");
 	T = solve (&tr, xr, yr, &kind, &side, &s, &t, &s0, &t0);
 	if (T < 0)
 	{
 		if (xcross > 0) printf ("Le pieton est hors des barrieres : il peut s'echapper.\n");
-		else if (swerve) printf ("Aucune solution trouvee pour cette position. Voir chauffeur_isaacs.\n");
+		else if (swerve || nozone) printf ("Aucune solution trouvee pour cette position. Voir chauffeur_isaacs.\n");
 		else printf ("La voiture doit d'abord s'eloigner. Voir chauffeur_isaacs.\n");
 		return;
 	}
@@ -950,19 +1101,24 @@ State e;
 	printf ("\n");
 	s1 = s;
 	t1 = t;
-	if (kind != DIRECT)
+	if (kind == HUG+1)
+	{
+		printf ("Le pieton longe le cercle de capture de %.3f a %.3f\n", t, t+s);
+		s1 = hugs[1].s;
+		t1 = t+s+hugs[1].t;
+	}
+	else if (kind != DIRECT)
 	{
 		printf ("Eloignement : virage a fond a %s pendant %.3f", side > 0 ? "droite" : "gauche",
-			kind == HUG ? t+s+tgraze : t);
+			kind == HUG ? t+s+hugs[0].t : t);
 		if (kind == HUG)
 		{
 			printf ("\n  (le pieton longe le cercle de capture de %.3f a %.3f)", t, t+s);
-			s = sgraze;
+			s = hugs[0].s;
 		}
 		if (s > sline) printf (", puis ligne droite pendant %.3f", (s-sline)/(v1-v2));
 		printf ("\n");
-		e = line_point (s < sline ? s : sline);
-		tangent (e.x, e.y, &s1, &t1);
+		edge_state (s, &s1, &t1, &x1);
 		printf ("Poursuite : ");
 		if (s > sline)
 			printf ("(pieton juste derriere, la voiture peut aussi tourner de l'autre cote)\n  ");
@@ -977,7 +1133,7 @@ State e;
 	{
 		printf ("Temps de capture : %.3f%s\n", T,
 			doubtful (&tr) ? ", ou davantage (voir chauffeur_isaacs)" : "");
-		if (kind != DIRECT && x1 >= 0)
+		if ((kind == SWERVE || kind == HUG) && x1 >= 0)
 			printf ("(poursuite directe : %.3f, mais le pieton peut l'eviter)\n", x1);
 	}
 	else
