@@ -24,7 +24,7 @@ est déjà presque devant la voiture. Sinon, il finit toujours par être captur�
 | Jeu de poursuite à durée fixe | Non | Oui (`-p`) |
 
 `chauffeur` est le plus adapté pour étudier le chauffeur homicide.
-`chauffeur_isaacs` ne suppose rien sur la forme de la solution : il couvre les
+`chauffeur_isaacs` ne suppose rien sur la forme de la solution : il couvre le
 cas que `chauffeur` ne traite pas, et s'adapte plus facilement à d'autres règles.
 
 ## Compilation
@@ -66,16 +66,16 @@ au centre et dirigée vers la droite :
   voiture pour être poursuivi directement ;
 - vert : la **manœuvre d'éloignement**. La voiture braque à l'opposé du piéton,
   s'éloigne, puis se retourne ;
+- rose : la même manœuvre quand le piéton est collé au côté du cercle de
+  capture, qu'il doit d'abord longer ;
 - violet : la **ligne équivoque**, où l'éloignement fait place à la poursuite.
 
 Viennent ensuite les trajectoires successives de la méthode de Newton, jusqu'à
 la trajectoire optimale : voiture en rose, piéton en vert.
 
-Cas non traités, signalés par le programme :
-
-- le piéton collé au côté du cercle de capture, qui doit d'abord le contourner ;
-- l'éloignement face à un piéton lent avec un grand rayon de capture (par
-  exemple v2 = 0.1 et l ≥ 0.5, ou v2 = 0.3 et l ≥ 1).
+Cas non traité, signalé par le programme : l'éloignement face à un piéton lent
+avec un grand rayon de capture (par exemple v2 = 0.1 et l ≥ 0.5, ou v2 = 0.3 et
+l ≥ 1).
 
 ## `chauffeur_isaacs`
 
