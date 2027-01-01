@@ -66,6 +66,9 @@ int n = 241;
 double X = 6, dx, dt;
 int nlayers;			/* nombre de pas de temps (poursuite) */
 int every = 0;			/* option -b : une carte tous les every balayages */
+int every_traj = 0;		/* option -s : une trajectoire tous les every_traj */
+double startx, starty, starta;	/* position initiale relative, cap de la voiture */
+int graph = 1;
 double *V;			/* V[couche*n*n + j*n + i], couche = pas restants */
 
 /* Commandes et transitions precalculees : P' = rotation(-phi) P + b */
@@ -219,6 +222,7 @@ double umax;
 }
 
 void show_progress (int s, int m);
+void show_traj (int s, int m);
 
 void solve_poursuite ()
 {
@@ -245,6 +249,7 @@ double x, y, r, v, d, delta;
 		V[j*n+i] = r <= l ? (r-l)/(v1-v2) : TMAX;
 	}
 	if (every > 0) show_progress (0, 0);
+	if (every_traj > 0) show_traj (0, 0);
 	for (s=1; s<=MAXSWEEP; s++)
 	{
 		delta = 0;
@@ -266,6 +271,7 @@ double x, y, r, v, d, delta;
 			}
 		}
 		if (every > 0 && (s % every == 0 || delta < TOL)) show_progress (s, 0);
+		if (every_traj > 0 && (s % every_traj == 0 || delta < TOL)) show_traj (s, 0);
 		if (delta < TOL) return s;
 	}
 	return -1;
@@ -282,12 +288,14 @@ double x, y, r, v, d, delta;
 double trx1[MAXSTEP+1], try1[MAXSTEP+1], trx2[MAXSTEP+1], try2[MAXSTEP+1];
 int trn;
 
-/* (x,y) : pieton dans le repere de la voiture, de cap initial a */
-double simulate (double x, double y, double a, int sc, int sp, double *pcu)
+/* (x,y) : pieton dans le repere de la voiture, de cap initial a ;
+   layers : duree du jeu en pas de temps (poursuite) */
+double simulate_from (int layers, double x, double y, double a,
+		      int sc, int sp, double *pcu)
 {
 double cost = 0, cu = 0, c, xn, yn, xc = 0, yc = 0;
 int step, m, iu, ip, fini, last;
-	last = poursuite ? nlayers : MAXSTEP;
+	last = poursuite ? layers : MAXSTEP;
 	if (!poursuite && last > TMAX/dt) last = (int)(TMAX/dt);
 	for (step=0; ; step++)
 	{
@@ -298,7 +306,7 @@ int step, m, iu, ip, fini, last;
 		trn = step+1;
 		if (step >= last) break;
 		if (!poursuite && x*x+y*y <= l*l) break;
-		m = poursuite ? nlayers-1-step : 0;
+		m = poursuite ? layers-1-step : 0;
 
 		minmax (m, x, y, &iu, &ip);
 		if (sc == 1) iu = y > 0 ? nu-1 : 0;
@@ -333,6 +341,11 @@ int step, m, iu, ip, fini, last;
 	if (!poursuite && x*x+y*y > l*l) cost = TMAX;
 	if (pcu != NULL) *pcu = cu;
 	return cost;
+}
+
+double simulate (double x, double y, double a, int sc, int sp, double *pcu)
+{
+	return simulate_from (nlayers, x, y, a, sc, sp, pcu);
 }
 
 /* ------------------------------------------------------------------ */
@@ -482,6 +495,7 @@ double x, y, v;
    ou elle n'est pas encore connue, majorant du temps de poursuite directe. */
 void show_progress (int s, int m)
 {
+	if (every_traj > 0) cleardevice ();	/* restes de trajectoires */
 	if (poursuite)
 	{
 		draw_value (m, max_value (nlayers));
@@ -490,25 +504,18 @@ void show_progress (int s, int m)
 	else
 	{
 		draw_value (0, (2*PI*v1/k+sqrt(2)*X)/(v1-v2));
-		printf ("\rBalayage %d  ", s);
+		if (every_traj == 0) printf ("\rBalayage %d  ", s);
 	}
 	fflush (stdout);
 	usleep (100000);
 }
 
-/* Trajectoires dans le plan : voiture en rose, pieton en vert clair */
-void draw_traj ()
+/* Trajectoires dans le plan : voiture en rose, pieton en vert clair.
+   (x0,y0) = coin inferieur gauche de la vue, size = son cote */
+void draw_traj_view (double x0, double y0, double size)
 {
 int i;
-double x0 = 1e30, x1 = -1e30, y0 = 1e30, y1 = -1e30, s;
-	for (i=0; i<trn; i++)
-	{
-		x0 = fmin (x0, fmin (trx1[i], trx2[i]));
-		x1 = fmax (x1, fmax (trx1[i], trx2[i]));
-		y0 = fmin (y0, fmin (try1[i], try2[i]));
-		y1 = fmax (y1, fmax (try1[i], try2[i]));
-	}
-	s = SIZE/fmax (fmax (x1-x0, y1-y0), 1e-6);
+double s = SIZE/size;
 #define GX(x) (MARGIN+(int)(s*((x)-x0)))
 #define GY(y) (MARGIN+SIZE-(int)(s*((y)-y0)))
 	cleardevice ();
@@ -523,10 +530,55 @@ double x0 = 1e30, x1 = -1e30, y0 = 1e30, y1 = -1e30, s;
 		line (GX(trx2[i-1]), GY(try2[i-1]), GX(trx2[i]), GY(try2[i]));
 }
 
+/* Vue ajustee a la trajectoire */
+void draw_traj ()
+{
+int i;
+double x0 = 1e30, x1 = -1e30, y0 = 1e30, y1 = -1e30;
+	for (i=0; i<trn; i++)
+	{
+		x0 = fmin (x0, fmin (trx1[i], trx2[i]));
+		x1 = fmax (x1, fmax (trx1[i], trx2[i]));
+		y0 = fmin (y0, fmin (try1[i], try2[i]));
+		y1 = fmax (y1, fmax (try1[i], try2[i]));
+	}
+	draw_traj_view (x0, y0, fmax (fmax (x1-x0, y1-y0), 1e-6));
+}
+
+/* Option -s : trajectoire obtenue si les deux joueurs se fient a la valeur
+   provisoire apres s balayages ou (poursuite) trajectoire optimale du jeu
+   de duree m pas. La vue, centree sur le depart de la voiture, est la meme
+   pour toutes les trajectoires. */
+void show_traj (int s, int m)
+{
+double cost, t, d, half;
+	cost = simulate_from (m, startx, starty, starta, 0, 0, NULL);
+	if (poursuite)
+		printf ("Duree %.2f : valeur %.3f, cout simule %.3f\n", m*dt,
+			value (m, startx, starty), cost);
+	else
+	{
+		t = value (0, startx, starty);
+		printf ("Balayage %d : ", s);
+		if (t >= TMAX/2) printf ("V = pas de capture, ");
+		else printf ("V = %.3f, ", t);
+		if (cost >= TMAX) printf ("simulation sans capture\n");
+		else printf ("capture simulee a %.3f\n", cost);
+	}
+	fflush (stdout);
+	if (!graph) return;
+	d = sqrt (startx*startx+starty*starty);
+	t = poursuite ? T : exact (startx, starty);
+	if (t < 0) t = (2*PI*v1/k+d)/(v1-v2);
+	half = d+v2*t+(poursuite ? 0 : v1/k);
+	draw_traj_view (-half, -half, 2*half);
+	usleep (200000);
+}
+
 void usage ()
 {
 	fprintf (stderr,
-"chauffeur_isaacs [-p] [-n] [-t] [-w v2] [-l l] [-x x] [-y y] [-a angle] [-g n] [-b k]\n"
+"chauffeur_isaacs [-p] [-n] [-t] [-w v2] [-l l] [-x x] [-y y] [-a angle] [-g n] [-b k] [-s k]\n"
 "  -p  jeu de poursuite de chauffeur.c (v1=5 v2=3 L=2 T=3)\n"
 "      sinon chauffeur homicide (v1=1, rayon de braquage 1)\n"
 "  -n  sans affichage graphique\n"
@@ -537,16 +589,19 @@ void usage ()
 "  -a  cap initial de la voiture en degres (0 = axe des x)\n"
 "  -g  nombre de points de la grille par cote\n"
 "  -b  affiche la carte de la valeur pendant le calcul, tous les k balayages\n"
-"      (poursuite : apres le calcul, tous les k pas de temps en partant de la fin)\n");
+"      (poursuite : apres le calcul, tous les k pas de temps en partant de la fin)\n"
+"  -s  affiche la trajectoire obtenue avec la valeur provisoire, tous les\n"
+"      k balayages (poursuite : trajectoires optimales de jeux de plus en plus\n"
+"      longs, tous les k pas de temps) ; avec -n, resultats en texte seulement\n");
 	exit (1);
 }
 
 int main (int argc, char **argv)
 {
-int c, i, graph = 1, test = 0, driver = HERCMONO, mode = HERCMONOHI, ng = 0;
+int c, i, test = 0, driver = HERCMONO, mode = HERCMONOHI, ng = 0;
 double w = -1, ll = -1, x = -3, y = 1, a = 0, xr, yr, v, cost, cu;
 char buf[100];
-	while ((c = getopt (argc, argv, "pntw:l:x:y:a:g:b:")) != -1)
+	while ((c = getopt (argc, argv, "pntw:l:x:y:a:g:b:s:")) != -1)
 		switch (c)
 		{
 			case 'p': poursuite = 1; break;
@@ -559,6 +614,7 @@ char buf[100];
 			case 'a': a = atof (optarg)*PI/180; break;
 			case 'g': ng = atoi (optarg); break;
 			case 'b': every = atoi (optarg); if (every < 1) usage (); break;
+			case 's': every_traj = atoi (optarg); if (every_traj < 1) usage (); break;
 			default: usage ();
 		}
 	if (poursuite)
@@ -573,6 +629,13 @@ char buf[100];
 	if (w >= 0) v2 = w;
 	if (ng > 0) n = ng;
 	if (n < 11 || (!poursuite && (v2 >= v1 || l >= X))) usage ();
+
+	/* position relative dans le repere de la voiture */
+	xr = x*cos(a) + y*sin(a);
+	yr = -x*sin(a) + y*cos(a);
+	startx = xr;
+	starty = yr;
+	starta = a;
 
 	setup ();
 	printf ("%s : v1=%g v2=%g %s=%g, grille %dx%d, dt=%.4f\n",
@@ -602,20 +665,22 @@ char buf[100];
 			show_progress (0, nlayers);
 			printf ("\n");
 		}
+		if (every_traj > 0)
+		{
+			for (i=every_traj; i<nlayers; i+=every_traj) show_traj (0, i);
+			show_traj (0, nlayers);
+		}
 	}
 	else
 	{
 		i = solve_homicide ();
-		if (every > 0) printf ("\n");
+		if (every > 0 && every_traj == 0) printf ("\n");
 		if (i < 0) printf ("ATTENTION : pas de convergence en %d balayages\n", MAXSWEEP);
 		else printf ("Convergence en %d balayages\n", i);
 	}
 
 	if (test) tests ();
 
-	/* position relative dans le repere de la voiture */
-	xr = x*cos(a) + y*sin(a);
-	yr = -x*sin(a) + y*cos(a);
 	v = value (nlayers, xr, yr);
 	cost = simulate (xr, yr, a, 0, 0, &cu);
 	printf ("\nPieton en (%g,%g), cap de la voiture %g degres\n", x, y, a*180/PI);
@@ -635,6 +700,7 @@ char buf[100];
 				"position proche d'une barriere ou grille trop grossiere (-g)\n");
 	if (graph)
 	{
+		cleardevice ();
 		draw_value (nlayers, max_value (nlayers));
 		printf ("Carte de la valeur (repere de la voiture). Entree : trajectoires\n");
 		if (fgets (buf, sizeof(buf), stdin) == NULL) buf[0] = 0;
