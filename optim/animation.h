@@ -8,7 +8,7 @@ typedef struct
 
 /* Montre le deplacement jusqu'a l'instant tend, avec speed unites de temps du
    jeu par seconde. Vue : coin inferieur gauche (vx,vy), cote size ;
-   l = rayon de capture (0 : non dessine). Entree permet de l'interrompre.
+   l = rayon de capture (0 : non dessine). Entree ou un clic permet de l'interrompre.
    Propose ensuite de la revoir, et revient quand on a termine. */
 void animation (Path *p, double tend, double speed,
 		double vx, double vy, double size, double l);

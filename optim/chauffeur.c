@@ -2,7 +2,7 @@
  * Jeu du chauffeur homicide de Rufus Isaacs : resolution par les adjoints,
  * en remontant le temps depuis la capture.
  *
- * build : cc -o chauffeur chauffeur.c animation.c graphics.c -lX11 -lm
+ * build : cc -o chauffeur chauffeur.c animation.c input.c graphics.c -lX11 -lm
  *
  * Les versions precedentes (chauffeur_orig.c, chauffeur_new*.c) cherchaient
  * les valeurs des adjoints a l'instant initial, ou rien ne les impose. Ici on
@@ -82,6 +82,7 @@
 #include <unistd.h>
 #include "graphics.h"
 #include "animation.h"
+#include "input.h"
 
 void cleardevice (void);
 int setcolor (int c);
@@ -1069,14 +1070,6 @@ int i, k, kind, side, st, n = 0, ns = 0, nh = 0, nc = 0, bad = 0;
 	if (bad) exit (2);
 }
 
-void pause_enter (char *s)
-{
-char buf[100];
-	printf ("%s. Entree : suite\n", s);
-	fflush (stdout);
-	if (fgets (buf, sizeof(buf), stdin) == NULL) buf[0] = 0;
-}
-
 void chauffeur (double x, double y, double a)
 {
 static Traj tr;
@@ -1087,14 +1080,8 @@ int kind, side, st;
 	yr = y;
 	rotation (-a, &xr, &yr);
 
-	if (xcross > 0)
-		printf ("Les barrieres se coupent : le pieton peut s'echapper "
-			"s'il n'est pas entre elles\n");
-	if (graph)
-	{
-		draw_field ();
-		pause_enter ("Trajectoires optimales dans le repere de la voiture");
-	}
+	if (fabs (x) < 1e-12) x = 0;	/* arrondis de la rotation */
+	if (fabs (y) < 1e-12) y = 0;
 	printf ("\nPieton en (%g,%g), cap de la voiture %g degres\n", x, y, a*180/pi);
 	if (x*x+y*y <= l*l)
 	{
@@ -1168,8 +1155,27 @@ int kind, side, st;
 	{
 		cleardevice ();
 		draw_plane (&tr, a);
-		pause_enter ("Voiture en rose, pieton en vert");
+		pause_input ("Voiture en rose, pieton en vert. Entree ou clic : suite");
 		animation (&path, T, speed, vx, vy, vsize, l);
+	}
+}
+
+/* Montre les trajectoires optimales dans le repere de la voiture, sur
+   lesquelles on choisit a la souris autant de positions qu'on veut */
+void explore (double x, double y, double a)
+{
+double xr = x, yr = y;
+int first;
+	rotation (-a, &xr, &yr);
+	for (first=1; ; first=0)
+	{
+		draw_field ();
+		printf ("\nTrajectoires optimales dans le repere de la voiture\n");
+		if (!choose_position (first, vx, vy, vsize, 1e9, &xr, &yr)) break;
+		x = xr;
+		y = yr;
+		rotation (a, &x, &y);
+		chauffeur (x, y, a);
 	}
 }
 
@@ -1181,7 +1187,8 @@ void usage ()
 "  -t  verifications\n"
 "  -w  vitesse du pieton (0 <= v2 < 1, celle de la voiture est 1)\n"
 "  -l  rayon de capture (le rayon de braquage est 1)\n"
-"  -x -y  position initiale du pieton, la voiture etant en (0,0)\n"
+"  -x -y  position initiale du pieton, la voiture etant en (0,0) ;\n"
+"      on peut ensuite en choisir d'autres a la souris\n"
 "  -a  cap initial de la voiture en degres (0 = axe des x)\n"
 "  -v  vitesse de l'animation finale (1 = temps reel, une unite de temps par\n"
 "      seconde ; 2 = deux fois plus vite ; 0 = pas d'animation)\n");
@@ -1215,7 +1222,11 @@ double x = -3, y = 1, a = 0;
 		graph = 0;
 	}
 	if (graph) initgraph (&driver, &mode, "");
-	chauffeur (x, y, a);
+	if (xcross > 0)
+		printf ("Les barrieres se coupent : le pieton peut s'echapper "
+			"s'il n'est pas entre elles\n");
+	if (graph) explore (x, y, a);
+	else chauffeur (x, y, a);
 	if (graph) restorecrtmode ();
 	return 0;
 }

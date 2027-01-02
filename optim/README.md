@@ -50,12 +50,19 @@ Sans écran X11, utiliser l'option `-n` : les résultats s'affichent en texte.
 | `-t` | Lance les vérifications | |
 | `-v vitesse` | Vitesse de l'animation : 1 = temps réel, 2 = deux fois plus vite, 0 = pas d'animation | 1 |
 
-Dans les deux programmes, la touche Entrée fait passer à l'écran suivant.
+Dans les deux programmes, la touche Entrée (dans le terminal) ou un clic dans la
+fenêtre fait passer à l'écran suivant.
+
+Sur la carte, la position initiale du piéton est marquée d'un cercle blanc. Un
+**clic** en choisit une autre, Entrée garde celle qui est marquée. On revient
+ensuite à la carte, pour cliquer sur une autre position ou terminer avec Entrée.
+La carte est dans le repère de la voiture, qui est au centre et dirigée vers la
+droite.
 
 Après la trajectoire finale, une animation montre le déplacement de la voiture
 (triangle rose, entouré de son cercle de capture) et du piéton (disque vert), à
-raison d'une unité de temps du jeu par seconde. Entrée l'interrompt ; à la fin,
-`r` puis Entrée la rejoue.
+raison d'une unité de temps du jeu par seconde. Entrée ou un clic l'interrompt ;
+à la fin, `r` puis Entrée la rejoue.
 
 ## `chauffeur`
 
@@ -116,6 +123,7 @@ Limites :
 
 - `optim.pdf` : la théorie (optimisation, commande optimale, jeux différentiels).
 - `animation.c`, `animation.h` : l'animation finale, commune aux deux programmes.
+- `input.c`, `input.h` : clavier et souris.
 - `graphics.c`, `graphics.h`, `bibx.c` : affichage X11, compatible avec
   l'interface graphique de Borland.
 - `tar.sh` : crée une archive des deux programmes.

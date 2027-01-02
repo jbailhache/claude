@@ -12,9 +12,9 @@
 #include <math.h>
 #include <time.h>
 #include <unistd.h>
-#include <sys/select.h>
 #include <X11/Xlib.h>
 #include "animation.h"
+#include "input.h"
 
 #define WIN 700			/* dimensions de bibx.c */
 #define SIZE 600
@@ -36,16 +36,6 @@ static double now ()
 struct timespec ts;
 	clock_gettime (CLOCK_MONOTONIC, &ts);
 	return ts.tv_sec+1e-9*ts.tv_nsec;
-}
-
-/* Une ligne (ou la fin de l'entree) est-elle disponible au clavier ? */
-static int key_pressed ()
-{
-fd_set f;
-struct timeval tv = { 0, 0 };
-	FD_ZERO (&f);
-	FD_SET (0, &f);
-	return select (1, &f, NULL, NULL, &tv) > 0;
 }
 
 static void seg (Drawable d, double xa, double ya, double xb, double yb)
@@ -126,7 +116,7 @@ char s[50];
 		XDrawString (_display, image, _gc, 20, 25, s, strlen (s));
 		XCopyArea (_display, image, _window, _gc, 0, 0, WIN, WIN, 0, 0);
 		XSync (_display, False);
-		if (t >= tend || key_pressed ()) break;
+		if (t >= tend || input_ready ()) break;
 		h = FRAME-(now ()-begin);
 		if (h > 0) usleep ((useconds_t)(1e6*h));
 	}
@@ -137,7 +127,8 @@ void animation (Path *p, double tend, double speed,
 {
 Pixmap fond, image;
 XWindowAttributes wa;
-char buf[100];
+char c;
+int x, y;
 	if (p->n < 1 || speed <= 0) return;
 	ox = vx;
 	oy = vy;
@@ -148,16 +139,15 @@ char buf[100];
 	XSetGraphicsExposures (_display, _gc, False);
 	do
 	{
-		printf ("Animation (Entree : interrompre)\n");
+		printf ("Animation (Entree ou clic : interrompre)\n");
 		fflush (stdout);
+		flush_clicks ();
 		play (p, tend, speed, l, fond, image);
 		/* ligne qui a servi a interrompre */
-		if (key_pressed () && fgets (buf, sizeof(buf), stdin) == NULL) break;
-		printf ("Entree : fin, r puis Entree : revoir l'animation\n");
-		fflush (stdout);
-		if (fgets (buf, sizeof(buf), stdin) == NULL) break;
+		if (keyboard_ready ()) wait_input (&c, &x, &y);
+		c = pause_input ("Entree ou clic : suite, r puis Entree : revoir l'animation");
 	}
-	while (buf[0] == 'r' || buf[0] == 'R');
+	while (c == 'r' || c == 'R');
 	XFreePixmap (_display, fond);
 	XFreePixmap (_display, image);
 }

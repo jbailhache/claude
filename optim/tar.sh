@@ -1,3 +1,3 @@
 #!/bin/sh
-tar cvfz chauffeur.tgz build.sh chauffeur.c chauffeur_isaacs.c animation.h animation.c graphics.h graphics.c bibx.c optim.pdf README.md
+tar cvfz chauffeur.tgz build.sh chauffeur.c chauffeur_isaacs.c animation.h animation.c input.h input.c graphics.h graphics.c bibx.c optim.pdf README.md
 

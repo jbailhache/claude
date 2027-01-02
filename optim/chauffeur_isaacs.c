@@ -2,7 +2,7 @@
  * Jeu du chauffeur homicide : resolution en boucle fermee de l'equation
  * de Hamilton - Jacobi - Bellman - Isaacs sur une grille.
  *
- * build : cc -O2 -o chauffeur_isaacs chauffeur_isaacs.c animation.c graphics.c -lX11 -lm
+ * build : cc -O2 -o chauffeur_isaacs chauffeur_isaacs.c animation.c input.c graphics.c -lX11 -lm
  *
  * Deux jeux sont traites :
  *
@@ -43,6 +43,7 @@
 #include <unistd.h>
 #include "graphics.h"
 #include "animation.h"
+#include "input.h"
 
 void cleardevice (void);
 int setcolor (int c);
@@ -589,6 +590,65 @@ double cost, t, d, half;
 	usleep (200000);
 }
 
+/* Calcule et affiche le resultat pour le pieton en (x,y) dans le plan, la
+   voiture ayant le cap a. Renvoie le cout de la trajectoire simulee, qui reste
+   dans trx1, etc. */
+double result (double x, double y, double a)
+{
+double xr, yr, v, cost, cu;
+	xr = x*cos(a) + y*sin(a);
+	yr = -x*sin(a) + y*cos(a);
+	v = value (nlayers, xr, yr);
+	cost = simulate (xr, yr, a, 0, 0, &cu);
+	if (fabs (x) < 1e-12) x = 0;	/* arrondis de la rotation */
+	if (fabs (y) < 1e-12) y = 0;
+	printf ("\nPieton en (%g,%g), cap de la voiture %g degres\n", x, y, a*180/PI);
+	if (poursuite)
+		printf ("Valeur du jeu : %.3f   cout simule : sl1=%.3f sl2=%.3f\n",
+			v, cost, cu-cost);
+	else if (v >= TMAX/2)
+		printf ("Le pieton s'echappe\n");
+	else if (xr*xr+yr*yr <= l*l)
+		printf ("Capture immediate\n");
+	else
+		printf ("Temps de capture : %.3f   simule : %.3f\n", v, cost);
+
+	if (poursuite || (v < TMAX/2 && xr*xr+yr*yr > l*l))
+		if (fabs(cost-v) > 0.05*v)
+			printf ("ATTENTION : simulation et valeur different de plus de 5 %% ;\n"
+				"position proche d'une barriere ou grille trop grossiere (-g)\n");
+	fflush (stdout);
+	return cost;
+}
+
+/* Montre la carte de V, sur laquelle on choisit a la souris autant de
+   positions qu'on veut, et les trajectoires correspondantes.
+   cost = resultat deja calcule pour la position initiale (x,y) */
+void explore (double x, double y, double a, double cost)
+{
+double xr, yr;
+int first, r;
+	xr = x*cos(a) + y*sin(a);
+	yr = -x*sin(a) + y*cos(a);
+	for (first=1; ; first=0)
+	{
+		cleardevice ();
+		draw_value (nlayers, max_value (nlayers));
+		printf ("\nCarte de la valeur (repere de la voiture)\n");
+		r = choose_position (first, -X, -X, 2*X, X, &xr, &yr);
+		if (r == 0) break;
+		if (r == 2)
+			cost = result (xr*cos(a)-yr*sin(a), xr*sin(a)+yr*cos(a), a);
+		if (!poursuite && xr*xr+yr*yr <= l*l) continue;
+		draw_traj ();
+		pause_input ("Voiture en rose, pieton en vert. Entree ou clic : suite");
+		/* le dernier pas n'est parcouru que jusqu'a la capture */
+		path.n = trn;
+		animation (&path, poursuite ? trt[trn-1] : fmin (cost, trt[trn-1]), speed,
+			viewx, viewy, viewsize, poursuite ? 0 : l);
+	}
+}
+
 void usage ()
 {
 	fprintf (stderr,
@@ -599,7 +659,8 @@ void usage ()
 "  -t  verifications\n"
 "  -w  vitesse du pieton (homicide : 0 <= v2 < 1)\n"
 "  -l  rayon de capture (homicide), ou L (poursuite)\n"
-"  -x -y  position initiale du pieton, la voiture etant en (0,0)\n"
+"  -x -y  position initiale du pieton, la voiture etant en (0,0) ;\n"
+"      on peut ensuite en choisir d'autres a la souris\n"
 "  -a  cap initial de la voiture en degres (0 = axe des x)\n"
 "  -g  nombre de points de la grille par cote\n"
 "  -b  affiche la carte de la valeur pendant le calcul, tous les k balayages\n"
@@ -615,8 +676,7 @@ void usage ()
 int main (int argc, char **argv)
 {
 int c, i, test = 0, driver = HERCMONO, mode = HERCMONOHI, ng = 0;
-double w = -1, ll = -1, x = -3, y = 1, a = 0, xr, yr, v, cost, cu;
-char buf[100];
+double w = -1, ll = -1, x = -3, y = 1, a = 0, xr, yr, cost;
 	while ((c = getopt (argc, argv, "pntw:l:x:y:a:g:b:s:v:")) != -1)
 		switch (c)
 		{
@@ -698,36 +758,10 @@ char buf[100];
 
 	if (test) tests ();
 
-	v = value (nlayers, xr, yr);
-	cost = simulate (xr, yr, a, 0, 0, &cu);
-	printf ("\nPieton en (%g,%g), cap de la voiture %g degres\n", x, y, a*180/PI);
-	if (poursuite)
-		printf ("Valeur du jeu : %.3f   cout simule : sl1=%.3f sl2=%.3f\n",
-			v, cost, cu-cost);
-	else if (v >= TMAX/2)
-		printf ("Le pieton s'echappe\n");
-	else if (xr*xr+yr*yr <= l*l)
-		printf ("Capture immediate\n");
-	else
-		printf ("Temps de capture : %.3f   simule : %.3f\n", v, cost);
-
-	if (v < TMAX/2 || poursuite)
-		if (fabs(cost-v) > 0.05*v)
-			printf ("ATTENTION : simulation et valeur different de plus de 5 %% ;\n"
-				"position proche d'une barriere ou grille trop grossiere (-g)\n");
+	cost = result (x, y, a);
 	if (graph)
 	{
-		cleardevice ();
-		draw_value (nlayers, max_value (nlayers));
-		printf ("Carte de la valeur (repere de la voiture). Entree : trajectoires\n");
-		if (fgets (buf, sizeof(buf), stdin) == NULL) buf[0] = 0;
-		draw_traj ();
-		printf ("Voiture en rose, pieton en vert. Entree : suite\n");
-		if (fgets (buf, sizeof(buf), stdin) == NULL) buf[0] = 0;
-		/* le dernier pas n'est parcouru que jusqu'a la capture */
-		path.n = trn;
-		animation (&path, poursuite ? trt[trn-1] : fmin (cost, trt[trn-1]), speed,
-			viewx, viewy, viewsize, poursuite ? 0 : l);
+		explore (x, y, a, cost);
 		restorecrtmode ();
 	}
 	return 0;
