@@ -48,8 +48,14 @@ Sans écran X11, utiliser l'option `-n` : les résultats s'affichent en texte.
 | `-a angle` | Cap initial de la voiture en degrés (0 = axe des x) | 0 |
 | `-n` | Sans affichage graphique | |
 | `-t` | Lance les vérifications | |
+| `-v vitesse` | Vitesse de l'animation : 1 = temps réel, 2 = deux fois plus vite, 0 = pas d'animation | 1 |
 
 Dans les deux programmes, la touche Entrée fait passer à l'écran suivant.
+
+Après la trajectoire finale, une animation montre le déplacement de la voiture
+(triangle rose, entouré de son cercle de capture) et du piéton (disque vert), à
+raison d'une unité de temps du jeu par seconde. Entrée l'interrompt ; à la fin,
+`r` puis Entrée la rejoue.
 
 ## `chauffeur`
 
@@ -109,6 +115,7 @@ Limites :
 ## Autres fichiers
 
 - `optim.pdf` : la théorie (optimisation, commande optimale, jeux différentiels).
+- `animation.c`, `animation.h` : l'animation finale, commune aux deux programmes.
 - `graphics.c`, `graphics.h`, `bibx.c` : affichage X11, compatible avec
   l'interface graphique de Borland.
 - `tar.sh` : crée une archive des deux programmes.

@@ -2,7 +2,7 @@
  * Jeu du chauffeur homicide : resolution en boucle fermee de l'equation
  * de Hamilton - Jacobi - Bellman - Isaacs sur une grille.
  *
- * build : cc -O2 -o chauffeur_isaacs chauffeur_isaacs.c graphics.c -lX11 -lm
+ * build : cc -O2 -o chauffeur_isaacs chauffeur_isaacs.c animation.c graphics.c -lX11 -lm
  *
  * Deux jeux sont traites :
  *
@@ -42,6 +42,7 @@
 #include <math.h>
 #include <unistd.h>
 #include "graphics.h"
+#include "animation.h"
 
 void cleardevice (void);
 int setcolor (int c);
@@ -288,8 +289,10 @@ double x, y, r, v, d, delta;
    Pieton  : 1 = hasard, 2 = fuit droit devant la voiture,
              >= 100 : cap fixe de (sp-100)*15 degres dans le plan. */
 
+double trt[MAXSTEP+1], tra[MAXSTEP+1];	/* instants, caps de la voiture */
 double trx1[MAXSTEP+1], try1[MAXSTEP+1], trx2[MAXSTEP+1], try2[MAXSTEP+1];
 int trn;
+Path path = { 0, trt, trx1, try1, tra, trx2, try2 };
 
 /* (x,y) : pieton dans le repere de la voiture, de cap initial a ;
    layers : duree du jeu en pas de temps (poursuite) */
@@ -302,6 +305,8 @@ int step, m, iu, ip, fini, last;
 	if (!poursuite && last > TMAX/dt) last = (int)(TMAX/dt);
 	for (step=0; ; step++)
 	{
+		trt[step] = step*dt;
+		tra[step] = a;
 		trx1[step] = xc;
 		try1[step] = yc;
 		trx2[step] = xc + x*cos(a) - y*sin(a);
@@ -513,6 +518,9 @@ void show_progress (int s, int m)
 	usleep (100000);
 }
 
+double speed = 1;		/* option -v, animation : temps du jeu par seconde */
+double viewx, viewy, viewsize;	/* derniere vue de draw_traj_view */
+
 /* Trajectoires dans le plan : voiture en rose, pieton en vert clair.
    (x0,y0) = coin inferieur gauche de la vue, size = son cote */
 void draw_traj_view (double x0, double y0, double size)
@@ -521,6 +529,9 @@ int i;
 double s = SIZE/size;
 #define GX(x) (MARGIN+(int)(s*((x)-x0)))
 #define GY(y) (MARGIN+SIZE-(int)(s*((y)-y0)))
+	viewx = x0;
+	viewy = y0;
+	viewsize = size;
 	cleardevice ();
 	setcolor (12);
 	circle (GX(trx1[0]), GY(try1[0]), 5);
@@ -581,7 +592,7 @@ double cost, t, d, half;
 void usage ()
 {
 	fprintf (stderr,
-"chauffeur_isaacs [-p] [-n] [-t] [-w v2] [-l l] [-x x] [-y y] [-a angle] [-g n] [-b k] [-s k]\n"
+"chauffeur_isaacs [-p] [-n] [-t] [-w v2] [-l l] [-x x] [-y y] [-a angle] [-g n] [-b k] [-s k] [-v vitesse]\n"
 "  -p  jeu de poursuite de chauffeur.c (v1=5 v2=3 L=2 T=3)\n"
 "      sinon chauffeur homicide (v1=1, rayon de braquage 1)\n"
 "  -n  sans affichage graphique\n"
@@ -595,7 +606,9 @@ void usage ()
 "      (poursuite : apres le calcul, tous les k pas de temps en partant de la fin)\n"
 "  -s  affiche la trajectoire obtenue avec la valeur provisoire, tous les\n"
 "      k balayages (poursuite : trajectoires optimales de jeux de plus en plus\n"
-"      longs, tous les k pas de temps) ; avec -n, resultats en texte seulement\n");
+"      longs, tous les k pas de temps) ; avec -n, resultats en texte seulement\n"
+"  -v  vitesse de l'animation finale (1 = temps reel, une unite de temps par\n"
+"      seconde ; 2 = deux fois plus vite ; 0 = pas d'animation)\n");
 	exit (1);
 }
 
@@ -604,7 +617,7 @@ int main (int argc, char **argv)
 int c, i, test = 0, driver = HERCMONO, mode = HERCMONOHI, ng = 0;
 double w = -1, ll = -1, x = -3, y = 1, a = 0, xr, yr, v, cost, cu;
 char buf[100];
-	while ((c = getopt (argc, argv, "pntw:l:x:y:a:g:b:s:")) != -1)
+	while ((c = getopt (argc, argv, "pntw:l:x:y:a:g:b:s:v:")) != -1)
 		switch (c)
 		{
 			case 'p': poursuite = 1; break;
@@ -618,6 +631,7 @@ char buf[100];
 			case 'g': ng = atoi (optarg); break;
 			case 'b': every = atoi (optarg); if (every < 1) usage (); break;
 			case 's': every_traj = atoi (optarg); if (every_traj < 1) usage (); break;
+			case 'v': speed = atof (optarg); break;
 			default: usage ();
 		}
 	if (poursuite)
@@ -631,7 +645,7 @@ char buf[100];
 	else if (ll > 0) l = ll;
 	if (w >= 0) v2 = w;
 	if (ng > 0) n = ng;
-	if (n < 11 || (!poursuite && (v2 >= v1 || l >= X))) usage ();
+	if (speed < 0 || n < 11 || (!poursuite && (v2 >= v1 || l >= X))) usage ();
 
 	/* position relative dans le repere de la voiture */
 	xr = x*cos(a) + y*sin(a);
@@ -708,8 +722,12 @@ char buf[100];
 		printf ("Carte de la valeur (repere de la voiture). Entree : trajectoires\n");
 		if (fgets (buf, sizeof(buf), stdin) == NULL) buf[0] = 0;
 		draw_traj ();
-		printf ("Voiture en rose, pieton en vert. Entree : fin\n");
+		printf ("Voiture en rose, pieton en vert. Entree : suite\n");
 		if (fgets (buf, sizeof(buf), stdin) == NULL) buf[0] = 0;
+		/* le dernier pas n'est parcouru que jusqu'a la capture */
+		path.n = trn;
+		animation (&path, poursuite ? trt[trn-1] : fmin (cost, trt[trn-1]), speed,
+			viewx, viewy, viewsize, poursuite ? 0 : l);
 		restorecrtmode ();
 	}
 	return 0;

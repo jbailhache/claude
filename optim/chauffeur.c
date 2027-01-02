@@ -2,7 +2,7 @@
  * Jeu du chauffeur homicide de Rufus Isaacs : resolution par les adjoints,
  * en remontant le temps depuis la capture.
  *
- * build : cc -o chauffeur chauffeur.c graphics.c -lX11 -lm
+ * build : cc -o chauffeur chauffeur.c animation.c graphics.c -lX11 -lm
  *
  * Les versions precedentes (chauffeur_orig.c, chauffeur_new*.c) cherchaient
  * les valeurs des adjoints a l'instant initial, ou rien ne les impose. Ici on
@@ -81,6 +81,7 @@
 #include <math.h>
 #include <unistd.h>
 #include "graphics.h"
+#include "animation.h"
 
 void cleardevice (void);
 int setcolor (int c);
@@ -703,6 +704,7 @@ int i;
 /* Affichage                                                           */
 
 int graph = 1;
+double speed = 1;			/* animation : temps du jeu par seconde */
 double vx, vy, vsize;			/* vue : coin inferieur gauche, cote */
 
 int graphx (double x) { return MARGIN+(int)(SIZE*(x-vx)/vsize); }
@@ -721,6 +723,21 @@ double x = *px, y = *py;
 	*py = x*sin(rho) + y*cos(rho);
 }
 
+/* Derniere trajectoire dessinee par draw_plane, pour l'animation */
+double ptt[MAXPTS], px1[MAXPTS], py1[MAXPTS], pcap[MAXPTS], px2[MAXPTS], py2[MAXPTS];
+Path path = { 0, ptt, px1, py1, pcap, px2, py2 };
+
+void add_path (double t, double x1, double y1, double a, double x2, double y2)
+{
+int n = path.n++;
+	ptt[n] = t;
+	px1[n] = x1;
+	py1[n] = y1;
+	pcap[n] = a;
+	px2[n] = x2;
+	py2[n] = y2;
+}
+
 /* Trajectoires dans le plan, la voiture partant de (0,0) avec le cap a.
    Voiture en rose, pieton en vert clair. */
 void draw_plane (Traj *tr, double a)
@@ -734,6 +751,8 @@ double x1 = 0, y1 = 0, x2, y2, nx, ny, mx, my, h, u;
 	circle (graphx(x1), graphy(y1), 5);
 	setcolor (10);
 	circle (graphx(x2), graphy(y2), 5);
+	path.n = 0;
+	add_path (0, x1, y1, a, x2, y2);
 	for (i=tr->n-1; i>0; i--)
 	{
 		h = tr->t[i]-tr->t[i-1];
@@ -754,6 +773,7 @@ double x1 = 0, y1 = 0, x2, y2, nx, ny, mx, my, h, u;
 		y1 = ny;
 		x2 = mx;
 		y2 = my;
+		add_path (tr->t[tr->n-1]-tr->t[i-1], x1, y1, a, x2, y2);
 	}
 	setcolor (12);
 	circle (graphx(x1), graphy(y1), (int)(SIZE*l/vsize));
@@ -1144,19 +1164,27 @@ int kind, side, st;
 		else
 			printf ("Aucune solution trouvee pour cette position. Voir chauffeur_isaacs.\n");
 	}
-	if (graph) pause_enter ("Voiture en rose, pieton en vert");
+	if (graph)
+	{
+		cleardevice ();
+		draw_plane (&tr, a);
+		pause_enter ("Voiture en rose, pieton en vert");
+		animation (&path, T, speed, vx, vy, vsize, l);
+	}
 }
 
 void usage ()
 {
 	fprintf (stderr,
-"chauffeur [-n] [-t] [-w v2] [-l l] [-x x] [-y y] [-a angle]\n"
+"chauffeur [-n] [-t] [-w v2] [-l l] [-x x] [-y y] [-a angle] [-v vitesse]\n"
 "  -n  sans affichage graphique\n"
 "  -t  verifications\n"
 "  -w  vitesse du pieton (0 <= v2 < 1, celle de la voiture est 1)\n"
 "  -l  rayon de capture (le rayon de braquage est 1)\n"
 "  -x -y  position initiale du pieton, la voiture etant en (0,0)\n"
-"  -a  cap initial de la voiture en degres (0 = axe des x)\n");
+"  -a  cap initial de la voiture en degres (0 = axe des x)\n"
+"  -v  vitesse de l'animation finale (1 = temps reel, une unite de temps par\n"
+"      seconde ; 2 = deux fois plus vite ; 0 = pas d'animation)\n");
 	exit (1);
 }
 
@@ -1164,7 +1192,7 @@ int main (int argc, char **argv)
 {
 int c, test = 0, driver = HERCMONO, mode = HERCMONOHI;
 double x = -3, y = 1, a = 0;
-	while ((c = getopt (argc, argv, "ntw:l:x:y:a:")) != -1)
+	while ((c = getopt (argc, argv, "ntw:l:x:y:a:v:")) != -1)
 		switch (c)
 		{
 			case 'n': graph = 0; break;
@@ -1174,9 +1202,10 @@ double x = -3, y = 1, a = 0;
 			case 'x': x = atof (optarg); break;
 			case 'y': y = atof (optarg); break;
 			case 'a': a = atof (optarg)*pi/180; break;
+			case 'v': speed = atof (optarg); break;
 			default: usage ();
 		}
-	if (v2 < 0 || v2 >= v1 || l <= 0) usage ();
+	if (v2 < 0 || v2 >= v1 || l <= 0 || speed < 0) usage ();
 	printf ("Chauffeur homicide : v1=%g v2=%g l=%g\n", v1, v2, l);
 	compute_barrier ();
 	if (test) tests ();
