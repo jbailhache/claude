@@ -649,6 +649,27 @@ int first, r;
 	}
 }
 
+/* Option -s : choix de la position avant le calcul, sur un plan ou ne figurent
+   que la voiture et la cible puisque V n'est pas encore connue */
+void choose_start (double *x, double *y)
+{
+double s = SIZE/(2*X);
+int c = MARGIN+SIZE/2;
+	cleardevice ();
+	setcolor (8);
+	line (MARGIN, MARGIN, MARGIN+SIZE, MARGIN);
+	line (MARGIN+SIZE, MARGIN, MARGIN+SIZE, MARGIN+SIZE);
+	line (MARGIN+SIZE, MARGIN+SIZE, MARGIN, MARGIN+SIZE);
+	line (MARGIN, MARGIN+SIZE, MARGIN, MARGIN);
+	setcolor (12);
+	if (!poursuite) circle (c, c, (int)(s*l));
+	line (c, c, c+20, c);
+	printf ("\nPosition de depart (repere de la voiture, dirigee vers la droite)\n");
+	while (choose_position (1, -X, -X, 2*X, X, x, y) == 2 &&
+	       !poursuite && *x**x+*y**y <= l*l)
+		printf ("Capture immediate : choisir un autre point\n");
+}
+
 void usage ()
 {
 	fprintf (stderr,
@@ -667,7 +688,8 @@ void usage ()
 "      (poursuite : apres le calcul, tous les k pas de temps en partant de la fin)\n"
 "  -s  affiche la trajectoire obtenue avec la valeur provisoire, tous les\n"
 "      k balayages (poursuite : trajectoires optimales de jeux de plus en plus\n"
-"      longs, tous les k pas de temps) ; avec -n, resultats en texte seulement\n"
+"      longs, tous les k pas de temps) ; avec -n, resultats en texte seulement ;\n"
+"      la position de depart est demandee avant le calcul\n"
 "  -v  vitesse de l'animation finale (1 = temps reel, une unite de temps par\n"
 "      seconde ; 2 = deux fois plus vite ; 0 = pas d'animation)\n");
 	exit (1);
@@ -729,6 +751,13 @@ double w = -1, ll = -1, x = -3, y = 1, a = 0, xr, yr, cost;
 		fflush (stdout);
 		initgraph (&driver, &mode, "");
 		cleardevice ();
+		if (every_traj > 0)
+		{
+			choose_start (&startx, &starty);
+			x = startx*cos(a) - starty*sin(a);
+			y = startx*sin(a) + starty*cos(a);
+			cleardevice ();
+		}
 	}
 
 	if (poursuite)

@@ -59,6 +59,9 @@ ensuite à la carte, pour cliquer sur une autre position ou terminer avec Entré
 La carte est dans le repère de la voiture, qui est au centre et dirigée vers la
 droite.
 
+Avec l'option `-s` de `chauffeur_isaacs`, la position est demandée avant le
+calcul, sur un plan où ne figurent que la voiture et son cercle de capture.
+
 Après la trajectoire finale, une animation montre le déplacement de la voiture
 (triangle rose, entouré de son cercle de capture) et du piéton (disque vert), à
 raison d'une unité de temps du jeu par seconde. Entrée ou un clic l'interrompt ;
