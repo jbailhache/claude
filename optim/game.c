@@ -1,5 +1,5 @@
 /*
- * Partie contre l'ordinateur, pour chauffeur_isaacs.c.
+ * Partie contre l'ordinateur, pour chauffeur.c et chauffeur_isaacs.c.
  *
  * Le joueur dirige la voiture ou le pieton avec la souris : son joueur va vers
  * le pointeur. L'ordinateur joue la strategie optimale en boucle fermee : il la

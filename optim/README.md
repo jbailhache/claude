@@ -49,6 +49,7 @@ Sans écran X11, utiliser l'option `-n` : les résultats s'affichent en texte.
 | `-n` | Sans affichage graphique | |
 | `-t` | Lance les vérifications | |
 | `-v vitesse` | Vitesse de l'animation : 1 = temps réel, 2 = deux fois plus vite, 0 = pas d'animation | 1 |
+| `-j v` ou `-j p` | Jouer contre l'ordinateur : conduire la voiture, ou être le piéton | |
 
 Dans les deux programmes, la touche Entrée (dans le terminal) ou un clic dans la
 fenêtre fait passer à l'écran suivant.
@@ -66,6 +67,27 @@ Après la trajectoire finale, une animation montre le déplacement de la voiture
 (triangle rose, entouré de son cercle de capture) et du piéton (disque vert), à
 raison d'une unité de temps du jeu par seconde. Entrée ou un clic l'interrompt ;
 à la fin, `r` puis Entrée la rejoue.
+
+## Jouer contre l'ordinateur
+
+```bash
+./chauffeur -j p
+```
+
+Choisissez la position de départ sur la carte, puis cliquez pour commencer. Votre
+joueur va vers le pointeur de la souris (le piéton s'arrête quand il l'atteint).
+L'ordinateur joue l'autre de façon optimale, en recalculant sa commande à chaque
+instant d'après la position réelle.
+
+En haut de la fenêtre, « capture prévue » est l'instant de la capture si les deux
+jouaient parfaitement à partir de maintenant : quand vous êtes le piéton, chaque
+erreur l'avance ; quand vous conduisez, elle le retarde. Si la partie est trop
+rapide, `-v 0.5` la ralentit de moitié.
+
+L'option `-j` existe dans les deux programmes. L'adversaire de `chauffeur` est le
+plus fort : il connaît la barrière exacte. Celui de `chauffeur_isaacs` se sert de
+la grille ; comme piéton, il peut se faire prendre trop tôt s'il part tout près de
+la barrière. `-j` ne s'utilise pas avec le jeu de poursuite (`-p`).
 
 ## `chauffeur`
 
@@ -112,32 +134,10 @@ de temps, gris si le piéton s'échappe), puis les trajectoires qui s'en déduis
 | `-b k` | Affiche la carte pendant le calcul, tous les `k` balayages |
 | `-s k` | Affiche la trajectoire obtenue avec la V provisoire, tous les `k` balayages |
 | `-p` | Jeu de poursuite à durée fixe ; `-l` désigne alors L |
-| `-j v` ou `-j p` | Jouer contre l'ordinateur : conduire la voiture, ou être le piéton |
 
 Avec `-p`, le jeu est celui des premières versions et de `optim.pdf` : durée
 T = 3, vitesses 5 et 3, L = 2, coût ∫(u² + x² + y²) dt. `-b` et `-s` comptent
 alors des pas de temps en partant de la fin, et non des balayages.
-
-### Jouer contre l'ordinateur
-
-```bash
-./chauffeur_isaacs -j p
-```
-
-Choisissez la position de départ sur la carte, puis cliquez pour commencer. Votre
-joueur va vers le pointeur de la souris (le piéton s'arrête quand il l'atteint).
-L'ordinateur joue l'autre de façon optimale, en recalculant sa commande à chaque
-instant d'après la position réelle.
-
-En haut de la fenêtre, « capture prévue » est l'instant de la capture si les deux
-jouaient parfaitement à partir de maintenant : quand vous êtes le piéton, chaque
-erreur l'avance ; quand vous conduisez, elle le retarde. Si la partie est trop
-rapide, `-v 0.5` la ralentit de moitié. `-j` ne s'utilise pas avec `-p`.
-
-Quand le piéton est joué par l'ordinateur, il garde une petite marge par rapport
-à la barrière (il joue comme si le rayon de capture était agrandi d'une maille de
-la grille), car V y est imprécise. Il peut encore se faire prendre trop tôt s'il
-part tout près d'elle.
 
 Limites :
 

@@ -2,7 +2,7 @@
  * Jeu du chauffeur homicide de Rufus Isaacs : resolution par les adjoints,
  * en remontant le temps depuis la capture.
  *
- * build : cc -o chauffeur chauffeur.c animation.c input.c graphics.c -lX11 -lm
+ * build : cc -O2 -o chauffeur chauffeur.c game.c animation.c input.c graphics.c -lX11 -lm
  *
  * Les versions precedentes (chauffeur_orig.c, chauffeur_new*.c) cherchaient
  * les valeurs des adjoints a l'instant initial, ou rien ne les impose. Ici on
@@ -83,6 +83,7 @@
 #include "graphics.h"
 #include "animation.h"
 #include "input.h"
+#include "game.h"
 
 void cleardevice (void);
 int setcolor (int c);
@@ -597,6 +598,8 @@ void compute_barrier ()
 {
 int i;
 State *e = barrier.e;
+	xcross = -1;
+	swerve = 0;
 	phib = acos (v2/v1);
 	barrier.n = 1;
 	/* sur la barriere la norme de (p,q) est indifferente */
@@ -1189,6 +1192,150 @@ int kind, side, st;
 	}
 }
 
+/* ------------------------------------------------------------------ */
+/* Partie contre l'ordinateur (option -j)                              */
+
+int human = 0;			/* 'v' : le joueur conduit la voiture, 'p' : il est le pieton */
+
+#define NOCAPTURE 1000.		/* le pieton peut s'echapper */
+#define PRUDENCE 0.01		/* rayon ajoute a l pour le pieton de l'ordinateur */
+#define NEAR 0.05		/* distance a la barriere ou il la longe */
+#define HSTEP 0.02		/* duree d'un pas de game.c */
+
+/* Solution pour la position courante */
+struct
+{
+	int known;		/* 0 avant le premier calcul */
+	double x, y;
+	int ok;			/* 0 : pas de capture */
+	int kind, side;
+	double s, t, T;
+	double u, psi;		/* commandes optimales */
+} cur;
+
+/* Essaie la trajectoire (kind,s,t) ; la retient si elle est optimale et plus
+   rapide que cur */
+void try_solution (Traj *tr, int kind, int side, double s, double t)
+{
+double T;
+	traj (tr, kind, side, s, t);
+	T = tr->t[tr->n-1];
+	if ((cur.ok && T >= cur.T) || status (tr, kind, side) != OPTIMAL) return;
+	cur.ok = 1;
+	cur.kind = kind;
+	cur.side = side;
+	cur.s = s;
+	cur.t = t;
+	cur.T = T;
+	cur.psi = atan2 (tr->e[tr->n-1].q, tr->e[tr->n-1].p);
+	/* fin de virage plus courte qu'un pas : on braque moins */
+	t = fmin (1, t/HSTEP);
+	if (kind == DIRECT) cur.u = side*(s > 0 ? t : 1);
+	else if (kind == SWERVE) cur.u = -side*(s > sline ? t : 1);
+	else cur.u = hugs[kind-HUG].u*side;
+}
+
+/* Calcule cur pour le pieton en (x,y). Le calcul complet est trop long pour
+   etre refait a chaque pas : on part de la formule geometrique et de la
+   solution precedente, et on n'y recourt que si elles ne conviennent plus. */
+void locate (double x, double y)
+{
+static Traj tr;
+double s, t, s0, t0;
+int kind, side = y >= 0 ? 1 : -1, was = cur.known && cur.ok;
+State a, b;
+	if (cur.known && x == cur.x && y == cur.y) return;
+	a.x = cur.x;
+	a.y = fabs (cur.y);
+	b.x = x;
+	b.y = fabs (y);
+	cur.x = x;
+	cur.y = y;
+	cur.ok = 0;
+	/* hors des barrieres, on y reste tant qu'on ne les franchit pas */
+	if (cur.known && !was && xcross > 0 && !crosses_barrier (a, b, nb)) return;
+	if (x*x+y*y <= l*l)
+	{
+		cur.known = 0;
+		cur.T = 0;
+		return;
+	}
+	cur.known = 1;
+	kind = cur.kind;
+	s0 = cur.s;
+	t0 = cur.t;
+	if (tangent (x, fabs (y), &s, &t) >= 0) try_solution (&tr, DIRECT, side, s, t);
+	if (was && newton (&tr, kind, side, x, y, &s0, &t0, 0, 0))
+		try_solution (&tr, kind, side, s0, t0);
+	if (!cur.ok && solve (&tr, x, y, &kind, &side, &s, &t, &s0, &t0) >= 0)
+		try_solution (&tr, kind, side, s, t);
+}
+
+double game_value (double x, double y)
+{
+	if (x*x+y*y <= l*l) return 0;
+	locate (x, y);
+	return cur.ok ? cur.T : NOCAPTURE;
+}
+
+double game_car (double x, double y)
+{
+double d;
+	locate (x, y);
+	if (cur.ok) return cur.u;
+	d = 10*atan2 (y, x);		/* droit vers le pieton */
+	return d > 1 ? 1 : d < -1 ? -1 : d;
+}
+
+/* Les adjoints donnent la meilleure direction si la voiture joue bien. Si elle
+   braque au contraire vers le pieton alors qu'il est juste derriere la barriere,
+   il doit d'abord ne pas la franchir : il prend la direction (p,q) de celle-ci,
+   la seule qui l'en empeche quand la voiture braque a fond. */
+double game_ped (double x, double y, double u)
+{
+int i, k = 0, side = y >= 0 ? 1 : -1;
+double d, dm = 1e30;
+	locate (x, y);
+	if (x*x+y*y <= l*l) return atan2 (y, x);
+	if (cur.ok && (cur.kind == DIRECT || cur.kind == HUG+1 || u*side < -0.5)) return cur.psi;
+	for (i=0; i<nb; i++)
+	{
+		d = hypot (barrier.e[i].x-x, barrier.e[i].y-side*y);
+		if (d >= dm) continue;
+		dm = d;
+		k = i;
+	}
+	if (dm < NEAR && !nozone) return atan2 (side*barrier.e[k].q, barrier.e[k].p);
+	return cur.ok ? cur.psi : atan2 (y, x);
+}
+
+/* Partie a partir de la position (x,y) du plan. Le pieton de l'ordinateur joue
+   comme si l etait un peu plus grand : il ne frole ni la cible ni la barriere. */
+void play_from (double x, double y, double a)
+{
+Game g = { human == 'v', v1, v2, 1, l, speed, game_value, NOCAPTURE, game_car, game_ped };
+Position p = { 0, 0, 0, a, x, y };
+	if (x*x+y*y <= l*l)
+	{
+		printf ("Capture immediate\n");
+		return;
+	}
+	if (human == 'v')
+	{
+		l += PRUDENCE;
+		compute_barrier ();
+	}
+	cur.known = 0;
+	play_game (&g, p);
+	if (human == 'v')
+	{
+		l = g.l;
+		compute_barrier ();
+	}
+}
+
+/* ------------------------------------------------------------------ */
+
 /* Montre les trajectoires optimales dans le repere de la voiture, sur
    lesquelles on choisit a la souris autant de positions qu'on veut */
 void explore (double x, double y, double a)
@@ -1204,14 +1351,15 @@ int first;
 		x = xr;
 		y = yr;
 		rotation (a, &x, &y);
-		chauffeur (x, y, a);
+		if (human) play_from (x, y, a);
+		else chauffeur (x, y, a);
 	}
 }
 
 void usage ()
 {
 	fprintf (stderr,
-"chauffeur [-n] [-t] [-w v2] [-l l] [-x x] [-y y] [-a angle] [-v vitesse]\n"
+"chauffeur [-n] [-t] [-w v2] [-l l] [-x x] [-y y] [-a angle] [-v vitesse] [-j v|p]\n"
 "  -n  sans affichage graphique\n"
 "  -t  verifications\n"
 "  -w  vitesse du pieton (0 <= v2 < 1, celle de la voiture est 1)\n"
@@ -1220,7 +1368,9 @@ void usage ()
 "      on peut ensuite en choisir d'autres a la souris\n"
 "  -a  cap initial de la voiture en degres (0 = axe des x)\n"
 "  -v  vitesse de l'animation finale (1 = temps reel, une unite de temps par\n"
-"      seconde ; 2 = deux fois plus vite ; 0 = pas d'animation)\n");
+"      seconde ; 2 = deux fois plus vite ; 0 = pas d'animation)\n"
+"  -j  jouer contre l'ordinateur, a la souris : v = conduire la voiture,\n"
+"      p = etre le pieton ; -v regle alors la vitesse de la partie\n");
 	exit (1);
 }
 
@@ -1228,7 +1378,7 @@ int main (int argc, char **argv)
 {
 int c, test = 0, driver = HERCMONO, mode = HERCMONOHI;
 double x = -3, y = 1, a = 0;
-	while ((c = getopt (argc, argv, "ntw:l:x:y:a:v:")) != -1)
+	while ((c = getopt (argc, argv, "ntw:l:x:y:a:v:j:")) != -1)
 		switch (c)
 		{
 			case 'n': graph = 0; break;
@@ -1239,6 +1389,7 @@ double x = -3, y = 1, a = 0;
 			case 'y': y = atof (optarg); break;
 			case 'a': a = atof (optarg)*pi/180; break;
 			case 'v': speed = atof (optarg); break;
+			case 'j': human = optarg[0]; if (human != 'v' && human != 'p') usage (); break;
 			default: usage ();
 		}
 	if (v2 < 0 || v2 >= v1 || l <= 0 || speed < 0) usage ();
@@ -1249,6 +1400,11 @@ double x = -3, y = 1, a = 0;
 	{
 		printf ("DISPLAY non defini : pas d'affichage graphique\n");
 		graph = 0;
+	}
+	if (human && (!graph || speed == 0))
+	{
+		fprintf (stderr, "-j ne s'utilise pas avec -n ou -v 0, ni sans affichage\n");
+		exit (1);
 	}
 	if (graph) initgraph (&driver, &mode, "");
 	if (xcross > 0)
