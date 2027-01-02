@@ -112,10 +112,32 @@ de temps, gris si le piéton s'échappe), puis les trajectoires qui s'en déduis
 | `-b k` | Affiche la carte pendant le calcul, tous les `k` balayages |
 | `-s k` | Affiche la trajectoire obtenue avec la V provisoire, tous les `k` balayages |
 | `-p` | Jeu de poursuite à durée fixe ; `-l` désigne alors L |
+| `-j v` ou `-j p` | Jouer contre l'ordinateur : conduire la voiture, ou être le piéton |
 
 Avec `-p`, le jeu est celui des premières versions et de `optim.pdf` : durée
 T = 3, vitesses 5 et 3, L = 2, coût ∫(u² + x² + y²) dt. `-b` et `-s` comptent
 alors des pas de temps en partant de la fin, et non des balayages.
+
+### Jouer contre l'ordinateur
+
+```bash
+./chauffeur_isaacs -j p
+```
+
+Choisissez la position de départ sur la carte, puis cliquez pour commencer. Votre
+joueur va vers le pointeur de la souris (le piéton s'arrête quand il l'atteint).
+L'ordinateur joue l'autre de façon optimale, en recalculant sa commande à chaque
+instant d'après la position réelle.
+
+En haut de la fenêtre, « capture prévue » est l'instant de la capture si les deux
+jouaient parfaitement à partir de maintenant : quand vous êtes le piéton, chaque
+erreur l'avance ; quand vous conduisez, elle le retarde. Si la partie est trop
+rapide, `-v 0.5` la ralentit de moitié. `-j` ne s'utilise pas avec `-p`.
+
+Quand le piéton est joué par l'ordinateur, il garde une petite marge par rapport
+à la barrière (il joue comme si le rayon de capture était agrandi d'une maille de
+la grille), car V y est imprécise. Il peut encore se faire prendre trop tôt s'il
+part tout près d'elle.
 
 Limites :
 
@@ -129,6 +151,7 @@ Limites :
 
 - `optim.pdf` : la théorie (optimisation, commande optimale, jeux différentiels).
 - `animation.c`, `animation.h` : l'animation finale, commune aux deux programmes.
+- `game.c`, `game.h` : partie contre l'ordinateur.
 - `input.c`, `input.h` : clavier et souris.
 - `graphics.c`, `graphics.h`, `bibx.c` : affichage X11, compatible avec
   l'interface graphique de Borland.

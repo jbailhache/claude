@@ -31,7 +31,7 @@ static double ox, oy, scale;
 static int gx (double x) { return MARGIN+(int)floor (scale*(x-ox)+0.5); }
 static int gy (double y) { return MARGIN+SIZE-(int)floor (scale*(y-oy)+0.5); }
 
-static double now ()
+double clock_now (void)
 {
 struct timespec ts;
 	clock_gettime (CLOCK_MONOTONIC, &ts);
@@ -43,22 +43,21 @@ static void seg (Drawable d, double xa, double ya, double xb, double yb)
 	XDrawLine (_display, d, _gc, gx(xa), gy(ya), gx(xb), gy(yb));
 }
 
-static void disc (Drawable d, int x, int y, int r, int fill)
+void draw_disc (Drawable d, int x, int y, int r, int fill)
 {
 	if (fill) XFillArc (_display, d, _gc, x-r, y-r, 2*r, 2*r, 0, 360*64);
 	else XDrawArc (_display, d, _gc, x-r, y-r, 2*r, 2*r, 0, 360*64);
 }
 
-/* Triangle pointant dans la direction cap */
-static void car (Drawable d, double x, double y, double cap)
+void draw_car (Drawable d, int x, int y, double cap)
 {
 static double r[3] = { 13, 10, 10 }, b[3] = { 0, 2.5, -2.5 };
 XPoint p[3];
 int i;
 	for (i=0; i<3; i++)
 	{
-		p[i].x = gx(x)+(int)floor (r[i]*cos(cap+b[i])+0.5);
-		p[i].y = gy(y)-(int)floor (r[i]*sin(cap+b[i])+0.5);
+		p[i].x = x+(int)floor (r[i]*cos(cap+b[i])+0.5);
+		p[i].y = y-(int)floor (r[i]*sin(cap+b[i])+0.5);
 	}
 	XFillPolygon (_display, d, _gc, p, 3, Convex, CoordModeOrigin);
 }
@@ -77,10 +76,10 @@ char s[50];
 		seg (fond, p->x1[i-1], p->y1[i-1], p->x1[i], p->y1[i]);
 		seg (fond, p->x2[i-1], p->y2[i-1], p->x2[i], p->y2[i]);
 	}
-	start = now ();
+	start = clock_now ();
 	while (1)
 	{
-		begin = now ();
+		begin = clock_now ();
 		t = fmin ((begin-start)*speed, tend);
 		/* le chemin deja parcouru s'ajoute au fond, en couleur */
 		for (i=k; i+1<p->n && p->t[i+1]<=t; i++);
@@ -106,18 +105,18 @@ char s[50];
 		XCopyArea (_display, fond, image, _gc, 0, 0, WIN, WIN, 0, 0);
 		setcolor (12);
 		seg (image, p->x1[k], p->y1[k], x1, y1);
-		car (image, x1, y1, cap);
-		if (l > 0) disc (image, gx(x1), gy(y1), (int)(scale*l), 0);
+		draw_car (image, gx(x1), gy(y1), cap);
+		if (l > 0) draw_disc (image, gx(x1), gy(y1), (int)(scale*l), 0);
 		setcolor (10);
 		seg (image, p->x2[k], p->y2[k], x2, y2);
-		disc (image, gx(x2), gy(y2), 4, 1);
+		draw_disc (image, gx(x2), gy(y2), 4, 1);
 		setcolor (15);
 		sprintf (s, "t = %.2f", t);
 		XDrawString (_display, image, _gc, 20, 25, s, strlen (s));
 		XCopyArea (_display, image, _window, _gc, 0, 0, WIN, WIN, 0, 0);
 		XSync (_display, False);
 		if (t >= tend || input_ready ()) break;
-		h = FRAME-(now ()-begin);
+		h = FRAME-(clock_now ()-begin);
 		if (h > 0) usleep ((useconds_t)(1e6*h));
 	}
 }

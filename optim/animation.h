@@ -12,3 +12,14 @@ typedef struct
    Propose ensuite de la revoir, et revient quand on a termine. */
 void animation (Path *p, double tend, double speed,
 		double vx, double vy, double size, double l);
+
+/* Outils partages avec game.c */
+
+/* Horloge, en secondes */
+double clock_now (void);
+
+#ifdef XlibSpecificationRelease		/* defini par X11/Xlib.h */
+/* Triangle pointant dans la direction cap, et disque (fill = 0 : cercle) */
+void draw_car (Drawable d, int x, int y, double cap);
+void draw_disc (Drawable d, int x, int y, int r, int fill);
+#endif

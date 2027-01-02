@@ -2,7 +2,7 @@
  * Jeu du chauffeur homicide : resolution en boucle fermee de l'equation
  * de Hamilton - Jacobi - Bellman - Isaacs sur une grille.
  *
- * build : cc -O2 -o chauffeur_isaacs chauffeur_isaacs.c animation.c input.c graphics.c -lX11 -lm
+ * build : cc -O2 -o chauffeur_isaacs chauffeur_isaacs.c game.c animation.c input.c graphics.c -lX11 -lm
  *
  * Deux jeux sont traites :
  *
@@ -44,6 +44,7 @@
 #include "graphics.h"
 #include "animation.h"
 #include "input.h"
+#include "game.h"
 
 void cleardevice (void);
 int setcolor (int c);
@@ -621,6 +622,88 @@ double xr, yr, v, cost, cu;
 	return cost;
 }
 
+/* ------------------------------------------------------------------ */
+/* Partie contre l'ordinateur (option -j)                              */
+
+int human = 0;			/* 'v' : le joueur conduit la voiture, 'p' : il est le pieton */
+
+/* Pour le pieton de l'ordinateur : valeur et rayon de capture du jeu ou ce rayon
+   est agrandi d'une maille. Avec la vraie V, lissee par la grille autour de la
+   barriere, il la longe de trop pres et finit par la franchir ; cette marge de
+   prudence l'evite presque toujours. */
+double *Vprudent, lprudent;
+
+/* Echange le vrai jeu et le jeu prudent */
+void swap_prudent ()
+{
+double *w = V, r = l;
+	V = Vprudent;
+	l = lprudent;
+	Vprudent = w;
+	lprudent = r;
+}
+
+void solve_prudent ()
+{
+int e = every, et = every_traj;
+	Vprudent = calloc ((size_t)n*n, sizeof(double));
+	if (Vprudent == NULL)
+	{
+		fprintf (stderr, "Memoire insuffisante\n");
+		exit (1);
+	}
+	lprudent = l+dx;
+	every = every_traj = 0;
+	swap_prudent ();
+	solve_homicide ();
+	swap_prudent ();
+	every = e;
+	every_traj = et;
+}
+
+double game_value (double x, double y)
+{
+	return value (0, x, y);
+}
+
+/* Voiture de l'ordinateur ; si le pieton peut s'echapper, toutes les commandes
+   se valent : elle se dirige simplement vers lui */
+double game_car (double x, double y)
+{
+int iu, ip;
+double d;
+	if (minmax (0, x, y, &iu, &ip) < TMAX/2) return U[iu];
+	d = 10*atan2 (y, x);
+	return d > 1 ? 1 : d < -1 ? -1 : d;
+}
+
+/* Pieton de l'ordinateur ; s'il peut s'echapper, il fuit tout droit tant que
+   cela ne le ramene pas entre les barrieres */
+double game_ped (double x, double y, double u)
+{
+int iu, ip, away;
+double x1, y1;
+	swap_prudent ();
+	iu = (int)floor ((u+1)*(nu-1)/2+0.5);
+	if (best_ped (0, x, y, iu, 1e30, &ip) >= TMAX/2)
+	{
+		away = ((int)floor (atan2 (y, x)*NPSI/(2*PI)+0.5)+NPSI)%NPSI;
+		move (x, y, iu, away, &x1, &y1);
+		if (value (0, x1, y1) >= TMAX-1e-6) ip = away;
+	}
+	swap_prudent ();
+	return 2*PI*ip/NPSI;
+}
+
+void play_from (double xr, double yr, double a)
+{
+Game g = { human == 'v', v1, v2, k, l, speed, game_value, TMAX/2, game_car, game_ped };
+Position p = { 0, 0, 0, a, xr*cos(a)-yr*sin(a), xr*sin(a)+yr*cos(a) };
+	play_game (&g, p);
+}
+
+/* ------------------------------------------------------------------ */
+
 /* Montre la carte de V, sur laquelle on choisit a la souris autant de
    positions qu'on veut, et les trajectoires correspondantes.
    cost = resultat deja calcule pour la position initiale (x,y) */
@@ -640,6 +723,11 @@ int first, r;
 		if (r == 2)
 			cost = result (xr*cos(a)-yr*sin(a), xr*sin(a)+yr*cos(a), a);
 		if (!poursuite && xr*xr+yr*yr <= l*l) continue;
+		if (human)
+		{
+			play_from (xr, yr, a);
+			continue;
+		}
 		draw_traj ();
 		pause_input ("Voiture en rose, pieton en vert. Entree ou clic : suite");
 		/* le dernier pas n'est parcouru que jusqu'a la capture */
@@ -673,7 +761,7 @@ int c = MARGIN+SIZE/2;
 void usage ()
 {
 	fprintf (stderr,
-"chauffeur_isaacs [-p] [-n] [-t] [-w v2] [-l l] [-x x] [-y y] [-a angle] [-g n] [-b k] [-s k] [-v vitesse]\n"
+"chauffeur_isaacs [-p] [-n] [-t] [-w v2] [-l l] [-x x] [-y y] [-a angle] [-g n] [-b k] [-s k] [-v vitesse] [-j v|p]\n"
 "  -p  jeu de poursuite de chauffeur.c (v1=5 v2=3 L=2 T=3)\n"
 "      sinon chauffeur homicide (v1=1, rayon de braquage 1)\n"
 "  -n  sans affichage graphique\n"
@@ -691,7 +779,9 @@ void usage ()
 "      longs, tous les k pas de temps) ; avec -n, resultats en texte seulement ;\n"
 "      la position de depart est demandee avant le calcul\n"
 "  -v  vitesse de l'animation finale (1 = temps reel, une unite de temps par\n"
-"      seconde ; 2 = deux fois plus vite ; 0 = pas d'animation)\n");
+"      seconde ; 2 = deux fois plus vite ; 0 = pas d'animation)\n"
+"  -j  jouer contre l'ordinateur, a la souris : v = conduire la voiture,\n"
+"      p = etre le pieton ; -v regle alors la vitesse de la partie\n");
 	exit (1);
 }
 
@@ -699,7 +789,7 @@ int main (int argc, char **argv)
 {
 int c, i, test = 0, driver = HERCMONO, mode = HERCMONOHI, ng = 0;
 double w = -1, ll = -1, x = -3, y = 1, a = 0, xr, yr, cost;
-	while ((c = getopt (argc, argv, "pntw:l:x:y:a:g:b:s:v:")) != -1)
+	while ((c = getopt (argc, argv, "pntw:l:x:y:a:g:b:s:v:j:")) != -1)
 		switch (c)
 		{
 			case 'p': poursuite = 1; break;
@@ -714,6 +804,7 @@ double w = -1, ll = -1, x = -3, y = 1, a = 0, xr, yr, cost;
 			case 'b': every = atoi (optarg); if (every < 1) usage (); break;
 			case 's': every_traj = atoi (optarg); if (every_traj < 1) usage (); break;
 			case 'v': speed = atof (optarg); break;
+			case 'j': human = optarg[0]; if (human != 'v' && human != 'p') usage (); break;
 			default: usage ();
 		}
 	if (poursuite)
@@ -728,6 +819,12 @@ double w = -1, ll = -1, x = -3, y = 1, a = 0, xr, yr, cost;
 	if (w >= 0) v2 = w;
 	if (ng > 0) n = ng;
 	if (speed < 0 || n < 11 || (!poursuite && (v2 >= v1 || l >= X))) usage ();
+
+	if (human && (poursuite || !graph || speed == 0))
+	{
+		fprintf (stderr, "-j ne s'utilise pas avec -p, -n ou -v 0\n");
+		exit (1);
+	}
 
 	/* position relative dans le repere de la voiture */
 	xr = x*cos(a) + y*sin(a);
@@ -783,6 +880,7 @@ double w = -1, ll = -1, x = -3, y = 1, a = 0, xr, yr, cost;
 		if (every > 0 && every_traj == 0) printf ("\n");
 		if (i < 0) printf ("ATTENTION : pas de convergence en %d balayages\n", MAXSWEEP);
 		else printf ("Convergence en %d balayages\n", i);
+		if (human == 'v') solve_prudent ();
 	}
 
 	if (test) tests ();
