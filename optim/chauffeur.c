@@ -780,6 +780,19 @@ double x1 = 0, y1 = 0, x2, y2, nx, ny, mx, my, h, u;
 	circle (graphx(x1), graphy(y1), (int)(SIZE*l/vsize));
 }
 
+/* Repere fixe (croix blanche) : position (x,y) demandee pour le pieton, dans le
+   repere de la voiture de cap a */
+void draw_target (double x, double y, double a)
+{
+int px, py;
+	rotation (a, &x, &y);
+	px = graphx(x);
+	py = graphy(y);
+	setcolor (15);
+	line (px-10, py, px+10, py);
+	line (px, py-10, px, py+10);
+}
+
 /* Trace une trajectoire optimale et sa symetrique dans le repere de la
    voiture, a partir du point tr->i0 et en s'arretant la ou elle cesse d'etre
    optimale ; n = nombre de points de la barriere a prendre en compte */
@@ -897,6 +910,7 @@ int it;
 			if (graph)
 			{
 				cleardevice ();
+				draw_target (x0, y0, a);
 				draw_plane (tr, a);
 				usleep (700000);
 			}
@@ -1102,6 +1116,7 @@ int kind, side, st;
 	vsize = 2*(sqrt (x*x+y*y)+v2*T+1);
 	vx = -vsize/2;
 	vy = -vsize/2;
+	if (graph) printf ("Trajectoires successives ; croix blanche = position demandee\n");
 	newton (&tr, kind, side, xr, yr, &s0, &t0, 1, a);
 	traj (&tr, kind, side, s, t);
 

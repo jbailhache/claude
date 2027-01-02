@@ -85,8 +85,11 @@ au centre et dirigée vers la droite :
   équivoque**, précédée d'une ligne de commutation si le piéton est lent ou le
   rayon de capture grand).
 
-Viennent ensuite les trajectoires successives de la méthode de Newton, jusqu'à
-la trajectoire optimale : voiture en rose, piéton en vert.
+Viennent ensuite les trajectoires successives de la méthode de Newton, voiture en
+rose et piéton en vert. Elles sont calculées en remontant le temps depuis la
+capture : chacune est optimale, mais pour son propre point de départ. Une croix
+blanche marque la position demandée, que le départ du piéton finit par
+rejoindre.
 
 Si `l` ≥ √(1 − v2²) + v2·(π/2 + arcsin v2), la voiture n'a jamais besoin de
 s'éloigner : la poursuite directe est toujours optimale.
