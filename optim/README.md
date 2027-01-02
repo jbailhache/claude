@@ -116,6 +116,10 @@ capture : chacune est optimale, mais pour son propre point de départ. Une croix
 blanche marque la position demandée, que le départ du piéton finit par
 rejoindre. Entrée ou un clic passe directement à la dernière.
 
+Si le piéton peut s'échapper, il n'y a pas de capture d'où remonter le temps. Le
+programme montre alors une esquive, simulée pas à pas pendant 30 unités de temps :
+la voiture va vers le piéton, qui s'écarte juste assez pour ne pas être pris.
+
 Si `l` ≥ √(1 − v2²) + v2·(π/2 + arcsin v2), la voiture n'a jamais besoin de
 s'éloigner : la poursuite directe est toujours optimale.
 

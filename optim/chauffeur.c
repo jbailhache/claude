@@ -1100,98 +1100,6 @@ int i, k, kind, side, st, n = 0, ns = 0, nh = 0, nc = 0, bad = 0;
 	if (bad) exit (2);
 }
 
-void chauffeur (double x, double y, double a)
-{
-static Traj tr;
-double xr, yr, T, s, t, s0, t0, s1, t1, x1;
-int kind, side, st;
-	/* position relative dans le repere de la voiture */
-	xr = x;
-	yr = y;
-	rotation (-a, &xr, &yr);
-
-	if (fabs (x) < 1e-12) x = 0;	/* arrondis de la rotation */
-	if (fabs (y) < 1e-12) y = 0;
-	printf ("\nPieton en (%g,%g), cap de la voiture %g degres\n", x, y, a*180/pi);
-	if (x*x+y*y <= l*l)
-	{
-		printf ("Capture immediate\n");
-		return;
-	}
-	if (nozone) printf ("L'eloignement n'est jamais necessaire : la poursuite directe est toujours optimale\n");
-	else if (xcross < 0 && !swerve)
-		printf ("La manoeuvre d'eloignement n'a pas pu etre calculee pour ces parametres\n");
-	T = solve (&tr, xr, yr, &kind, &side, &s, &t, &s0, &t0);
-	if (T < 0)
-	{
-		if (xcross > 0) printf ("Le pieton est hors des barrieres : il peut s'echapper.\n");
-		else if (swerve || nozone) printf ("Aucune solution trouvee pour cette position. Voir chauffeur_isaacs.\n");
-		else printf ("La voiture doit d'abord s'eloigner. Voir chauffeur_isaacs.\n");
-		return;
-	}
-	vsize = 2*(sqrt (x*x+y*y)+v2*T+1);
-	vx = -vsize/2;
-	vy = -vsize/2;
-	if (graph) printf ("Trajectoires successives ; croix blanche = position demandee.\n"
-		"Entree ou clic : passer a la derniere\n");
-	newton (&tr, kind, side, xr, yr, &s0, &t0, 1, a);
-	traj (&tr, kind, side, s, t);
-
-	printf ("\n");
-	s1 = s;
-	t1 = t;
-	if (kind == HUG+1)
-	{
-		printf ("Le pieton longe le cercle de capture de %.3f a %.3f\n", t, t+s);
-		s1 = hugs[1].s;
-		t1 = t+s+hugs[1].t;
-	}
-	else if (kind != DIRECT)
-	{
-		printf ("Eloignement : virage a fond a %s pendant %.3f", side > 0 ? "droite" : "gauche",
-			kind == HUG ? t+s+hugs[0].t : t);
-		if (kind == HUG)
-		{
-			printf ("\n  (le pieton longe le cercle de capture de %.3f a %.3f)", t, t+s);
-			s = hugs[0].s;
-		}
-		if (s > sline) printf (", puis ligne droite pendant %.3f", (s-sline)/(v1-v2));
-		printf ("\n");
-		edge_state (s, &s1, &t1, &x1);
-		printf ("Poursuite : ");
-		if (s > sline)
-			printf ("(pieton juste derriere, la voiture peut aussi tourner de l'autre cote)\n  ");
-	}
-	printf ("virage a fond a %s pendant %.3f, puis ", side > 0 ? "gauche" : "droite", t1);
-	if (s1 >= 0) printf ("ligne droite pendant %.3f\n", s1);
-	else printf ("capture en virage (phi = %.1f degres)\n", -s1*180/pi);
-	printf ("Adjoints initiaux : p=%.5f q=%.5f\n", tr.e[tr.n-1].p, tr.e[tr.n-1].q);
-	st = status (&tr, kind, side);
-	x1 = tangent (xr, fabs (yr), &s1, &t1);
-	if (st == OPTIMAL)
-	{
-		printf ("Temps de capture : %.3f%s\n", T,
-			doubtful (&tr) ? ", ou davantage (voir chauffeur_isaacs)" : "");
-		if ((kind == SWERVE || kind == HUG) && x1 >= 0)
-			printf ("(poursuite directe : %.3f, mais le pieton peut l'eviter)\n", x1);
-	}
-	else
-	{
-		printf ("ATTENTION : cette trajectoire n'est pas optimale.\n");
-		if (xcross > 0)
-			printf ("Le pieton est hors des barrieres : il peut s'echapper.\n");
-		else
-			printf ("Aucune solution trouvee pour cette position. Voir chauffeur_isaacs.\n");
-	}
-	if (graph)
-	{
-		cleardevice ();
-		draw_plane (&tr, a);
-		pause_input ("Voiture en rose, pieton en vert. Entree ou clic : suite");
-		animation (&path, T, speed, vx, vy, vsize, l);
-	}
-}
-
 /* ------------------------------------------------------------------ */
 /* Partie contre l'ordinateur (option -j)                              */
 
@@ -1307,6 +1215,175 @@ double d, dm = 1e30;
 	}
 	if (dm < NEAR && !nozone) return atan2 (side*barrier.e[k].q, barrier.e[k].p);
 	return cur.ok ? cur.psi : atan2 (y, x);
+}
+
+/* Esquive : trajectoires quand le pieton peut s'echapper. Il n'y a pas de
+   capture d'ou remonter le temps : on simule les deux joueurs pas a pas, comme
+   dans le jeu, pendant TDODGE. (x,y) = position du pieton dans le plan. */
+#define TDODGE 30.
+
+void dodge (double x, double y, double a)
+{
+Game g = { 0, v1, v2, 1, l, speed, game_value, NOCAPTURE, game_car, game_ped };
+Position p;
+double l0 = l, prudence, xr, yr, u, d, dmin = 1e30, tmin = 0, x0, x1, y0, y1;
+int i, n = (int)(TDODGE/HSTEP+0.5), end = 1;
+	/* marge plus faible si le depart est tout pres d'une barriere */
+	for (prudence=PRUDENCE; end && prudence>1e-4; prudence/=3)
+	{
+		l = l0+prudence;
+		compute_barrier ();
+		cur.known = 0;
+		p.t = p.x1 = p.y1 = 0;
+		p.a = a;
+		p.x2 = x;
+		p.y2 = y;
+		path.n = 0;
+		add_path (0, 0, 0, a, x, y);
+		dmin = 1e30;
+		for (i=0, end=0; i<n && !end; i++)
+		{
+			xr = p.x2-p.x1;
+			yr = p.y2-p.y1;
+			rotation (-p.a, &xr, &yr);
+			u = game_car (xr, yr);
+			end = game_move (&g, &p, u, p.a+game_ped (xr, yr, u), v2, HSTEP);
+			add_path (p.t, p.x1, p.y1, p.a, p.x2, p.y2);
+			d = hypot (p.x2-p.x1, p.y2-p.y1);
+			if (d >= dmin) continue;
+			dmin = d;
+			tmin = p.t;
+		}
+	}
+	l = l0;
+	compute_barrier ();
+	printf ("Le pieton est hors des barrieres : il peut s'echapper.\n");
+	if (end)
+	{
+		printf ("Il est trop pres de l'une d'elles pour simuler l'esquive.\n");
+		return;
+	}
+	printf ("Esquive simulee pendant %g : la voiture s'approche au plus a %.3f\n"
+		"(a t = %.2f), sans capture puisque l = %g\n", TDODGE, dmin, tmin, l);
+	if (!graph) return;
+	x0 = x1 = px1[0];
+	y0 = y1 = py1[0];
+	for (i=0; i<path.n; i++)
+	{
+		x0 = fmin (x0, fmin (px1[i], px2[i]));
+		x1 = fmax (x1, fmax (px1[i], px2[i]));
+		y0 = fmin (y0, fmin (py1[i], py2[i]));
+		y1 = fmax (y1, fmax (py1[i], py2[i]));
+	}
+	vsize = fmax (x1-x0, y1-y0)+1;
+	vx = (x0+x1-vsize)/2;
+	vy = (y0+y1-vsize)/2;
+	cleardevice ();
+	setcolor (12);
+	circle (graphx(px1[0]), graphy(py1[0]), 5);
+	for (i=1; i<path.n; i++) segment (px1[i-1], py1[i-1], px1[i], py1[i]);
+	setcolor (10);
+	circle (graphx(px2[0]), graphy(py2[0]), 5);
+	for (i=1; i<path.n; i++) segment (px2[i-1], py2[i-1], px2[i], py2[i]);
+	pause_input ("Voiture en rose, pieton en vert. Entree ou clic : suite");
+	animation (&path, TDODGE, speed, vx, vy, vsize, l);
+}
+
+void chauffeur (double x, double y, double a)
+{
+static Traj tr;
+double xr, yr, T, s, t, s0, t0, s1, t1, x1;
+int kind, side, st;
+	/* position relative dans le repere de la voiture */
+	xr = x;
+	yr = y;
+	rotation (-a, &xr, &yr);
+
+	if (fabs (x) < 1e-12) x = 0;	/* arrondis de la rotation */
+	if (fabs (y) < 1e-12) y = 0;
+	printf ("\nPieton en (%g,%g), cap de la voiture %g degres\n", x, y, a*180/pi);
+	if (x*x+y*y <= l*l)
+	{
+		printf ("Capture immediate\n");
+		return;
+	}
+	if (nozone) printf ("L'eloignement n'est jamais necessaire : la poursuite directe est toujours optimale\n");
+	else if (xcross < 0 && !swerve)
+		printf ("La manoeuvre d'eloignement n'a pas pu etre calculee pour ces parametres\n");
+	T = solve (&tr, xr, yr, &kind, &side, &s, &t, &s0, &t0);
+	if (xcross > 0)
+	{
+		if (T >= 0) traj (&tr, kind, side, s, t);
+		if (T < 0 || status (&tr, kind, side) != OPTIMAL)
+		{
+			dodge (x, y, a);
+			return;
+		}
+	}
+	if (T < 0)
+	{
+		if (swerve || nozone) printf ("Aucune solution trouvee pour cette position. Voir chauffeur_isaacs.\n");
+		else printf ("La voiture doit d'abord s'eloigner. Voir chauffeur_isaacs.\n");
+		return;
+	}
+	vsize = 2*(sqrt (x*x+y*y)+v2*T+1);
+	vx = -vsize/2;
+	vy = -vsize/2;
+	if (graph) printf ("Trajectoires successives ; croix blanche = position demandee.\n"
+		"Entree ou clic : passer a la derniere\n");
+	newton (&tr, kind, side, xr, yr, &s0, &t0, 1, a);
+	traj (&tr, kind, side, s, t);
+
+	printf ("\n");
+	s1 = s;
+	t1 = t;
+	if (kind == HUG+1)
+	{
+		printf ("Le pieton longe le cercle de capture de %.3f a %.3f\n", t, t+s);
+		s1 = hugs[1].s;
+		t1 = t+s+hugs[1].t;
+	}
+	else if (kind != DIRECT)
+	{
+		printf ("Eloignement : virage a fond a %s pendant %.3f", side > 0 ? "droite" : "gauche",
+			kind == HUG ? t+s+hugs[0].t : t);
+		if (kind == HUG)
+		{
+			printf ("\n  (le pieton longe le cercle de capture de %.3f a %.3f)", t, t+s);
+			s = hugs[0].s;
+		}
+		if (s > sline) printf (", puis ligne droite pendant %.3f", (s-sline)/(v1-v2));
+		printf ("\n");
+		edge_state (s, &s1, &t1, &x1);
+		printf ("Poursuite : ");
+		if (s > sline)
+			printf ("(pieton juste derriere, la voiture peut aussi tourner de l'autre cote)\n  ");
+	}
+	printf ("virage a fond a %s pendant %.3f, puis ", side > 0 ? "gauche" : "droite", t1);
+	if (s1 >= 0) printf ("ligne droite pendant %.3f\n", s1);
+	else printf ("capture en virage (phi = %.1f degres)\n", -s1*180/pi);
+	printf ("Adjoints initiaux : p=%.5f q=%.5f\n", tr.e[tr.n-1].p, tr.e[tr.n-1].q);
+	st = status (&tr, kind, side);
+	x1 = tangent (xr, fabs (yr), &s1, &t1);
+	if (st == OPTIMAL)
+	{
+		printf ("Temps de capture : %.3f%s\n", T,
+			doubtful (&tr) ? ", ou davantage (voir chauffeur_isaacs)" : "");
+		if ((kind == SWERVE || kind == HUG) && x1 >= 0)
+			printf ("(poursuite directe : %.3f, mais le pieton peut l'eviter)\n", x1);
+	}
+	else
+	{
+		printf ("ATTENTION : cette trajectoire n'est pas optimale.\n");
+		printf ("Aucune solution trouvee pour cette position. Voir chauffeur_isaacs.\n");
+	}
+	if (graph)
+	{
+		cleardevice ();
+		draw_plane (&tr, a);
+		pause_input ("Voiture en rose, pieton en vert. Entree ou clic : suite");
+		animation (&path, T, speed, vx, vy, vsize, l);
+	}
 }
 
 /* Partie a partir de la position (x,y) du plan. Le pieton de l'ordinateur joue
