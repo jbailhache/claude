@@ -144,6 +144,11 @@ Avec `-p`, le jeu est celui des premières versions et de `optim.pdf` : durée
 T = 3, vitesses 5 et 3, L = 2, coût ∫(u² + x² + y²) dt. `-b` et `-s` comptent
 alors des pas de temps en partant de la fin, et non des balayages.
 
+Si le piéton peut s'échapper, V ne dit pas quoi faire : le programme montre, comme
+`chauffeur`, une esquive simulée pendant 30 unités de temps. Les trajectoires
+provisoires de l'option `-s` ne suivent pas cette règle : tant que V vaut « pas de
+capture », les deux joueurs y tournent en rond.
+
 Limites :
 
 - au-delà de la barrière, V est trop grande, d'environ 0.5 avec la grille par

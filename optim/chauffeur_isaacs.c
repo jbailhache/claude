@@ -294,6 +294,7 @@ double x, y, r, v, d, delta;
 double trt[MAXSTEP+1], tra[MAXSTEP+1];	/* instants, caps de la voiture */
 double trx1[MAXSTEP+1], try1[MAXSTEP+1], trx2[MAXSTEP+1], try2[MAXSTEP+1];
 int trn;
+int closest = -1;	/* esquive : point ou la voiture est au plus pres, sinon -1 */
 Path path = { 0, trt, trx1, try1, tra, trx2, try2 };
 
 /* (x,y) : pieton dans le repere de la voiture, de cap initial a ;
@@ -540,8 +541,11 @@ double s = SIZE/size;
 	for (i=1; i<trn; i++)
 		line (GX(trx1[i-1]), GY(try1[i-1]), GX(trx1[i]), GY(try1[i]));
 	if (!poursuite) circle (GX(trx1[trn-1]), GY(try1[trn-1]), (int)(s*l));
+	if (closest >= 0)
+		circle (GX(trx1[closest]), GY(try1[closest]), (int)(s*l));
 	setcolor (10);
 	circle (GX(trx2[0]), GY(try2[0]), 5);
+	if (closest >= 0) circle (GX(trx2[closest]), GY(try2[closest]), 2);
 	for (i=1; i<trn; i++)
 		line (GX(trx2[i-1]), GY(try2[i-1]), GX(trx2[i]), GY(try2[i]));
 }
@@ -591,16 +595,20 @@ double cost, t, d, half;
 	usleep (200000);
 }
 
+double dodge (double x, double y, double a);
+
 /* Calcule et affiche le resultat pour le pieton en (x,y) dans le plan, la
    voiture ayant le cap a. Renvoie le cout de la trajectoire simulee, qui reste
    dans trx1, etc. */
 double result (double x, double y, double a)
 {
-double xr, yr, v, cost, cu;
+double xr, yr, v, cost, cu = 0;
 	xr = x*cos(a) + y*sin(a);
 	yr = -x*sin(a) + y*cos(a);
 	v = value (nlayers, xr, yr);
-	cost = simulate (xr, yr, a, 0, 0, &cu);
+	closest = -1;
+	cost = 0;
+	if (poursuite || v < TMAX/2) cost = simulate (xr, yr, a, 0, 0, &cu);
 	if (fabs (x) < 1e-12) x = 0;	/* arrondis de la rotation */
 	if (fabs (y) < 1e-12) y = 0;
 	printf ("\nPieton en (%g,%g), cap de la voiture %g degres\n", x, y, a*180/PI);
@@ -608,7 +616,11 @@ double xr, yr, v, cost, cu;
 		printf ("Valeur du jeu : %.3f   cout simule : sl1=%.3f sl2=%.3f\n",
 			v, cost, cu-cost);
 	else if (v >= TMAX/2)
+	{
 		printf ("Le pieton s'echappe\n");
+		fflush (stdout);
+		cost = dodge (x, y, a);
+	}
 	else if (xr*xr+yr*yr <= l*l)
 		printf ("Capture immediate\n");
 	else
@@ -693,6 +705,54 @@ double x1, y1;
 	}
 	swap_prudent ();
 	return 2*PI*ip/NPSI;
+}
+
+/* Esquive, quand le pieton peut s'echapper. V y est constante : elle ne dit pas
+   quoi faire, et les deux joueurs prendraient la premiere commande de la liste.
+   On les simule donc avec les strategies du jeu, pendant TDODGE. (x,y) =
+   position du pieton dans le plan ; la trajectoire est rangee dans trx1, etc.
+   Renvoie TMAX, ou le temps de capture si le pieton se fait prendre. */
+#define TDODGE 30.
+#define HSTEP 0.02
+
+double dodge (double x, double y, double a)
+{
+Game g = { 0, v1, v2, k, l, speed, game_value, TMAX/2, game_car, game_ped };
+Position p = { 0, 0, 0, a, x, y };
+double xr, yr, u, d, dmin = 1e30;
+int i, n = (int)(TDODGE/HSTEP+0.5), end = 0;
+	if (Vprudent == NULL) solve_prudent ();
+	for (i=0; ; i++)
+	{
+		trt[i] = p.t;
+		tra[i] = p.a;
+		trx1[i] = p.x1;
+		try1[i] = p.y1;
+		trx2[i] = p.x2;
+		try2[i] = p.y2;
+		trn = i+1;
+		d = hypot (p.x2-p.x1, p.y2-p.y1);
+		if (d < dmin)
+		{
+			dmin = d;
+			closest = i;
+		}
+		if (end || i == n) break;
+		xr = (p.x2-p.x1)*cos(p.a) + (p.y2-p.y1)*sin(p.a);
+		yr = -(p.x2-p.x1)*sin(p.a) + (p.y2-p.y1)*cos(p.a);
+		u = game_car (xr, yr);
+		end = game_move (&g, &p, u, p.a+game_ped (xr, yr, u), v2, HSTEP);
+	}
+	if (end)
+	{
+		closest = -1;
+		printf ("mais il se fait prendre a t = %.2f dans la simulation : position trop\n"
+			"proche d'une barriere ou grille trop grossiere (-g). Voir chauffeur.\n", p.t);
+		return p.t;
+	}
+	printf ("Esquive simulee pendant %g : la voiture s'approche au plus a %.3f\n"
+		"(a t = %.2f), sans capture puisque l = %g\n", TDODGE, dmin, trt[closest], l);
+	return TMAX;
 }
 
 void play_from (double xr, double yr, double a)
