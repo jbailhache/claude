@@ -1227,7 +1227,7 @@ void dodge (double x, double y, double a)
 Game g = { 0, v1, v2, 1, l, speed, game_value, NOCAPTURE, game_car, game_ped };
 Position p;
 double l0 = l, prudence, xr, yr, u, d, dmin = 1e30, tmin = 0, x0, x1, y0, y1;
-int i, n = (int)(TDODGE/HSTEP+0.5), end = 1;
+int i, n = (int)(TDODGE/HSTEP+0.5), end = 1, k = 0;
 	/* marge plus faible si le depart est tout pres d'une barriere */
 	for (prudence=PRUDENCE; end && prudence>1e-4; prudence/=3)
 	{
@@ -1253,6 +1253,7 @@ int i, n = (int)(TDODGE/HSTEP+0.5), end = 1;
 			if (d >= dmin) continue;
 			dmin = d;
 			tmin = p.t;
+			k = path.n-1;
 		}
 	}
 	l = l0;
@@ -1282,7 +1283,12 @@ int i, n = (int)(TDODGE/HSTEP+0.5), end = 1;
 	setcolor (12);
 	circle (graphx(px1[0]), graphy(py1[0]), 5);
 	for (i=1; i<path.n; i++) segment (px1[i-1], py1[i-1], px1[i], py1[i]);
+	/* cercle de capture a la fin, et au moment ou la voiture est au plus pres */
+	n = path.n-1;
+	circle (graphx(px1[n]), graphy(py1[n]), (int)(SIZE*l/vsize));
+	circle (graphx(px1[k]), graphy(py1[k]), (int)(SIZE*l/vsize));
 	setcolor (10);
+	circle (graphx(px2[k]), graphy(py2[k]), 2);
 	circle (graphx(px2[0]), graphy(py2[0]), 5);
 	for (i=1; i<path.n; i++) segment (px2[i-1], py2[i-1], px2[i], py2[i]);
 	pause_input ("Voiture en rose, pieton en vert. Entree ou clic : suite");

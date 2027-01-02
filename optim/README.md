@@ -66,7 +66,8 @@ calcul, sur un plan où ne figurent que la voiture et son cercle de capture.
 Après la trajectoire finale, une animation montre le déplacement de la voiture
 (triangle rose, entouré de son cercle de capture) et du piéton (disque vert), à
 raison d'une unité de temps du jeu par seconde. Entrée ou un clic l'interrompt ;
-à la fin, `r` puis Entrée la rejoue.
+à la fin, `r` puis Entrée la rejoue. Si le rayon de capture est petit, la vue est
+agrandie et suit les deux joueurs, pour que le cercle reste visible.
 
 ## Jouer contre l'ordinateur
 

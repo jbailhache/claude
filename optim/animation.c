@@ -19,6 +19,7 @@
 #define WIN 700			/* dimensions de bibx.c */
 #define SIZE 600
 #define MARGIN 50
+#define MINR 20			/* rayon minimal du cercle de capture, en pixels */
 #define FRAME 0.02		/* duree minimale d'une image, en secondes */
 
 extern Display *_display;	/* bibx.c */
@@ -40,6 +41,9 @@ struct timespec ts;
 
 static void seg (Drawable d, double xa, double ya, double xb, double yb)
 {
+	/* hors de la fenetre ; de plus X11 n'accepte que des coordonnees sur 16 bits */
+	if (fmax (gx(xa), gx(xb)) < 0 || fmin (gx(xa), gx(xb)) > WIN ||
+	    fmax (gy(ya), gy(yb)) < 0 || fmin (gy(ya), gy(yb)) > WIN) return;
 	XDrawLine (_display, d, _gc, gx(xa), gy(ya), gx(xb), gy(yb));
 }
 
@@ -49,45 +53,72 @@ void draw_disc (Drawable d, int x, int y, int r, int fill)
 	else XDrawArc (_display, d, _gc, x-r, y-r, 2*r, 2*r, 0, 360*64);
 }
 
-void draw_car (Drawable d, int x, int y, double cap)
+double car_size (double r)
 {
-static double r[3] = { 13, 10, 10 }, b[3] = { 0, 2.5, -2.5 };
+	return r <= 0 ? 13 : fmax (5, fmin (13, 0.75*r));
+}
+
+void draw_car (Drawable d, int x, int y, double cap, double size)
+{
+static double r[3] = { 1, 0.77, 0.77 }, b[3] = { 0, 2.5, -2.5 };
 XPoint p[3];
 int i;
 	for (i=0; i<3; i++)
 	{
-		p[i].x = x+(int)floor (r[i]*cos(cap+b[i])+0.5);
-		p[i].y = y-(int)floor (r[i]*sin(cap+b[i])+0.5);
+		p[i].x = x+(int)floor (size*r[i]*cos(cap+b[i])+0.5);
+		p[i].y = y-(int)floor (size*r[i]*sin(cap+b[i])+0.5);
 	}
 	XFillPolygon (_display, d, _gc, p, 3, Convex, CoordModeOrigin);
 }
 
-static void play (Path *p, double tend, double speed, double l, Pixmap fond, Pixmap image)
+/* Trajectoires : completes en gris, et en couleur jusqu'au point k */
+static void draw_paths (Path *p, Pixmap d, int k)
 {
-int i, j, k = 0;			/* le trace est fait jusqu'au point k */
+int i;
+	setcolor (8);
+	for (i=k+1; i<p->n; i++)
+	{
+		seg (d, p->x1[i-1], p->y1[i-1], p->x1[i], p->y1[i]);
+		seg (d, p->x2[i-1], p->y2[i-1], p->x2[i], p->y2[i]);
+	}
+	setcolor (12);
+	for (i=1; i<=k; i++) seg (d, p->x1[i-1], p->y1[i-1], p->x1[i], p->y1[i]);
+	setcolor (10);
+	for (i=1; i<=k; i++) seg (d, p->x2[i-1], p->y2[i-1], p->x2[i], p->y2[i]);
+}
+
+/* Centre la vue sur les deux joueurs, a l'echelle qui rend le cercle de capture
+   bien visible, ou moins s'ils sont eloignes */
+static void follow (double x1, double y1, double x2, double y2, double l)
+{
+	scale = fmin (fmin (MINR/l, 300), SIZE/(1.3*hypot (x2-x1, y2-y1)+1e-9));
+	ox = (x1+x2-SIZE/scale)/2;
+	oy = (y1+y2-SIZE/scale)/2;
+}
+
+/* Un point a chaque position entiere (tous les pas), pour voir le mouvement */
+static void draw_dots (Pixmap d)
+{
+int i, j, pas = (int)ceil (20/scale);
+double x0 = ox-MARGIN/scale, y0 = oy-MARGIN/scale, w = WIN/scale;
+	setcolor (8);
+	for (i=(int)ceil (x0/pas); i*pas<=x0+w; i++)
+	for (j=(int)ceil (y0/pas); j*pas<=y0+w; j++)
+		XDrawPoint (_display, d, _gc, gx(i*pas), gy(j*pas));
+}
+
+static void play (Path *p, double tend, double speed, double l, Pixmap image)
+{
+int k = 0;			/* dernier point atteint */
+int moving = l > 0 && scale*l < MINR;
 double start, begin, t, h, x1, y1, cap, x2, y2;
 char s[50];
-	/* fond : trajectoires completes en gris */
-	setcolor (0);
-	XFillRectangle (_display, fond, _gc, 0, 0, WIN, WIN);
-	setcolor (8);
-	for (i=1; i<p->n; i++)
-	{
-		seg (fond, p->x1[i-1], p->y1[i-1], p->x1[i], p->y1[i]);
-		seg (fond, p->x2[i-1], p->y2[i-1], p->x2[i], p->y2[i]);
-	}
 	start = clock_now ();
 	while (1)
 	{
 		begin = clock_now ();
 		t = fmin ((begin-start)*speed, tend);
-		/* le chemin deja parcouru s'ajoute au fond, en couleur */
-		for (i=k; i+1<p->n && p->t[i+1]<=t; i++);
-		setcolor (12);
-		for (j=k; j<i; j++) seg (fond, p->x1[j], p->y1[j], p->x1[j+1], p->y1[j+1]);
-		setcolor (10);
-		for (j=k; j<i; j++) seg (fond, p->x2[j], p->y2[j], p->x2[j+1], p->y2[j+1]);
-		k = i;
+		while (k+1<p->n && p->t[k+1]<=t) k++;
 		x1 = p->x1[k];
 		y1 = p->y1[k];
 		cap = p->cap[k];
@@ -102,10 +133,17 @@ char s[50];
 			x2 += h*(p->x2[k+1]-x2);
 			y2 += h*(p->y2[k+1]-y2);
 		}
-		XCopyArea (_display, fond, image, _gc, 0, 0, WIN, WIN, 0, 0);
+		setcolor (0);
+		XFillRectangle (_display, image, _gc, 0, 0, WIN, WIN);
+		if (moving)
+		{
+			follow (x1, y1, x2, y2, l);
+			draw_dots (image);
+		}
+		draw_paths (p, image, k);
 		setcolor (12);
 		seg (image, p->x1[k], p->y1[k], x1, y1);
-		draw_car (image, gx(x1), gy(y1), cap);
+		draw_car (image, gx(x1), gy(y1), cap, car_size (scale*l));
 		if (l > 0) draw_disc (image, gx(x1), gy(y1), (int)(scale*l), 0);
 		setcolor (10);
 		seg (image, p->x2[k], p->y2[k], x2, y2);
@@ -124,16 +162,12 @@ char s[50];
 void animation (Path *p, double tend, double speed,
 		double vx, double vy, double size, double l)
 {
-Pixmap fond, image;
+Pixmap image;
 XWindowAttributes wa;
 char c;
 int x, y;
 	if (p->n < 1 || speed <= 0) return;
-	ox = vx;
-	oy = vy;
-	scale = SIZE/size;
 	XGetWindowAttributes (_display, _window, &wa);
-	fond = XCreatePixmap (_display, _window, WIN, WIN, wa.depth);
 	image = XCreatePixmap (_display, _window, WIN, WIN, wa.depth);
 	XSetGraphicsExposures (_display, _gc, False);
 	do
@@ -141,12 +175,14 @@ int x, y;
 		printf ("Animation (Entree ou clic : interrompre)\n");
 		fflush (stdout);
 		flush_clicks ();
-		play (p, tend, speed, l, fond, image);
+		ox = vx;
+		oy = vy;
+		scale = SIZE/size;
+		play (p, tend, speed, l, image);
 		/* ligne qui a servi a interrompre */
 		if (keyboard_ready ()) wait_input (&c, &x, &y);
 		c = pause_input ("Entree ou clic : suite, r puis Entree : revoir l'animation");
 	}
 	while (c == 'r' || c == 'R');
-	XFreePixmap (_display, fond);
 	XFreePixmap (_display, image);
 }

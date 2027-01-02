@@ -107,7 +107,7 @@ char s[100];
 	trace (image, tx1, ty1, 12);
 	trace (image, tx2, ty2, 10);
 	setcolor (12);
-	draw_car (image, gx(p->x1), gy(p->y1), p->a);
+	draw_car (image, gx(p->x1), gy(p->y1), p->a, car_size (scale*g->l));
 	draw_disc (image, gx(p->x1), gy(p->y1), (int)(scale*g->l), 0);
 	setcolor (10);
 	draw_disc (image, gx(p->x2), gy(p->y2), 4, 1);
