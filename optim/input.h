@@ -16,6 +16,9 @@ int keyboard_ready (void);
 /* Oublie les clics en attente */
 void flush_clicks (void);
 
+/* Attend au plus delay secondes ; renvoie 1 des qu'une ligne ou un clic arrive */
+int wait_delay (double delay);
+
 /* Affiche s et attend Entree ou un clic ; renvoie le premier caractere tape,
    0 pour un clic ou la fin de l'entree */
 char pause_input (char *s);

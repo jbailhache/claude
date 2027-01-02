@@ -93,6 +93,23 @@ int x, y;
 	return get_click (&x, &y) || keyboard (0);
 }
 
+int wait_delay (double delay)
+{
+int x, y, i, n = (int)ceil (delay/0.02);
+char c;
+	for (i=0; i<n; i++)
+	{
+		if (get_click (&x, &y)) return 1;
+		if (keyboard (0))
+		{
+			wait_input (&c, &x, &y);
+			return 1;
+		}
+		usleep (20000);
+	}
+	return 0;
+}
+
 char pause_input (char *s)
 {
 char c;

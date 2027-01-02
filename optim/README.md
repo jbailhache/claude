@@ -89,7 +89,7 @@ Viennent ensuite les trajectoires successives de la méthode de Newton, voiture 
 rose et piéton en vert. Elles sont calculées en remontant le temps depuis la
 capture : chacune est optimale, mais pour son propre point de départ. Une croix
 blanche marque la position demandée, que le départ du piéton finit par
-rejoindre.
+rejoindre. Entrée ou un clic passe directement à la dernière.
 
 Si `l` ≥ √(1 − v2²) + v2·(π/2 + arcsin v2), la voiture n'a jamais besoin de
 s'éloigner : la poursuite directe est toujours optimale.

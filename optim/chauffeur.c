@@ -886,12 +886,13 @@ int valid (int kind, double s, double t)
 
 /* Methode de Newton amortie : cherche s et t pour que la trajectoire parte de
    (x0,y0). Si show, affiche les trajectoires successives (cap initial a).
-   Renvoie 1 en cas de succes. */
+   Entree ou un clic abrege cet affichage.
+   Renvoie le nombre de trajectoires calculees, ou 0 en cas d'echec. */
 int newton (Traj *tr, int kind, int side, double x0, double y0, double *ps, double *pt,
 	    int show, double a)
 {
 double s = *ps, t = *pt, e, ex, ey, e1, ax, ay, bx, by, d, ds, dtt, k, tn = 0, h = 1e-5;
-int it;
+int it, skip = 0;
 	if (!valid (kind, s, t)) return 0;
 	for (it=0; it<50; it++)
 	{
@@ -907,19 +908,19 @@ int it;
 			printf (" virage=%.5f temps=%.5f ecart=%.2e\n",
 				t, tr->t[tr->n-1], e);
 			fflush (stdout);
-			if (graph)
+			if (graph && !skip)
 			{
 				cleardevice ();
 				draw_target (x0, y0, a);
 				draw_plane (tr, a);
-				usleep (700000);
+				skip = wait_delay (0.7);
 			}
 		}
 		if (e < 1e-8)
 		{
 			*ps = s;
 			*pt = t;
-			return 1;
+			return it+1;
 		}
 		/* matrice jacobienne par differences finies */
 		ds = s < 0 && s > -2*h ? -h : h;
@@ -956,12 +957,13 @@ int it;
    plus rapide parmi celles que status() accepte ; a defaut, la poursuite
    directe ou le pieton fuit vraiment devant la voiture, et non vers elle.
    Renvoie le temps de capture, ou -1 si rien n'est trouve. *pkind, *pside,
-   *ps, *pt : solution ; *ps0, *pt0 : point de depart qui y conduit. */
+   *ps, *pt : solution ; *ps0, *pt0 : point de depart qui y conduit en le moins
+   d'iterations. */
 double solve (Traj *tr, double x0, double y0, int *pkind, int *pside,
 	      double *ps, double *pt, double *ps0, double *pt0)
 {
 double s, t, s0, t0, d, best = -1, T;
-int kind, side, i, j, rank, bestrank = 3;
+int kind, side, i, j, rank, bestrank = 3, it, bestit = 0;
 	d = sqrt (x0*x0+y0*y0);
 	side = y0 >= 0 ? 1 : -1;
 	for (kind=DIRECT; kind<=HUG+1; kind++)
@@ -976,14 +978,25 @@ int kind, side, i, j, rank, bestrank = 3;
 		if (j == 8) t0 = 0.01;
 		s = s0;
 		t = t0;
-		if (!newton (tr, kind, side, x0, y0, &s, &t, 0, 0)) continue;
+		it = newton (tr, kind, side, x0, y0, &s, &t, 0, 0);
+		if (it == 0) continue;
 		T = tr->t[tr->n-1];
 		rank = status (tr, kind, side);
 		if (rank == BEYOND && (kind != DIRECT || s < 0 || l+(v1-v2)*s-v2*t <= 0))
 			rank = OTHER;
+		if (rank == bestrank && kind == *pkind && it < bestit &&
+		    fabs (s-*ps) < 1e-5 && fabs (t-*pt) < 1e-5)
+		{
+			/* meme solution, atteinte plus vite */
+			bestit = it;
+			*ps0 = s0;
+			*pt0 = t0;
+			continue;
+		}
 		if (rank > bestrank || (rank == bestrank && T >= best-1e-6)) continue;
 		best = T;
 		bestrank = rank;
+		bestit = it;
 		*pkind = kind;
 		*pside = side;
 		*ps = s;
@@ -1116,7 +1129,8 @@ int kind, side, st;
 	vsize = 2*(sqrt (x*x+y*y)+v2*T+1);
 	vx = -vsize/2;
 	vy = -vsize/2;
-	if (graph) printf ("Trajectoires successives ; croix blanche = position demandee\n");
+	if (graph) printf ("Trajectoires successives ; croix blanche = position demandee.\n"
+		"Entree ou clic : passer a la derniere\n");
 	newton (&tr, kind, side, xr, yr, &s0, &t0, 1, a);
 	traj (&tr, kind, side, s, t);
 
